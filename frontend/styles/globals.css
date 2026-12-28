@@ -1,375 +1,102 @@
 @import "./variables.css";
 @import "./typography.css";
 @import "./animations.css";
+@import "./fresh-society.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  color: #F5F5F5;
-  background-color: #08090B;
-  font-size: 16px;
-}
+* { box-sizing: border-box; }
+html { min-height: 100%; scroll-behavior: smooth; }
+body { margin: 0; min-height: 100vh; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+img { max-width: 100%; }
+button, input, select, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--cm-primary); outline-offset: 3px; }
+::selection { background: var(--cm-action); color: var(--cm-action-ink); }
+.main-container { @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8; }
+.site-card, .section-shell { border: 1px solid var(--cm-border); border-radius: 1.25rem; background: var(--cm-surface); box-shadow: var(--cm-elevated); }
+.campusmart-theme { min-height: 100vh; background: var(--cm-bg); color: var(--cm-ink); transition: background-color 180ms ease, color 180ms ease; }
+.campusmart-theme .campusmart-input { background: var(--cm-surface); color: var(--cm-ink); border-color: var(--cm-border); }
+.campusmart-theme .campusmart-input::placeholder { color: var(--cm-subtle); }
+.campusmart-theme .campusmart-muted-panel { background: var(--cm-soft); border-color: var(--cm-border); }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 
-html {
-  min-height: 100%;
-  background: #08090B;
-  overflow-x: hidden;
-  scrollbar-width: none;
-}
+/* CampusMart 2.0 scoped UX updates — 23 December source snapshot */
+.cmx-account-label{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+.cmx-balance-widget{color:var(--cm-ink);display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cmx-balance-copy{display:flex;flex-direction:column;min-width:0;gap:2px}
+.cmx-balance-copy span{font-size:10px;color:var(--cm-subtle);font-weight:600}
+.cmx-balance-copy strong{font-size:15px;font-weight:850;letter-spacing:-.025em;overflow-wrap:anywhere}
+.cmx-balance-header{flex-wrap:nowrap;gap:4px}
+.cmx-balance-header .cmx-balance-copy span{font-size:8px}
+.cmx-balance-header .cmx-balance-copy strong{font-size:10px;white-space:nowrap;max-width:106px;overflow:hidden;text-overflow:ellipsis}
+.cmx-balance-header .cmx-balance-eye{padding:1px}
+.cmx-balance-header .cmx-balance-eye svg{width:14px;height:14px}
+.cmx-balance-eye{display:inline-flex;align-items:center;justify-content:center;background:transparent;border:0;color:var(--cm-primary);border-radius:7px;padding:5px;cursor:pointer}
+.cmx-balance-eye:hover{background:var(--cm-soft)}
+.cmx-balance-link{width:100%;font-weight:750;text-decoration:underline;font-size:12px;color:var(--cm-primary)}
+.cmx-balance-profile{margin-top:20px;padding:14px;border:1px solid var(--cm-border);border-radius:14px;background:var(--cm-soft)}
+.cmw-balance-caption{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.cmw-eye{font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:9px;padding:7px 10px;background:rgba(255,255,255,.12)}
+.cmw-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cmw-actions button{min-width:0;min-height:44px;padding:10px 8px;text-align:center}
+.cmx-product-strip{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding-bottom:9px;scrollbar-width:thin}
+.cmx-product-strip>*{scroll-snap-align:start;flex-shrink:0}
+.cmx-product-small{width:clamp(145px,32vw,175px)}
+.cmx-product-default{width:clamp(165px,35vw,210px)}
+.cmx-product-strip.cmx-strip-short{flex-wrap:wrap;overflow:visible;scroll-snap-type:none}
+.cmx-product-strip.cmx-strip-short>*{width:min(210px,calc(50% - 6px));flex:0 1 210px}
+/* Compact inbox: scan dozens of conversations without oversized cards. */
+.cm20-inbox-shell{max-width:880px!important}
+.cm20-inbox-shell .cm20-inbox-row{padding:12px 16px!important;min-height:74px;align-items:center}
+.cm20-inbox-shell .cm20-inbox-row img,.cm20-inbox-shell .cm20-inbox-row .shrink-0>div{width:44px!important;height:44px!important}
+.cm20-inbox-row p{margin-top:3px}
+.cm20-inbox-row .mt-3{margin-top:5px}
+/* Accessible dock style uses the exact app theme variables. */
+.cmx-chat-tray{position:fixed;right:18px;bottom:88px;z-index:64;display:flex;align-items:end;gap:12px;pointer-events:none}
+.cmx-chat-window{pointer-events:auto;width:min(342px,calc(100vw - 24px));height:min(510px,calc(100dvh - 150px));border:1px solid var(--cm-border);background:var(--cm-surface);color:var(--cm-ink);display:flex;flex-direction:column;border-radius:18px 18px 12px 12px;box-shadow:0 16px 42px rgba(0,0,0,.23);overflow:hidden}
+.cmx-chat-head{padding:12px;background:var(--cm-primary);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cmx-chat-head strong{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmx-chat-head a,.cmx-chat-head button{padding:5px;color:#fff;font-size:12px;font-weight:800;border-radius:7px}
+.cmx-chat-body{flex:1;min-height:0;overflow-y:auto;background:var(--cm-soft);padding:13px 11px;display:flex;flex-direction:column;gap:8px}
+.cmx-chat-bubble{max-width:84%;align-self:flex-start;background:var(--cm-surface);border:1px solid var(--cm-border);border-radius:13px 13px 13px 3px;padding:8px 11px;font-size:12px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.cmx-chat-bubble.own{align-self:flex-end;background:var(--cm-primary);color:#fff;border-color:transparent;border-radius:13px 13px 3px 13px}
+.cmx-chat-bubble small{display:block;text-align:right;opacity:.65;font-size:9px;margin-top:3px}
+.cmx-chat-compose{display:flex;align-items:flex-end;gap:6px;padding:9px;border-top:1px solid var(--cm-border);background:var(--cm-surface)}
+.cmx-chat-compose textarea{flex:1;min-width:0;resize:none;max-height:100px;min-height:38px;border:1px solid var(--cm-border);background:var(--cm-bg);color:var(--cm-ink);border-radius:18px;padding:9px 11px;font-size:12px;outline-offset:2px}
+.cmx-chat-compose button{border-radius:18px;background:var(--cm-action);color:var(--cm-action-ink);padding:10px 12px;font-size:12px;font-weight:800}
+.cmx-chat-compose button:disabled{opacity:.4}
+.cmx-chat-error{font-size:11px;padding:5px 10px;color:#b91c1c}
+@media(max-width:1023px){.cmx-chat-tray{display:none}}
+@media(max-width:700px){.cmx-product-strip.cmx-strip-short>*{flex:1 1 calc(50% - 7px)}}
 
-html::-webkit-scrollbar {
-  display: none;
-}
+.cmx-chat-context-label{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:7px 12px;border-bottom:1px solid var(--cm-border);color:var(--cm-subtle)}
+.cm20-inbox-row .cmx-inbox-meta{margin-top:5px}
 
-body {
-  @apply antialiased min-h-screen;
-  background: #08090B;
-  color: #F5F5F5;
-  overflow-x: clip;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
+.cmx-vendor-kpi{position:relative;outline-offset:-2px;cursor:pointer;background:var(--cm-surface);color:var(--cm-ink);transition:background .18s,box-shadow .18s}
+.cmx-vendor-kpi:hover,.cmx-vendor-kpi:focus-visible{background:var(--cm-soft);box-shadow:inset 0 0 0 2px var(--cm-primary)}
+.cmx-vendor-kpi::after{content:"↗";position:absolute;right:12px;top:13px;font-size:16px;color:var(--cm-primary);font-weight:850}
+.cmx-vendor-kpi p{color:var(--cm-ink)}
+.cmx-vendor-kpi p:last-child{color:var(--cm-primary);font-weight:750}
+:root[data-cm-theme="dark"] .cm20-inbox-row .text-slate-950,:root[data-cm-theme="dark"] .cm20-inbox-row .text-slate-800{color:var(--cm-ink)!important}
+:root[data-cm-theme="dark"] .cm20-inbox-row .text-slate-500{color:var(--cm-subtle)!important}
+:root[data-cm-theme="dark"] .cmx-vendor-kpi{background:var(--cm-surface);border-color:var(--cm-border)}
+:root[data-cm-theme="dark"] .cmx-vendor-kpi:hover{background:var(--cm-soft)}
 
-* {
-  box-sizing: border-box;
-}
+.cmx-clear-interest{font-size:12px;font-weight:750;border:1px solid var(--cm-border);border-radius:12px;padding:9px 12px;background:var(--cm-surface);color:var(--cm-primary)}
+.cmx-clear-interest:hover{background:var(--cm-soft)}
 
-::selection {
-  background: rgba(255, 107, 0, 0.35);
-}
-
-img {
-  max-width: 100%;
-  display: block;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-:focus-visible {
-  outline: 2px solid rgba(255, 107, 0, 0.75);
-  outline-offset: 2px;
-}
-
-.main-container {
-  @apply mx-auto max-w-7xl px-4 sm:px-6 lg:px-8;
-}
-
-.site-card {
-  border: 1px solid #25272B;
-  border-radius: 1.75rem;
-  background-color: #111317;
-  box-shadow: 0 20px 45px -24px rgba(0, 0, 0, 0.75);
-}
-
-.section-shell {
-  border: 1px solid #25272B;
-  border-radius: 2rem;
-  background-color: rgba(17, 19, 23, 0.88);
-  box-shadow: 0 20px 50px -28px rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(12px);
-}
-
-.campusmart-theme {
-  min-height: 100vh;
-  background: #08090B;
-  color: #F5F5F5;
-}
-
-.campusmart-theme .bg-white {
-  background-color: #0D0F12 !important;
-}
-
-.campusmart-theme .bg-slate-50 {
-  background-color: #14161A !important;
-}
-
-.campusmart-theme .bg-slate-100 {
-  background-color: #1B1E23 !important;
-}
-
-.campusmart-theme .bg-slate-200 {
-  background-color: #282B31 !important;
-}
-
-.campusmart-theme .text-black,
-.campusmart-theme .text-slate-950,
-.campusmart-theme .text-slate-900,
-.campusmart-theme .text-slate-800 {
-  color: #F5F5F5 !important;
-}
-
-.campusmart-theme .text-slate-700 {
-  color: #D1D5DB !important;
-}
-
-.campusmart-theme .text-slate-600,
-.campusmart-theme .text-slate-500 {
-  color: #A1A1AA !important;
-}
-
-.campusmart-theme .text-slate-400 {
-  color: #858992 !important;
-}
-
-.campusmart-theme .text-brand-700 {
-  color: #FF6B00 !important;
-}
-
-.campusmart-theme .text-brand-900 {
-  color: #F5F5F5 !important;
-}
-
-.campusmart-theme .border-slate-100,
-.campusmart-theme .border-slate-200,
-.campusmart-theme .border-slate-300 {
-  border-color: #292C32 !important;
-}
-
-.campusmart-theme [class*="bg-[#FBF6ED]"],
-.campusmart-theme [class*="bg-[#FFF8EE]"] {
-  background-color: #111317 !important;
-}
-
-.campusmart-theme [class*="bg-[#F0E2D6]"] {
-  background-color: #22252A !important;
-}
-
-.campusmart-theme [class*="text-[#4A1724]"] {
-  color: #F5F5F5 !important;
-}
-
-.campusmart-theme [class*="text-[#755861]"],
-.campusmart-theme [class*="text-[#8A6670]"] {
-  color: #A1A1AA !important;
-}
-
-.campusmart-theme [class*="border-[#E5D8CC]"],
-.campusmart-theme [class*="border-[#DDCDBF]"] {
-  border-color: #30333A !important;
-}
-
-.campusmart-theme input,
-.campusmart-theme select,
-.campusmart-theme textarea {
-  color: #F5F5F5;
-}
-
-.campusmart-theme input::placeholder,
-.campusmart-theme textarea::placeholder {
-  color: #858992;
-}
-
-.campusmart-theme .site-card,
-.campusmart-theme .section-shell {
-  border-color: #25272B;
-  background-color: #111317;
-}
-
-.campusmart-theme .campusmart-topbar {
-  border-color: #24262A;
-  background: rgba(8, 9, 11, 0.94);
-}
-
-.campusmart-theme .campusmart-bottom-nav {
-  border-color: #27292E;
-  background: rgba(12, 13, 16, 0.96);
-  box-shadow: 0 -12px 32px rgba(0, 0, 0, 0.45);
-}
-
-.campusmart-theme .campusmart-bottom-nav a {
-  color: #8A8D95;
-}
-
-.campusmart-theme .campusmart-bottom-nav a[aria-current="page"] {
-  color: #FF6B00;
-}
-
-.campusmart-theme .campusmart-bottom-nav a[aria-current="page"] > span:first-child {
-  background: rgba(255, 107, 0, 0.12);
-}
-
-.campusmart-theme .campusmart-product-card {
-  border-color: #292C32;
-  background: #111317;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
-}
-
-.campusmart-theme .campusmart-product-card .campusmart-product-image {
-  background: #181A1F;
-}
-
-.campusmart-theme .campusmart-product-card .campusmart-product-action-secondary {
-  border-color: #34373E;
-  background: #1A1C20;
-  color: #F5F5F5;
-}
-
-.campusmart-theme .campusmart-input {
-  border-color: #30333A;
-  background: #15171B;
-}
-
-.campusmart-theme .campusmart-muted-panel {
-  border-color: #292C32;
-  background: #14161A;
-}
-
-@media (min-width: 1024px) {
-  .campusmart-theme {
-    padding-bottom: 5.5rem;
-  }
-}
-
-.campusmart-loader {
-  background:
-    radial-gradient(ellipse at 50% 45%, rgba(32, 24, 18, 0.88), rgba(8, 9, 11, 0.98) 54%),
-    #08090B;
-}
-
-.campusmart-loader-content {
-  animation: campusmart-loader-enter 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.campusmart-loader-mark {
-  animation: campusmart-loader-breathe 1.8s ease-in-out infinite;
-}
-
-.campusmart-loader-orbit {
-  position: absolute;
-  inset: -8px;
-  border: 1px solid rgba(255, 107, 0, 0.28);
-  border-top-color: #FF6B00;
-  border-radius: 34px;
-  animation: campusmart-loader-spin 2.8s linear infinite;
-}
-
-.campusmart-loader-progress {
-  width: 36%;
-  animation: campusmart-loader-progress 1.05s ease-in-out infinite;
-}
-
-@keyframes campusmart-loader-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes campusmart-loader-breathe {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-4px) scale(1.035);
-  }
-}
-
-@keyframes campusmart-loader-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes campusmart-loader-progress {
-  0% {
-    transform: translateX(-110%);
-  }
-  100% {
-    transform: translateX(390%);
-  }
-}
-
-/*
- * ========================================================
- * FLOATING MOBILE / TABLET MENU
- * ========================================================
- *
- * Each item receives its own animation-delay from Navbar.
- *
- * The overshoot and small alternating rotation create the
- * slight jiggle after each button floats into position.
- */
-
-@keyframes campusMartFloatingMenuIn {
-  0% {
-    opacity: 0;
-    transform:
-      translate3d(-28px, 12px, 0)
-      scale(0.9)
-      rotate(-2deg);
-  }
-
-  58% {
-    opacity: 1;
-    transform:
-      translate3d(5px, -2px, 0)
-      scale(1.025)
-      rotate(1.2deg);
-  }
-
-  74% {
-    transform:
-      translate3d(-3px, 1px, 0)
-      scale(0.99)
-      rotate(-0.8deg);
-  }
-
-  88% {
-    transform:
-      translate3d(1.5px, 0, 0)
-      scale(1.006)
-      rotate(0.35deg);
-  }
-
-  100% {
-    opacity: 1;
-    transform:
-      translate3d(0, 0, 0)
-      scale(1)
-      rotate(0deg);
-  }
-}
-
-.floating-menu-item {
-  opacity: 0;
-  transform-origin: left center;
-  will-change: transform, opacity;
-  animation:
-    campusMartFloatingMenuIn
-    560ms
-    cubic-bezier(0.22, 1, 0.36, 1)
-    both;
-}
-
-@media (
-  prefers-reduced-motion:
-  reduce
-) {
-  .floating-menu-item {
-    animation-duration: 1ms;
-    animation-delay: 0ms !important;
-  }
-
-  .campusmart-loader-content,
-  .campusmart-loader-mark,
-  .campusmart-loader-orbit,
-  .campusmart-loader-progress {
-    animation-duration: 1ms;
-    animation-iteration-count: 1;
-  }
-}
+/* CampusMart discovery and chat refinements — 23 December */
+.cmx-search-link{color:var(--cm-primary)}
+.cmx-search-link:hover{text-decoration:underline}
+.cmx-search-state{border:1px dashed var(--cm-border);border-radius:18px;background:var(--cm-surface);color:var(--cm-ink)}
+.cmx-search-retry,.cmx-search-page{border:1px solid var(--cm-border);border-radius:12px;background:var(--cm-action);color:var(--cm-action-ink);padding:10px 14px;font-size:12px;font-weight:800}
+.cmx-search-page:disabled{opacity:.4;cursor:not-allowed}
+.cmx-catalogue-category{background:var(--cm-surface)!important;border-color:var(--cm-border)!important;color:var(--cm-ink)!important;min-height:46px}
+.cmx-chat-tray{right:16px;bottom:16px;align-items:flex-end}
+.cmx-chat-window{height:min(375px,calc(100dvh - 110px));width:min(330px,calc(100vw - 24px))}
+.cmx-chat-window.cmx-chat-minimised{height:48px;min-height:48px}
+.cmx-chat-minimised .cmx-chat-head{flex:1}
+.cmx-chat-head button{min-width:28px;min-height:28px;font-size:17px;line-height:1}
+@media(max-height:620px) and (min-width:1024px){.cmx-chat-window{height:min(320px,calc(100dvh - 80px))}}

@@ -1,309 +1,229 @@
-
+import Image from "next/image";
 import Link from "next/link";
-
-import AutoScrollProducts from "@/components/common/AutoScrollProducts";
-import { ChevronRightIcon } from "@/components/common/icons";
-
+import ProductCard from "@/components/common/ProductCard";
+import PersonalisedShelf from "@/components/common/PersonalisedShelf";
 import type { Product } from "@/lib/products";
 
-/*
- * The homepage loads live marketplace
- * listings from the CampusMart backend.
- *
- * Keep this route dynamic during builds.
- */
+// The homepage reflects active, eligible listings from the backend. Do not use
+// fixture arrays, cached mock products or invented popularity scores.
 export const dynamic = "force-dynamic";
 
-/*
- * Server-side fetch requires an absolute URL.
- * /backend-api is intended for browser requests
- * through the Next.js rewrite.
- */
-const configuredBackendOrigin =
-  process.env.CAMPUSMART_BACKEND_ORIGIN?.trim();
-
-const configuredPublicApi =
-  process.env.NEXT_PUBLIC_API_URL?.trim();
-
+const configuredBackendOrigin = process.env.CAMPUSMART_BACKEND_ORIGIN?.trim();
+const configuredPublicApi = process.env.NEXT_PUBLIC_API_URL?.trim();
 const API_URL = (
   configuredBackendOrigin ||
-  (configuredPublicApi &&
-  /^https?:\/\//i.test(configuredPublicApi)
+  (configuredPublicApi && /^https?:\/\//i.test(configuredPublicApi)
     ? configuredPublicApi
     : "http://127.0.0.1:5000")
 ).replace(/\/+$/, "");
 
-const browseCategories = [
-  {
-    name: "Technology",
-    detail: "Study-ready gear",
-    href: "/marketplace?category=Technology",
-    tone: "bg-[#14161A]",
-  },
-  {
-    name: "Books",
-    detail: "Pass it forward",
-    href: "/marketplace?category=Books",
-    tone: "bg-[#14161A]",
-  },
-  {
-    name: "Food & Drink",
-    detail: "Good moments nearby",
-    href: "/marketplace?category=Food%20%26%20Drink",
-    tone: "bg-[#14161A]",
-  },
-  {
-    name: "Events",
-    detail: "Make plans",
-    href: "/marketplace?category=Events",
-    tone: "bg-[#14161A]",
-  },
-];
+// Pre-launch editorial imagery is kept separate from customer listings and Supabase.
+// At public launch: switch this to false, then delete public/campusmart-prelaunch/.
+// Actual product cards ALWAYS come from the product API, never these preview assets.
+const SHOW_PRELAUNCH_VISUALS = true;
 
-async function getLatestListings(): Promise<Product[]> {
+const categories = [
+  { name: "Fashion", subtitle: "Styles & more", value: "Clothes & Accessories", icon: "fashion", imageCategories: ["Clothes & Accessories"], preview: "fashion" },
+  { name: "Technology", subtitle: "Smart student gear", value: "Technology", icon: "tech", imageCategories: ["Technology"], preview: "technology" },
+  { name: "Food & drinks", subtitle: "Something good", value: "Food & Drink", icon: "food", imageCategories: ["Food & Drink"], preview: "food" },
+  { name: "Books & study", subtitle: "Study essentials", value: "Books", icon: "book", imageCategories: ["Books", "Printing & Stationery"], preview: "study" },
+  { name: "Hostel essentials", subtitle: "Make it your space", value: "Home & Hostel Essentials", icon: "home", imageCategories: ["Home & Hostel Essentials"], preview: "hostel" },
+  { name: "Beauty & care", subtitle: "Everyday care", value: "Hair & Beauty", icon: "beauty", imageCategories: ["Hair & Beauty", "Cosmetics & Deodorants"], preview: "beauty" },
+] as const;
+
+function Arrow({ className = "h-4 w-4" }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
+}
+
+function CategoryIcon({ type }: { type: string }) {
+  let paths: React.ReactNode;
+  switch (type) {
+    case "fashion": paths = <><path d="m9 4 3-2 3 2 4 3-2 4-2-1v11H9V10l-2 1-2-4 4-3Z"/><path d="M9 4c0 2 6 2 6 0"/></>; break;
+    case "tech": paths = <><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M10 17h4"/></>; break;
+    case "food": paths = <><path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M16 21V4c3 2 4 5 4 9h-4"/></>; break;
+    case "book": paths = <><path d="M12 6a9 9 0 0 0-9-2v15a9 9 0 0 1 9 2 9 9 0 0 1 9-2V4a9 9 0 0 0-9 2ZM12 6v15"/></>; break;
+    case "home": paths = <><path d="m3 11 9-8 9 8v10H3V11Z"/><path d="M9 21v-7h6v7"/></>; break;
+    default: paths = <><path d="M12 3c-3 4-7 7-7 11a7 7 0 0 0 14 0c0-4-4-7-7-11Z"/><path d="M9 16c0 2 1 3 3 3"/></>; break;
+  }
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-10 w-10 sm:h-12 sm:w-12" aria-hidden="true">{paths}</svg>;
+}
+
+async function getAvailableListings(): Promise<Product[]> {
   try {
-    const response = await fetch(
-      `${API_URL}/api/products`,
-      {
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      console.error(
-        "Homepage listings HTTP error:",
-        response.status
-      );
-      return [];
-    }
-
-    const data = await response.json();
-
-    if (
-      !data.success ||
-      !Array.isArray(data.products)
-    ) {
-      return [];
-    }
-
-    return data.products.slice(0, 30);
-  } catch (error) {
-    console.error(
-      "Homepage listings error:",
-      error
-    );
-
+    const response = await fetch(`${API_URL}/api/products`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(9000),
+    });
+    if (!response.ok) return [];
+    const data: { success?: boolean; products?: Product[] } = await response.json();
+    return data.success && Array.isArray(data.products) ? data.products : [];
+  } catch {
     return [];
   }
 }
 
+function SectionHeading({ eyebrow, title, description, href, linkText }: {
+  eyebrow: string; title: string; description: string; href: string; linkText: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <span className="cm20-eyebrow">{eyebrow}</span>
+        <h2 className="cm20-section-title mt-3">{title}</h2>
+        <p className="cm20-muted mt-2 max-w-xl text-sm sm:text-base">{description}</p>
+      </div>
+      <Link href={href} className="cm20-section-link inline-flex items-center gap-2 text-sm font-extrabold">{linkText} <Arrow /></Link>
+    </div>
+  );
+}
+
+function ProductGrid({ products }: { products: Product[] }) {
+  return (
+    <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
+      {products.map(product => <ProductCard key={product.id} product={product} compact={false} />)}
+    </div>
+  );
+}
+
 export default async function HomePage() {
-  const latestListings = await getLatestListings();
+  const listings = await getAvailableListings();
+  const trending = [...listings]
+    .filter(product => Number(product.demandScore ?? 0) > 0)
+    .sort((a, b) => Number(b.demandScore ?? 0) - Number(a.demandScore ?? 0) || b.id - a.id)
+    .slice(0, 8);
+  const prelaunchPicks = listings.slice(8, 16).length ? listings.slice(8, 16) : listings.slice(0, 8);
+  const hasDemandData = trending.length > 0;
 
   return (
-    <main className="bg-[#08090B]">
-      <section
-        className="relative min-h-[470px] overflow-hidden bg-cover bg-center sm:min-h-[560px] lg:min-h-[650px]"
-        style={{
-          backgroundImage:
-            "linear-gradient(90deg, rgba(8,9,11,0.94) 0%, rgba(8,9,11,0.68) 52%, rgba(8,9,11,0.18) 100%), url('https://images.unsplash.com/photo-1744320911030-1ab998d994d7?auto=format&fit=crop&fm=jpg&q=85&w=2400')",
-        }}
-        aria-label="Campus friends using CampusMart"
-      >
-        <div className="main-container flex min-h-[470px] items-center py-12 sm:min-h-[560px] lg:min-h-[650px]">
-          <div className="max-w-2xl text-white">
-            <p className="inline-flex rounded-full border border-accent-400/40 bg-accent-400/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-accent-300">
-              Student deals · Better prices
-            </p>
-
-            <h1 className="mt-5 max-w-2xl text-[42px] font-black leading-[0.98] tracking-[-0.045em] sm:text-6xl lg:text-[76px]">
-              Good products.
-              <br />
-              <span className="text-accent-400">Better prices.</span>
-            </h1>
-
-            <p className="mt-5 max-w-xl text-sm leading-6 text-white/75 sm:text-lg sm:leading-8">
-              Find student-friendly deals from trusted sellers around your campus. Buy, sell and connect in one place.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link
-                href="/marketplace"
-                className="inline-flex items-center justify-center rounded-xl bg-accent-400 px-6 py-3.5 text-sm font-black text-black transition hover:-translate-y-0.5 hover:bg-accent-500"
-              >
-                Shop deals <ChevronRightIcon className="ml-1 h-4 w-4" />
-              </Link>
-              <Link href="/sell" className="inline-flex items-center justify-center rounded-xl border border-white/20 bg-black/20 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-white/10">
-                Start selling
-              </Link>
+    <main className="cm20-home">
+      {/* Original student hero photo, branding, navbar and floating dock are preserved. */}
+      <section className="cm20-hero cm20-hero-photo" aria-label="Students together on campus">
+        <div className="main-container flex min-h-[510px] items-center py-16 sm:min-h-[580px] lg:min-h-[650px]">
+          <div className="relative z-10 max-w-[730px]">
+            <span className="cm20-eyebrow cm20-eyebrow-on-photo">Your campus, your community</span>
+            <h1 className="cm20-title mt-6">Campus life,<br/><em>sorted.</em></h1>
+            <p className="mt-7 max-w-[540px] text-base leading-[1.8] text-white/85 sm:text-lg">Find the things you love, discover student-owned businesses and make everyday campus life a little easier.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href="/marketplace" className="cm20-primary">Explore the marketplace</Link>
+              <Link href="/sell" className="cm20-secondary cm20-hero-secondary">Start selling</Link>
             </div>
           </div>
         </div>
-
         <p className="absolute bottom-3 right-4 rounded bg-black/45 px-2 py-1 text-[10px] text-white backdrop-blur-sm">
-          Photo by{" "}
-          <a
-            href="https://unsplash.com/@leiadakrozjhen"
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            Leiada KrÃ¶zjhen
-          </a>{" "}
-          on Unsplash
+          Photo by <a href="https://unsplash.com/@leiadakrozjhen" target="_blank" rel="noreferrer" className="underline">Leiada Krözjhen</a> on Unsplash
         </p>
       </section>
 
-      <section className="border-b border-[#25272B] bg-[#101114]">
-        <div className="main-container grid divide-y divide-[#25272B] py-2 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <div className="py-5 sm:px-6 sm:first:pl-0">
-            <p className="text-lg font-black text-accent-400">
-              01
-            </p>
-
-            <h3 className="mt-2 font-bold text-black">
-              Made for campus life
-            </h3>
-
-            <p className="mt-1 text-sm text-slate-600">
-              Find what you need
-              without searching far.
-            </p>
-          </div>
-
-          <div className="py-5 sm:px-6">
-            <p className="text-lg font-black text-accent-400">
-              02
-            </p>
-
-            <h3 className="mt-2 font-bold text-black">
-              People you can trust
-            </h3>
-
-            <p className="mt-1 text-sm text-slate-600">
-              Buy and sell within
-              your campus community.
-            </p>
-          </div>
-
-          <div className="py-5 sm:px-6">
-            <p className="text-lg font-black text-accent-400">
-              03
-            </p>
-
-            <h3 className="mt-2 font-bold text-black">
-              Simple exchanges
-            </h3>
-
-            <p className="mt-1 text-sm text-slate-600">
-              Find it. Meet up.
-              Move on.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section className="main-container py-14 sm:py-16 lg:py-20">
-        <div className="max-w-xl">
-          <p className="text-xs font-bold uppercase tracking-tight text-slate-500">
-            Start somewhere
-          </p>
-
-          <h2 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
-            Shop by category
-          </h2>
-
-          <p className="mt-3 text-base leading-7 text-slate-600">
-            Whatever campus life
-            throws at you, someone
-            nearby might already
-            have what you need.
-          </p>
-        </div>
-
-        <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {browseCategories.map((category) => (
-            <Link
-              key={category.name}
-              href={category.href}
-              className={`${category.tone} group relative min-h-[130px] overflow-hidden rounded-2xl border border-[#27292E] p-5 transition duration-300 hover:-translate-y-1 hover:border-accent-400/50 hover:shadow-lg`}
-            >
-              <p className="text-sm font-medium text-slate-600">
-                {category.detail}
-              </p>
-
-              <div className="absolute inset-x-5 bottom-5 flex items-end justify-between gap-4">
-                <p className="text-xl font-black text-white">
-                  {category.name}
-                </p>
-
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/70 transition group-hover:translate-x-1">
-                  <ChevronRightIcon className="h-4 w-4" />
+      {/* Circular photo-led categories inspired by marketplace category discovery. */}
+      <section className="main-container py-12 sm:py-16 lg:py-20">
+        <SectionHeading eyebrow="Start exploring" title="Shop by category" description="A little bit of everything, right here on campus." href="/marketplace" linkText="See all listings" />
+        <div className="mt-7 grid grid-cols-3 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-6">
+          {categories.map((category, index) => {
+            const preview = listings.find(product =>
+              (category.imageCategories as readonly string[]).includes(product.category) &&
+              Boolean(product.images?.[0])
+            );
+            return (
+              <Link key={category.name} href={`/marketplace?category=${encodeURIComponent(category.value)}`} className="cm20-category-round group">
+                <span className={`cm20-category-photo cm20-category-photo-${index + 1}`}>
+                  {SHOW_PRELAUNCH_VISUALS ? (
+                    <Image src={`/campusmart-prelaunch/categories/${category.preview}.webp`} alt="" fill sizes="(max-width: 640px) 29vw, (max-width: 1024px) 22vw, 160px" className="object-cover transition-transform duration-300 group-hover:scale-110" />
+                  ) : preview?.images?.[0] ? (
+                    <Image src={preview.images[0]} alt="" fill unoptimized sizes="(max-width: 640px) 29vw, (max-width: 1024px) 22vw, 160px" className="object-cover transition-transform duration-300 group-hover:scale-110" />
+                  ) : (
+                    <CategoryIcon type={category.icon} />
+                  )}
                 </span>
-              </div>
-            </Link>
-          ))}
+                <span className="mt-3 block text-center text-[12px] font-extrabold leading-snug sm:text-[15px]">{category.name}</span>
+                <span className="cm20-muted mt-1 hidden text-center text-xs sm:block">{category.subtitle}</span>
+              </Link>
+            );
+          })}
         </div>
       </section>
 
-      <section className="border-t border-[#25272B] py-12 sm:py-16">
-        <div className="main-container">
-          <div className="mb-7 flex items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
-                Fresh on campus
-              </p>
-
-              <h2 className="mt-2 text-3xl font-bold tracking-tight text-black">
-                Just In
-              </h2>
-
-              <p className="mt-2 text-sm text-slate-600 sm:text-base">
-                New finds from
-                sellers around campus.
-              </p>
-            </div>
-
-            <Link
-              href="/marketplace"
-              className="hidden items-center gap-1 text-sm font-bold text-black transition hover:text-slate-600 sm:inline-flex"
-            >
-              View all
-              <ChevronRightIcon className="h-4 w-4" />
-            </Link>
-          </div>
-
-          {latestListings.length > 0 ? (
-            <>
-              <AutoScrollProducts
-                products={latestListings}
-              />
-
-              <div className="mt-6 flex justify-end sm:hidden">
-                <Link
-                  href="/marketplace"
-                  className="inline-flex items-center gap-1 text-sm font-bold text-black"
-                >
-                  View all listings
-                  <ChevronRightIcon className="h-4 w-4" />
-                </Link>
+      {/* The approved grid replaces the old horizontal Just In carousel. */}
+      {/* Pre-launch visual layout only. No actual paid placements or monetisation claims. */}
+      {SHOW_PRELAUNCH_VISUALS && (
+        <section className="cm20-sponsored-preview py-12 sm:py-16" aria-label="CampusMart Sponsored preview">
+          <div className="main-container">
+            <div className="cm20-sponsored-inner rounded-[26px] p-5 sm:p-8">
+              <span className="cm20-eyebrow">Preview · sponsored placements not live</span>
+              <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="cm20-section-title">CampusMart Sponsored</h2>
+                  <p className="cm20-muted mt-2 max-w-xl text-sm">Here's where verified, Admin-approved promoted listings will appear. The cards below are category previews, not paid advertisements.</p>
+                </div>
               </div>
-            </>
-          ) : (
-            <div className="rounded-xl border border-dashed border-slate-300 px-6 py-10 text-center">
-              <p className="font-bold text-black">
-                Nothing listed yet.
-              </p>
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {[
+                  { title: "Campus fashion", image: "fashion", category: "Clothes & Accessories" },
+                  { title: "Everyday tech", image: "technology", category: "Technology" },
+                  { title: "Hostel essentials", image: "hostel", category: "Home & Hostel Essentials" },
+                ].map(item => (
+                  <Link key={item.image} href={`/marketplace?category=${encodeURIComponent(item.category)}`} className="cm20-sponsored-demo group overflow-hidden rounded-2xl">
+                    <span className="relative block aspect-[8/5] overflow-hidden">
+                      <Image src={`/campusmart-prelaunch/categories/${item.image}.webp`} alt="" fill sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 380px" className="object-cover transition-transform group-hover:scale-105" />
+                    </span>
+                    <span className="block px-4 pb-4 pt-3">
+                      <span className="text-sm font-extrabold">{item.title}</span>
+                      <span className="cm20-muted mt-1 block text-xs">Illustrative category preview · explore listings</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
-              <p className="mt-2 text-sm text-slate-600">
-                New products will
-                appear here as
-                vendors publish them.
-              </p>
+      <section className="cm20-surface py-12 sm:py-16 lg:py-20">
+        <div className="main-container">
+          <SectionHeading eyebrow="Fresh on campus" title="Just landed" description="New finds from students and campus sellers." href="/marketplace" linkText="View marketplace" />
+          {listings.length ? <ProductGrid products={listings.slice(0, 8)} /> : (
+            <div className="cm20-empty mt-7 rounded-2xl border border-dashed p-10 text-center">
+              <h3 className="text-lg font-extrabold">The good stuff is coming.</h3>
+              <p className="cm20-muted mt-2 text-sm">There aren't any available listings yet.</p>
             </div>
           )}
         </div>
       </section>
+
+      {/* The same confirmed/completed-order demand signal used by the marketplace. */}
+      <section className="cm20-merch-section py-12 sm:py-16 lg:py-20">
+        <div className="main-container">
+          <SectionHeading
+            eyebrow={hasDemandData ? "Based on campus demand" : "Pre-launch discovery"}
+            title={hasDemandData ? "Trending on Campus" : "Campus picks"}
+            description={hasDemandData
+              ? "Popular finds based on confirmed and completed order activity, not paid placement."
+              : "Explore more real CampusMart listings while organic trending data builds up."}
+            href="/marketplace" linkText="Explore more"
+          />
+          {(hasDemandData ? trending : prelaunchPicks).length ? (
+            <ProductGrid products={hasDemandData ? trending : prelaunchPicks} />
+          ) : (
+            <div className="cm20-empty mt-7 rounded-2xl border border-dashed p-8 text-sm">
+              <p className="font-extrabold">Campus trends are taking shape.</p>
+              <p className="cm20-muted mt-1">Real listings will appear when CampusMart has eligible active sellers.</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <PersonalisedShelf products={listings} />
+
+      <section className="main-container py-12 sm:py-16 lg:py-20">
+        <div className="cm20-feature-card p-8 sm:p-12 lg:p-14">
+          <div className="max-w-3xl">
+            <span className="cm20-feature-eyebrow text-[11px] font-bold uppercase tracking-[.18em]">More than a marketplace</span>
+            <h2 className="mt-4 text-[2.2rem] font-black leading-[1.06] tracking-[-.055em] sm:text-5xl">Your next opportunity could be right on campus.</h2>
+            <p className="mt-5 max-w-lg text-sm leading-7 sm:text-base">Discover creative services, connect with student businesses and find the people who can help you get things done.</p>
+            <Link href="/marketplace/services" className="mt-7 inline-flex items-center gap-2 px-5 py-3 text-sm font-extrabold">Explore services <Arrow /></Link>
+          </div>
+        </div>
+      </section>
+
     </main>
   );
 }

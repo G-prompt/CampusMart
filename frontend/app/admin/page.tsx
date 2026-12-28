@@ -7,6 +7,7 @@ import AdminShell, {
   adminRoleLabel,
 } from "@/components/admin/AdminShell";
 import { AnalyticsPreview } from "@/components/admin/AdminAnalytics";
+import { AdminOperationsSummary } from "@/components/admin/AdminOperations";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const TOKEN = "campusmart-admin-token";
@@ -102,6 +103,8 @@ export default function AdminDashboardPage() {
         </div>
       }
 
+      {superAdmin && <AdminOperationsSummary embedded />}
+
       <div className="grid gap-3 lg:grid-cols-2">
         <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
           <h3 className="text-sm font-black">Quick actions</h3>
@@ -109,6 +112,8 @@ export default function AdminDashboardPage() {
           <div className="mt-3 grid gap-2">
             {verificationAccess && <Link className={quickLink} href="/admin/verification">Review student cases <span aria-hidden="true">→</span></Link>}
             {universityAccess && <Link className={quickLink} href="/admin/universities">Manage universities <span aria-hidden="true">→</span></Link>}
+            {superAdmin && <Link className={quickLink} href="/admin/orders">Track orders <span aria-hidden="true">→</span></Link>}
+            {superAdmin && <Link className={quickLink} href="/admin/finance">Review financial records <span aria-hidden="true">→</span></Link>}
             {superAdmin && <Link className={quickLink} href="/admin/analytics">Analytics & Reports <span aria-hidden="true">→</span></Link>}
             {superAdmin && <Link className={quickLink} href="/admin/audit">Audit & Records <span aria-hidden="true">→</span></Link>}
             {!verificationAccess && !universityAccess && !superAdmin && <p className="text-xs text-slate-500">Your available tools will appear here when enabled by the platform.</p>}

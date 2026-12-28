@@ -1,0 +1,20 @@
+import { strict as assert } from "node:assert";
+import { createHmac } from "node:crypto";
+import { verifyPaystackWebhookSignature as verify } from "../src/integrations/paystackWebhookSignature.ts";
+
+const secret = "whsec_local_fake_for_test_only";
+const oldSecret = "sk_test_localfakefortestingonly";
+const payload = Buffer.from(JSON.stringify({ event: "charge.success", data: { reference: "CM-PST-SBX-test" } }));
+const now = 1798200000;
+const digest = createHmac("sha512", secret).update(`${now}.`).update(payload).digest("hex");
+const legacy = createHmac("sha512", oldSecret).update(payload).digest("hex");
+const header = `t=${now},v1=whk_test:${digest}`;
+assert.equal(verify(payload, header, undefined, secret, oldSecret, now), true, "new signed header accepted");
+assert.equal(verify(payload, `t=${now},v1=whk_old:${"0".repeat(128)},v1=whk_test:${digest}`, undefined, secret, oldSecret, now), true, "rotated keys accepted");
+assert.equal(verify(Buffer.concat([payload, Buffer.from(" ")]), header, undefined, secret, oldSecret, now), false, "tampering rejected");
+assert.equal(verify(payload, header, undefined, secret, oldSecret, now + 301), false, "expired timestamp rejected");
+assert.equal(verify(payload, `t=${now},v1=whk_test:${"0".repeat(128)}`, legacy, secret, oldSecret, now), false, "invalid modern signature cannot downgrade");
+assert.equal(verify(payload, undefined, legacy, undefined, oldSecret, now), true, "legacy test key signature accepted");
+assert.equal(verify(payload, undefined, legacy.slice(1), undefined, oldSecret, now), false, "invalid legacy signature rejected");
+assert.equal(verify(payload, undefined, undefined, undefined, oldSecret, now), false, "missing signature rejected");
+console.log("PASS: eight signature-validation cases");

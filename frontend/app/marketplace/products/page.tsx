@@ -1,5 +1,4 @@
-import PageShell from "@/components/common/PageShell";
+import { redirect } from "next/navigation";
 
-export default function Page() {
-  return <PageShell title="Products" description="View product collections, curated deals, and top sellers." />;
-}
+// Retired pre-launch placeholder. Keep existing links working safely.
+export default function RedirectPlaceholder() { redirect("/marketplace"); }

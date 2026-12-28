@@ -695,7 +695,7 @@ export default function Page() {
       title="Messages"
       description="Keep product questions, order updates and handoff conversations inside CampusMart."
     >
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <section className="cm20-inbox-shell mx-auto max-w-5xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/*
          * =================================================
          * TOOLBAR
@@ -912,7 +912,13 @@ export default function Page() {
                       conversation.id
                     }
                     href={`/messages/${conversation.id}`}
-                    className={`group flex gap-4 p-4 transition sm:p-5 ${
+                    onClick={(event) => {
+                      if (window.innerWidth >= 1024 && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) {
+                        event.preventDefault();
+                        window.dispatchEvent(new CustomEvent("campusmart:open-chat", { detail: {id:conversation.id} }));
+                      }
+                    }}
+                    className={`cm20-inbox-row group flex gap-3.5 p-4 transition sm:gap-4 sm:p-5 ${
                       unread
                         ? "bg-amber-50/40 hover:bg-amber-50"
                         : "bg-white hover:bg-slate-50"
@@ -925,10 +931,10 @@ export default function Page() {
                             image
                           }
                           alt=""
-                          className="h-14 w-14 rounded-xl object-cover"
+                          className="h-12 w-12 rounded-xl object-cover sm:h-14 sm:w-14"
                         />
                       ) : (
-                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-950 text-sm font-black text-white">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-950 text-sm font-black text-white sm:h-14 sm:w-14">
                           {getInitials(
                             name
                           )}
@@ -1021,7 +1027,7 @@ export default function Page() {
                           "Conversation started"}
                       </p>
 
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <div className="cmx-inbox-meta mt-3 flex flex-wrap items-center gap-2">
                         {conversation.contextType ===
                           "listing" &&
                         conversation.product ? (

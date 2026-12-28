@@ -34,8 +34,11 @@ export default function RootLayout({
     React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="bg-[#08090B] text-slate-100">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `(function(){try{var saved=localStorage.getItem('campusmart-theme-preference');var mode=saved==='dark'||saved==='light'?saved:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.cmTheme=mode;}catch(e){document.documentElement.dataset.cmTheme='light';}})();` }} />
+      </head>
+      <body>
         <CampusMartConfirmProvider>
         <AuthProvider>
           <CartProvider>

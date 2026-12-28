@@ -1,6 +1,12 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware";
 import { checkoutWallet } from "../controllers/walletCheckout.controller";
+import { walletSummary, walletHistory, walletPinStatus, createWalletPin, changeWalletPin } from "../controllers/walletAccounts.controller";
 const router=Router();
+router.get("/summary", requireAuth, walletSummary);
+router.get("/transactions", requireAuth, walletHistory);
+router.get("/security/status", requireAuth, walletPinStatus);
+router.post("/security/pin", requireAuth, createWalletPin);
+router.patch("/security/pin", requireAuth, changeWalletPin);
 router.get("/checkout",requireAuth,checkoutWallet);
 export default router;

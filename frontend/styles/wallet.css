@@ -1,0 +1,213 @@
+.cmw{max-width:1130px;margin:0 auto;padding:34px 20px 110px;color:var(--cm-ink);min-height:70vh}
+.cmw-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:26px}
+.cmw-eyebrow{font-size:11px;text-transform:uppercase;font-weight:800;letter-spacing:.15em;color:var(--cm-primary)}
+.cmw h1{font-size:clamp(28px,4vw,42px);line-height:1.1;font-weight:850;letter-spacing:-.04em;margin:7px 0 8px}
+.cmw-heading p:not(.cmw-eyebrow),.cmw-section-heading p,.cmw-security>div>p{color:var(--cm-subtle);font-size:13px;line-height:1.65}
+.cmw-panel{background:var(--cm-surface);border:1px solid var(--cm-border);border-radius:20px;padding:24px;margin-bottom:22px;min-width:0}
+.cmw-panel h2{font-weight:800;font-size:20px;letter-spacing:-.03em}
+.cmw-top{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.cmw-balance{padding:28px;border-radius:20px;background:var(--cm-primary);color:#fff;margin-bottom:22px}
+.cmw-balance>p:first-child{font-size:13px;opacity:.9}
+.cmw-balance>strong{display:block;font-weight:850;font-size:clamp(28px,4vw,45px);letter-spacing:-.04em;margin:14px 0 8px;overflow-wrap:anywhere}
+.cmw-quiet{font-size:12px;opacity:.75}
+.cmw-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.cmw-actions button{border:1px solid rgba(255,255,255,.3);border-radius:11px;padding:11px 14px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:750;opacity:.7;cursor:not-allowed}
+.cmw-pending>strong{display:block;font-size:31px;letter-spacing:-.04em;margin:14px 0}
+.cmw-pending>p{font-size:13px;color:var(--cm-subtle);line-height:1.6}
+.cmw-note{font-size:12px;color:var(--cm-subtle);line-height:1.65;margin-top:12px}
+.cmw-section-heading{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.cmw-section-heading span{font-size:12px;color:var(--cm-subtle)}
+.cmw-filters{display:flex;gap:7px;flex-wrap:wrap;padding:20px 0 12px}
+.cmw-filters button,.cmw-pages button,.cmw-light-button{border:1px solid var(--cm-border);background:var(--cm-surface);color:var(--cm-ink);border-radius:12px;padding:10px 14px;font-size:12px;font-weight:750}
+.cmw-filters .selected{background:var(--cm-primary);color:#fff;border-color:var(--cm-primary)}
+.cmw-entry{display:flex;gap:14px;align-items:center;padding:16px 0;border-top:1px solid var(--cm-border)}
+.cmw-entry-symbol{border-radius:50%;width:40px;height:40px;flex:0 0 40px;background:var(--cm-soft);display:flex;align-items:center;justify-content:center;font-size:19px;color:var(--cm-primary)}
+.cmw-entry-info{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+.cmw-entry-info strong{font-size:13px}
+.cmw-entry-info small{font-size:11px;overflow-wrap:anywhere;color:var(--cm-subtle)}
+.cmw-entry-info a{font-size:11px;text-decoration:underline;color:var(--cm-primary)}
+.cmw-entry-info em{font-size:11px;color:var(--cm-subtle)}
+.cmw-in{color:#16835a}.cmw-out{color:var(--cm-ink)}
+.cmw-entry>strong:last-child{font-size:14px;white-space:nowrap}
+.cmw-empty{padding:25px 0;color:var(--cm-subtle);font-size:13px}
+.cmw-pages{display:flex;justify-content:center;align-items:center;gap:15px;margin-top:15px}
+.cmw-pages button:disabled{opacity:.4;cursor:not-allowed}
+.cmw-security{display:grid;grid-template-columns:1fr minmax(270px,1fr);gap:28px}
+.cmw-form{display:grid;gap:12px}.cmw-form h3{font-size:14px;font-weight:800}
+.cmw-form label{display:grid;gap:6px;font-size:12px;font-weight:700}
+.cmw-form input{width:100%;min-height:42px;padding:9px 12px;color:var(--cm-ink);background:var(--cm-bg);border-radius:10px;border:1px solid var(--cm-border);outline-offset:2px}
+.cmw-primary{background:var(--cm-action);color:var(--cm-action-ink);border-radius:11px;padding:12px 17px;font-size:13px;font-weight:800}
+.cmw-primary:disabled{opacity:.55;cursor:wait}
+.cmw-error{background:var(--cm-soft);border:1px solid var(--cm-border);padding:14px;border-radius:10px;margin-bottom:20px;font-size:13px}
+.cmw-error button{text-decoration:underline;font-weight:750;margin-left:8px}
+.cmw-login{max-width:650px;margin:32px auto;text-align:center}.cmw-login p{color:var(--cm-subtle);margin:15px 0 22px}
+@media(max-width:700px){.cmw{padding:22px 13px 110px}.cmw-top,.cmw-security{grid-template-columns:1fr}.cmw-panel{padding:17px}.cmw-entry{gap:8px}.cmw-entry>strong:last-child{font-size:12px}}
+
+/* Side-by-side wallet actions, including narrow mobile widths. */
+.cmw-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex-wrap:nowrap}
+.cmw-actions button{min-width:0;min-height:44px;padding:10px 6px;white-space:normal}
+.cmw-balance-caption{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cmw-eye{border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:9px;padding:7px 9px;background:rgba(255,255,255,.13);font-size:11px;font-weight:750}
+
+/* Paystack developer-only checkout panel — uses theme tokens in both modes. */
+.cmw-sbx-tag{font-size:10px;letter-spacing:.1em;background:var(--cm-soft);border:1px solid var(--cm-border);border-radius:8px;padding:8px;color:var(--cm-primary)}
+.cmw-sandbox-form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:20px}
+.cmw-sandbox-form label{display:grid;gap:7px;flex:1;min-width:200px;font-size:12px;font-weight:750}
+.cmw-sandbox-form input{width:100%;height:44px;background:var(--cm-bg);border:1px solid var(--cm-border);border-radius:10px;color:var(--cm-ink);padding:10px}
+.cmw-sbx-quote,.cmw-sbx-verify{margin-top:18px;display:grid;gap:11px;padding:16px;background:var(--cm-bg);border:1px solid var(--cm-border);border-radius:14px;font-size:13px}
+.cmw-sbx-quote>p{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cmw-sbx-quote small{color:var(--cm-subtle);line-height:1.5}
+.cmw-sbx-agree{display:flex;gap:10px;align-items:flex-start;font-size:12px}
+.cmw-sbx-agree input{margin-top:3px;accent-color:var(--cm-primary)}
+.cmw-sbx-verify code{overflow-wrap:anywhere;font-size:11px;color:var(--cm-primary)}
+
+/* Paystack-only wallet actions — no misleading Coming Soon controls. */
+.cmw-actions button{cursor:pointer;opacity:1;transition:background .16s ease,transform .16s ease}
+.cmw-actions button:hover{transform:translateY(-1px);background:rgba(255,255,255,.2)}
+.cmw-actions button:focus-visible,.cmw-dialog-close:focus-visible{outline:3px solid var(--cm-action);outline-offset:3px}
+.cmw-actions .cmw-fund{background:#fff;color:#471a2c;border-color:#fff}
+.cmw-actions .cmw-fund:hover{background:#fff3c0}
+.cmw-test-notice{margin-top:12px;font-size:11px;line-height:1.6;color:#fff;opacity:.82}
+.cmw-modal-backdrop{position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,9,12,.66);backdrop-filter:blur(5px)}
+.cmw-action-dialog{width:min(100%,560px);max-height:min(86dvh,760px);overflow-y:auto;background:var(--cm-surface);color:var(--cm-ink);border:1px solid var(--cm-border);border-radius:20px;padding:24px;box-shadow:0 30px 90px rgba(0,0,0,.23)}
+.cmw-dialog-heading{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;margin-bottom:16px}
+.cmw-dialog-heading h2{font-size:25px;line-height:1.2;font-weight:850;letter-spacing:-.035em;margin-top:4px}
+.cmw-dialog-kicker{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--cm-primary);font-weight:800}
+.cmw-dialog-close{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--cm-border);border-radius:11px;font-size:27px;color:var(--cm-ink);background:var(--cm-bg);line-height:1}
+.cmw-dialog-info{background:var(--cm-soft);border:1px solid var(--cm-border);border-radius:12px;padding:12px 14px;color:var(--cm-ink);font-size:13px;line-height:1.55;margin-bottom:14px}
+.cmw-action-dialog .cmw-panel{padding:0;border:0;background:transparent;margin-bottom:0}
+.cmw-action-dialog .cmw-panel .cmw-section-heading>div>p{font-size:12px}
+.cmw-action-dialog .cmw-panel h2{font-size:18px}
+.cmw-withdrawal-info{font-size:13px;color:var(--cm-subtle);line-height:1.7;display:grid;gap:13px}
+.cmw-withdrawal-info h3{font-size:17px;color:var(--cm-ink);font-weight:800;line-height:1.3}
+.cmw-withdrawal-info .cmw-primary{justify-self:start;margin-top:4px}
+.cmw-withdrawal-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:var(--cm-soft);color:var(--cm-primary);font-size:26px}
+.cmw-security{scroll-margin-top:100px}
+@media(max-width:700px){.cmw-modal-backdrop{padding:10px;align-items:flex-end}.cmw-action-dialog{border-radius:20px 20px 12px 12px;padding:20px 17px;max-height:87dvh}.cmw-sandbox-form label{min-width:100%}}
+/* Prevent the sandbox acknowledgement checkbox from inheriting full-width input sizing. */
+.cmw-sandbox-form .cmw-sbx-agree{flex:0 0 100%;min-width:0;display:flex;align-items:flex-start;gap:10px;font-size:12px;font-weight:600;color:var(--cm-ink)}
+.cmw-sandbox-form .cmw-sbx-agree input[type="checkbox"]{width:18px;height:18px;min-width:18px;flex:0 0 18px;margin:0;accent-color:var(--cm-primary)}
+
+
+/* Doclyx-style hosted-in-page Paystack Popup V2. Keep the CampusMart dock behind no dialogs. */
+body:has(.cmw-modal-backdrop) .cm20-desktop-dock,
+body:has(.cmw-modal-backdrop) .cm20-bottom-nav {display:none!important}
+.cmw-paystack-inline{display:grid;gap:13px}
+.cmw-paystack-status{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cmw-paystack-status>strong{font-size:15px;font-weight:850;color:var(--cm-ink)}
+.cmw-paystack-status>span{border-radius:7px;padding:5px 8px;background:var(--cm-soft);color:var(--cm-primary);font-size:10px;letter-spacing:.1em;font-weight:850}
+.cmw-inline-form{display:grid;gap:12px}
+.cmw-inline-form>label:first-child{font-size:12px;font-weight:800;color:var(--cm-ink)}
+.cmw-inline-amount{display:flex;align-items:center;min-height:52px;background:var(--cm-bg);border:1px solid var(--cm-border);border-radius:12px;padding:0 14px;gap:9px}
+.cmw-inline-amount:focus-within{outline:2px solid var(--cm-primary);outline-offset:2px}
+.cmw-inline-amount span{font-size:19px;font-weight:750;color:var(--cm-primary)}
+.cmw-inline-amount input{flex:1;width:100%;min-width:0;height:50px;background:transparent;border:0;outline:0;color:var(--cm-ink);font-size:21px;font-weight:800}
+.cmw-inline-amount-hint,.cmw-inline-footnote{font-size:11px;line-height:1.6;color:var(--cm-subtle)}
+.cmw-inline-consent{display:flex;align-items:flex-start;gap:10px;font-size:12px;line-height:1.5;color:var(--cm-ink);cursor:pointer}
+.cmw-inline-consent input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px;accent-color:var(--cm-primary);margin:0}
+.cmw-inline-pay{width:100%;min-height:46px;margin-top:4px}
+.cmw-inline-review{padding:12px;border:1px solid var(--cm-border);border-radius:12px;background:var(--cm-bg);display:grid;gap:10px;font-size:11px;color:var(--cm-subtle)}
+.cmw-inline-review code,.cmw-receipt-detail code{overflow-wrap:anywhere;color:var(--cm-primary);font-size:11px}
+.cmw-inline-review-buttons{display:flex;gap:10px;flex-wrap:wrap}
+.cmw-inline-message{font-size:12px;line-height:1.55;color:var(--cm-ink)}
+.cmw-payment-verifying,.cmw-payment-receipt{display:grid;gap:12px;text-align:center;place-items:center;border:1px solid var(--cm-border);border-radius:14px;padding:20px;background:var(--cm-bg)}
+.cmw-payment-verifying p,.cmw-payment-receipt p{font-size:12px;line-height:1.6;color:var(--cm-subtle)}
+.cmw-payment-verifying strong,.cmw-payment-receipt h3{font-size:19px;font-weight:850;color:var(--cm-ink)}
+.cmw-inline-spinner{height:28px;width:28px;border:3px solid var(--cm-border);border-top-color:var(--cm-primary);border-radius:50%;animation:cmw-spin .8s linear infinite}
+@keyframes cmw-spin{to{transform:rotate(360deg)}}
+.cmw-receipt-check{width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:#d8f6e8;color:#087447;font-size:28px;font-weight:850}
+.cmw-receipt-detail{display:flex;width:100%;align-items:flex-start;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--cm-border);font-size:12px;text-align:left}
+.cmw-receipt-detail>span{color:var(--cm-subtle)}
+.cmw-receipt-detail>strong{font-weight:800;color:var(--cm-ink)}
+.cmw-paystack-inline .cmw-error{margin:0}
+@media(max-width:700px){.cmw-inline-amount input{font-size:19px}.cmw-action-dialog{padding-bottom:max(17px,env(safe-area-inset-bottom))}}
+
+
+/* Wallet dialog viewport repair: the overlay is portalled to document.body so
+   it cannot be clipped or positioned relative to the scrolling wallet layout. */
+.cmw-modal-backdrop{
+  box-sizing:border-box;
+  position:fixed;
+  inset:0;
+  width:100%;
+  height:100dvh;
+  z-index:1100;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:16px;
+  overflow:hidden;
+}
+.cmw-action-dialog{
+  box-sizing:border-box;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  max-height:calc(100dvh - 32px);
+  width:min(100%,560px);
+  overflow:hidden;
+  padding:0;
+}
+.cmw-dialog-heading{
+  flex:0 0 auto;
+  align-items:center;
+  margin:0;
+  padding:17px 22px 14px;
+  border-bottom:1px solid var(--cm-border);
+  background:var(--cm-surface);
+}
+.cmw-dialog-close{flex:0 0 38px;}
+.cmw-dialog-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-gutter:stable;
+  padding:16px 22px 20px;
+}
+@media(max-width:700px){
+  .cmw-modal-backdrop{padding:0;align-items:flex-end;}
+  .cmw-action-dialog{
+    width:100%;
+    max-height:calc(100dvh - max(8px,env(safe-area-inset-top)));
+    border-radius:20px 20px 0 0;
+    padding:0;
+  }
+  .cmw-dialog-heading{padding:15px 16px 12px;}
+  .cmw-dialog-body{padding:14px 16px max(18px,env(safe-area-inset-bottom));}
+}
+
+
+/* Wallet UX polish: keep the browser (not just body) stationary when Paystack
+   overlays its secure iframe. Does not try to modify Paystack's own content. */
+html:has(.cmw-modal-backdrop),
+body:has(.cmw-modal-backdrop){
+  overflow:hidden!important;
+  overscroll-behavior:none!important;
+}
+.cmw-dialog-body{scrollbar-gutter:auto;}
+@media (min-width:701px) and (min-height:690px){
+  .cmw-dialog-heading{padding-top:14px;padding-bottom:11px;}
+  .cmw-dialog-body{padding-top:12px;padding-bottom:12px;}
+  .cmw-dialog-info{padding:10px 12px;margin-bottom:10px;font-size:12px;line-height:1.45;}
+  .cmw-paystack-inline{gap:9px;}
+  .cmw-inline-form{gap:9px;}
+  .cmw-payment-receipt{padding:14px 16px;gap:8px;}
+  .cmw-receipt-check{width:43px;height:43px;font-size:25px;}
+  .cmw-payment-receipt h3{font-size:17px;}
+  .cmw-payment-receipt p{line-height:1.45;}
+  .cmw-receipt-detail{padding-top:7px;}
+  .cmw-inline-amount{min-height:48px;}
+  .cmw-inline-amount input{height:46px;}
+  .cmw-inline-pay{min-height:43px;}
+}
+.cmw-inline-amount input{font-variant-numeric:tabular-nums;}
+
+.cmw-form .cmw-pin-hint{margin-top:-6px;margin-bottom:2px;}
+
+.cmw-form fieldset,.cmw-form label,.cmw-form select{min-width:0;max-width:100%}
+.cmw-form select,.cmw-form option{background:var(--cm-bg);color:var(--cm-ink)}
+.cmw-form fieldset:disabled{opacity:.8}
+.cmw-form button:disabled{opacity:.65;cursor:not-allowed}

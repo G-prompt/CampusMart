@@ -1,0 +1,238 @@
+import type { Response } from "express";
+import type { AuthenticatedAdminRequest } from "../middleware/adminAuth.middleware";
+import { prisma } from "../lib/prisma";
+import {
+  OrderStatus, PaymentStatus, WalletEntryKind, WalletHoldStatus, Prisma,
+  VerificationAppealStatus, MarketplaceCaseStatus, VendorAccessStatus,
+} from "../generated/prisma/client";
+
+const PAGE_SIZE = 20;
+const orderStatuses = new Set<string>(Object.values(OrderStatus));
+const paymentStatuses = new Set<string>(Object.values(PaymentStatus));
+const entryKinds = new Set<string>(Object.values(WalletEntryKind));
+const holdStatuses = new Set<string>(Object.values(WalletHoldStatus));
+
+function queryString(raw: unknown, max = 100): string | null {
+  if (raw === undefined || raw === "") return "";
+  if (typeof raw !== "string" || raw.length > max) return null;
+  return raw.trim();
+}
+function enumParam(raw: unknown, values: Set<string>): string | null {
+  if (raw === undefined || raw === "") return "";
+  return typeof raw === "string" && values.has(raw) ? raw : null;
+}
+function pageParam(raw: unknown): number | null {
+  if (raw === undefined) return 1;
+  if (typeof raw !== "string" || !/^[1-9]\d{0,3}$/.test(raw)) return null;
+  return Number(raw);
+}
+function invalid(res: Response) {
+  return res.status(400).json({ success: false, message: "Invalid reporting filters or page number." });
+}
+function failure(res: Response, error: unknown, area: string) {
+  console.error(`Admin operations ${area} query failed`, error);
+  return res.status(500).json({ success: false, message: "Unable to load Admin reporting data." });
+}
+
+const orderListSelect = {
+  id: true, status: true, paymentStatus: true, subtotal: true, fee: true,
+  total: true, createdAt: true, updatedAt: true,
+  buyer: { select: { id: true, name: true } },
+  items: {
+    select: {
+      id: true, vendorId: true, productTitle: true, quantity: true,
+      lineTotal: true, status: true, selectedSize: true, selectedColor: true,
+    },
+    orderBy: { createdAt: "asc" as const },
+  },
+  vendorFulfillments: {
+    select: { vendorId: true, confirmedAt: true, deliveryDueAt: true,
+      readyAt: true, verifiedAt: true },
+  },
+  walletHolds: { select: { vendorId: true, status: true, amount: true } },
+} satisfies Prisma.OrderSelect;
+
+/** GET /api/admin/operations/orders - bounded orders plus per-seller status. */
+export async function listAdminOrders(req: AuthenticatedAdminRequest, res: Response) {
+  const page = pageParam(req.query.page);
+  const status = enumParam(req.query.status, orderStatuses);
+  const payment = enumParam(req.query.payment, paymentStatuses);
+  const search = queryString(req.query.search, 80);
+  if (page === null || status === null || payment === null || search === null) return invalid(res);
+  const where: Prisma.OrderWhereInput = {
+    ...(status ? { status: status as OrderStatus } : {}),
+    ...(payment ? { paymentStatus: payment as PaymentStatus } : {}),
+    ...(search ? { OR: [
+      { id: { equals: search } },
+      { buyer: { is: { name: { contains: search, mode: "insensitive" } } } },
+    ] } : {}),
+  };
+  try {
+    const [total, orders] = await Promise.all([
+      prisma.order.count({ where }),
+      prisma.order.findMany({ where, select: orderListSelect,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    ]);
+    return res.json({ success: true, orders,
+      pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) } });
+  } catch (error) { return failure(res, error, "orders"); }
+}
+
+/** GET /api/admin/operations/orders/:orderId - explicitly excludes handoff codes and contact data. */
+export async function getAdminOrder(req: AuthenticatedAdminRequest, res: Response) {
+  const orderId = req.params.orderId;
+  if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/i.test(orderId)) return invalid(res);
+  try {
+    const [order, entries] = await Promise.all([
+      prisma.order.findUnique({ where: { id: orderId }, select: orderListSelect }),
+      prisma.walletEntry.findMany({ where: { orderId }, select: {
+        id: true, userId: true, vendorId: true, kind: true, amount: true,
+        reference: true, createdAt: true,
+      }, orderBy: { createdAt: "desc" }, take: 100 }),
+    ]);
+    if (!order) return res.status(404).json({ success: false, message: "Order not found." });
+    const vendorIds = Array.from(new Set(order.items.map(item => item.vendorId)));
+    const sellers = vendorIds.length ? await prisma.user.findMany({
+      where: { id: { in: vendorIds } }, select: { id: true, name: true,
+        vendorProfile: { select: { businessName: true } } },
+    }) : [];
+    return res.json({ success: true, order, entries, sellers });
+  } catch (error) { return failure(res, error, "order detail"); }
+}
+
+/** An operational snapshot, not a bank balance or a revenue statement. */
+export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res: Response) {
+  const now = new Date();
+  const confirmationCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  try {
+    // Small query waves avoid exhausting constrained Supabase/PostgreSQL pools.
+    const [orders, pendingOrders, confirmedOrders] = await Promise.all([
+      prisma.order.count(),
+      prisma.order.count({ where: { status: OrderStatus.pending } }),
+      prisma.order.count({ where: { status: OrderStatus.confirmed } }),
+    ]);
+    const [paidOrders, overdueHandoffs, awaitingConfirmation] = await Promise.all([
+      prisma.order.count({ where: { paymentStatus: PaymentStatus.paid } }),
+      prisma.orderVendorFulfillment.count({ where: { verifiedAt: null,
+        deliveryDueAt: { lt: now },
+        order: { status: { notIn: [OrderStatus.cancelled, OrderStatus.completed] } } } }),
+      // Counts orders with at least one outstanding seller, not individual sellers.
+      prisma.order.count({ where: { paymentStatus: PaymentStatus.paid,
+        status: { notIn: [OrderStatus.cancelled, OrderStatus.completed] },
+        createdAt: { lt: confirmationCutoff },
+        items: { some: { status: OrderStatus.pending } } } }),
+    ]);
+    const [activeHolds, openCases, verificationQueue] = await Promise.all([
+      prisma.walletHold.count({ where: { status: WalletHoldStatus.held } }),
+      prisma.marketplaceCase.count({ where: { status: { in: [MarketplaceCaseStatus.open, MarketplaceCaseStatus.investigating] } } }),
+      prisma.verificationAppeal.count({ where: { status: { in: [VerificationAppealStatus.pending, VerificationAppealStatus.under_review] } } }),
+    ]);
+    const [flaggedAccounts, suspendedAccounts, pendingSellers] = await Promise.all([
+      prisma.user.count({ where: { accountFlaggedAt: { not: null } } }),
+      prisma.user.count({ where: { accountSuspendedAt: { not: null } } }),
+      prisma.vendorProfile.count({ where: { accessStatus: VendorAccessStatus.pending_review } }),
+    ]);
+    const recentOrders = await prisma.order.findMany({
+      take: 5, orderBy: { createdAt: "desc" }, select: {
+        id: true, status: true, paymentStatus: true, total: true,
+        createdAt: true, buyer: { select: { name: true } },
+      },
+    });
+    return res.json({ success: true, asOf: now.toISOString(),
+      metrics: { orders, pendingOrders, confirmedOrders, paidOrders,
+        overdueSellerHandoffs: overdueHandoffs, ordersWithOverdueConfirmation: awaitingConfirmation,
+        activeHolds, openCases, verificationQueue, flaggedAccounts,
+        suspendedAccounts, pendingSellers }, recentOrders,
+      caveat: "Counts may include development/test records. Paid indicates an internal order status, not external payment-provider settlement. Overdue confirmations count orders, not sellers." });
+  } catch (error) { return failure(res, error, "summary"); }
+}
+
+/** Aggregate integer NGN bookkeeping separately by entry kind and hold status. */
+export async function getAdminFinanceSummary(_req: AuthenticatedAdminRequest, res: Response) {
+  try {
+    const [kinds, holds, wallets, entriesCount] = await Promise.all([
+      prisma.walletEntry.groupBy({ by: ["kind"], _count: { _all: true }, _sum: { amount: true } }),
+      prisma.walletHold.groupBy({ by: ["status"], _count: { _all: true }, _sum: { amount: true } }),
+      prisma.wallet.aggregate({ _count: { _all: true }, _sum: { balance: true } }),
+      prisma.walletEntry.count(),
+    ]);
+    return res.json({ success: true,
+      walletRecords: wallets._count._all,
+      recordedWalletBalanceTotal: wallets._sum.balance ?? 0,
+      ledgerEntries: entriesCount,
+      entryGroups: kinds.map(row => ({ kind: row.kind, count: row._count._all, totalAmount: row._sum.amount ?? 0 })),
+      holdGroups: holds.map(row => ({ status: row.status, count: row._count._all, totalAmount: row._sum.amount ?? 0 })),
+      caveat: "Internal integer NGN ledger only. Test/development funding may be present. These totals are not verified external cash, escrow protection, bank settlement, or recognized revenue." });
+  } catch (error) { return failure(res, error, "finance summary"); }
+}
+
+export async function listAdminLedger(req: AuthenticatedAdminRequest, res: Response) {
+  const page = pageParam(req.query.page);
+  const kind = enumParam(req.query.kind, entryKinds);
+  const orderId = queryString(req.query.orderId, 36);
+  const search = queryString(req.query.search, 90);
+  if (page === null || kind === null || orderId === null || search === null ||
+    (orderId && !/^[0-9a-f-]{36}$/i.test(orderId))) return invalid(res);
+  const where: Prisma.WalletEntryWhereInput = {
+    ...(kind ? { kind: kind as WalletEntryKind } : {}), ...(orderId ? { orderId } : {}),
+    ...(search ? { OR: [
+      { reference: { contains: search, mode: "insensitive" } },
+      { userId: { equals: search } },
+      { user: { is: { name: { contains: search, mode: "insensitive" } } } },
+      { user: { is: { email: { contains: search, mode: "insensitive" } } } },
+    ] } : {}),
+  };
+  try {
+    const [total, entries] = await Promise.all([
+      prisma.walletEntry.count({ where }),
+      prisma.walletEntry.findMany({ where, select: {
+        id: true, reference: true, kind: true, amount: true,
+        orderId: true, vendorId: true, createdAt: true,
+        user: { select: { id: true, name: true, email: true } },
+      }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    ]);
+    return res.json({ success: true, entries,
+      pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) } });
+  } catch (error) { return failure(res, error, "ledger"); }
+}
+
+export async function listAdminHolds(req: AuthenticatedAdminRequest, res: Response) {
+  const page = pageParam(req.query.page);
+  const status = enumParam(req.query.status, holdStatuses);
+  if (page === null || status === null) return invalid(res);
+  const where: Prisma.WalletHoldWhereInput = status ? { status: status as WalletHoldStatus } : {};
+  try {
+    const [total, holds] = await Promise.all([
+      prisma.walletHold.count({ where }),
+      prisma.walletHold.findMany({ where, select: {
+        id: true, orderId: true, vendorId: true, amount: true,
+        status: true, createdAt: true, updatedAt: true,
+        order: { select: { status: true, paymentStatus: true } },
+      }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
+    ]);
+    const sellerIds = Array.from(new Set(holds.map(row => row.vendorId)));
+    const sellers = sellerIds.length ? await prisma.user.findMany({
+      where: { id: { in: sellerIds } }, select: { id: true, name: true },
+    }) : [];
+    return res.json({ success: true, holds, sellers,
+      pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) } });
+  } catch (error) { return failure(res, error, "holds"); }
+}
+
+/** Operational notification delivery data; no ability to send bulk announcements. */
+export async function getAdminNotifications(_req: AuthenticatedAdminRequest, res: Response) {
+  try {
+    const [total, unread, recent] = await Promise.all([
+      prisma.notification.count(),
+      prisma.notification.count({ where: { readAt: null } }),
+      prisma.notification.findMany({ select: {
+        id: true, type: true, title: true, createdAt: true, readAt: true,
+      }, orderBy: { createdAt: "desc" }, take: 30 }),
+    ]);
+    return res.json({ success: true, total, unread, recent,
+      caveat: "Notification rows do not prove push/email delivery. This page is monitoring only; no mass-sending capability is enabled." });
+  } catch (error) { return failure(res, error, "notifications"); }
+}

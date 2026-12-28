@@ -10,6 +10,7 @@ import GlobalLoader from "@/components/common/GlobalLoader";
 import AuthModal from "@/components/common/AuthModal";
 import ToastHost from "@/components/common/ToastHost";
 import NetworkStatus from "@/components/common/NetworkStatus";
+import ChatDock from "@/components/common/ChatDock";
 
 export default function RouteShell({
   children,
@@ -53,11 +54,12 @@ export default function RouteShell({
           }
         </div>
 
-        <div className="pb-24">
+        <div className="pb-20 lg:pb-0">
           <Footer />
         </div>
       </div>
 
+      {!(pathname === "/messages" || pathname.startsWith("/messages/")) && <ChatDock />}
       <AuthModal />
 
       <ToastHost />

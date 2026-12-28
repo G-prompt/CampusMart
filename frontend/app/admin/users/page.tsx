@@ -1,5 +1,5 @@
-import PageShell from "@/components/common/PageShell";
+import AdminAccountDirectory from "@/components/admin/AdminAccountDirectory";
 
-export default function Page() {
-  return <PageShell title="Admin users" description="Manage user profiles and access controls." />;
+export default function AdminUsersPage() {
+  return <AdminAccountDirectory directory="users" />;
 }

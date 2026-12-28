@@ -2271,18 +2271,15 @@ export default function Page() {
    */
 
   return (
-    <PageShell
-      title="Messages"
-      description="Private CampusMart conversation."
-    >
-      <section className="mx-auto flex h-[calc(100dvh-11rem)] min-h-[500px] max-h-[820px] max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <main className="cm20-chat-page main-container">
+      <section className="cm20-chat-shell mx-auto flex max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         {/*
          * =================================================
          * HEADER
          * =================================================
          */}
 
-        <header className="shrink-0 border-b border-slate-200 bg-white p-4 sm:p-5">
+        <header className="cm20-chat-header shrink-0 border-b border-slate-200 bg-white p-3 sm:p-4">
           <div className="flex items-center gap-3">
             <Link
               href="/messages"
@@ -2341,7 +2338,7 @@ export default function Page() {
           {conversation.contextType ===
             "listing" &&
           conversation.product ? (
-            <div className="mt-4 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="cm20-chat-context mt-2 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2">
               {conversation.product
                 .image ? (
                 <img
@@ -2403,7 +2400,7 @@ export default function Page() {
           {conversation.contextType ===
             "order" &&
           conversation.order ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="cm20-chat-context mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-2">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
                   Order conversation
@@ -2454,7 +2451,7 @@ export default function Page() {
             onScroll={
               handleMessageListScroll
             }
-            className="h-full overflow-y-auto overscroll-contain bg-slate-50/60 px-4 py-5 sm:px-6"
+            className="cm20-chat-messages h-full overflow-y-auto overscroll-contain bg-slate-50/60 px-3 py-3 sm:px-6 sm:py-4"
           >
             {messages.length ===
             0 ? (
@@ -2734,7 +2731,7 @@ export default function Page() {
          * =================================================
          */}
 
-        <footer className="shrink-0 border-t border-slate-200 bg-white p-4 sm:p-5">
+        <footer className="shrink-0 border-t border-slate-200 bg-white p-2 sm:p-3">
           {restricted ? (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm font-black text-red-800">
@@ -2792,7 +2789,7 @@ export default function Page() {
                   </div>
                 ) : null}
 
-                <div className="p-2">
+                <div className="cm20-composer-row p-1.5">
                   <textarea
                     ref={
                       textareaRef
@@ -2806,6 +2803,10 @@ export default function Page() {
                       setDraft(
                         event.target.value
                       );
+                      // Grow only when a longer message needs more room.
+                      const input = event.currentTarget;
+                      input.style.height = "auto";
+                      input.style.height = `${Math.min(112, input.scrollHeight)}px`;
 
                       if (
                         feedback
@@ -2854,7 +2855,7 @@ export default function Page() {
                       MESSAGE_MAX_LENGTH
                     }
                     rows={
-                      2
+                      1
                     }
                     disabled={
                       sending
@@ -2865,10 +2866,10 @@ export default function Page() {
                         : `Message ${conversationName}`
                     }
                     aria-label="Message"
-                    className="max-h-40 min-h-14 w-full resize-none bg-transparent px-3 py-2 text-sm leading-6 text-slate-950 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="cm20-chat-input max-h-28 min-h-10 w-full resize-none bg-transparent px-3 py-2 text-sm leading-6 text-slate-950 outline-none placeholder:text-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
                   />
 
-                  <div className="flex items-center justify-between gap-3 px-2 pb-1">
+                  <div className="cm20-composer-actions flex items-center justify-between gap-3 px-2 pb-1">
                     <div>
                       <p className="text-[10px] font-medium text-slate-400">
                         Enter to send ·
@@ -2925,18 +2926,11 @@ export default function Page() {
             </form>
           )}
 
-          <p className="mt-3 text-center text-[10px] leading-4 text-slate-400">
-            Keep pre-purchase
-            communication inside
-            CampusMart. Contact details
-            may be hidden and repeated
-            attempts to move
-            conversations off-platform
-            may temporarily restrict
-            messaging.
+          <p className="cm20-chat-safety mt-1 text-center text-[10px] text-slate-400">
+            Keep payments and contact details within CampusMart for safer transactions.
           </p>
         </footer>
       </section>
-    </PageShell>
+    </main>
   );
 }

@@ -475,6 +475,8 @@ function MarketplaceContent() {
       true
     );
 
+  const [reloadKey, setReloadKey] = useState(0);
+
   const [
     error,
     setError,
@@ -629,6 +631,8 @@ function MarketplaceContent() {
   useEffect(() => {
     const controller =
       new AbortController();
+    let cancelled = false;
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
 
     const loadProducts =
       async () => {
@@ -699,14 +703,7 @@ function MarketplaceContent() {
         } catch (
           loadError
         ) {
-          if (
-            loadError instanceof
-              DOMException &&
-            loadError.name ===
-              "AbortError"
-          ) {
-            return;
-          }
+          if (cancelled) return;
 
           console.error(
             "Marketplace products error:",
@@ -714,28 +711,25 @@ function MarketplaceContent() {
           );
 
           setError(
-            "Unable to load marketplace listings."
+            "Shop could not load the listings. Check that the backend is running, then try again."
           );
         } finally {
-          if (
-            !controller.signal
-              .aborted
-          ) {
-            setLoading(
-              false
-            );
-          }
+          window.clearTimeout(timeout);
+          if (!cancelled) setLoading(false);
         }
       };
 
     void loadProducts();
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
       controller.abort();
     };
   }, [
     userUniversityId,
     userCampus,
+    reloadKey,
   ]);
 
   useEffect(() => {
@@ -1106,80 +1100,6 @@ function MarketplaceContent() {
         activeCategory,
         searchQuery,
         sortBy,
-        userUniversityId,
-        userCampus,
-      ]
-    );
-
-  const popularProducts =
-    useMemo(
-      () =>
-        [
-          ...eligibleProducts,
-        ]
-          .filter(
-            (
-              product
-            ) =>
-              Number(
-                product.demandScore ??
-                  0
-              ) >
-              0
-          )
-          .sort(
-            (
-              first,
-              second
-            ) => {
-              const firstLocal =
-                isLocalProduct(
-                  first
-                );
-
-              const secondLocal =
-                isLocalProduct(
-                  second
-                );
-
-              if (
-                firstLocal !==
-                secondLocal
-              ) {
-                return firstLocal
-                  ? -1
-                  : 1;
-              }
-
-              const scoreDifference =
-                Number(
-                  second.demandScore ??
-                    0
-                ) -
-                Number(
-                  first.demandScore ??
-                    0
-                );
-
-              if (
-                scoreDifference !==
-                0
-              ) {
-                return scoreDifference;
-              }
-
-              return (
-                second.id -
-                first.id
-              );
-            }
-          )
-          .slice(
-            0,
-            15
-          ),
-      [
-        eligibleProducts,
         userUniversityId,
         userCampus,
       ]
@@ -1559,45 +1479,10 @@ function MarketplaceContent() {
         </div>
       </section>
 
-      <section className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(220px,0.7fr)]">
-        <div className="rounded-2xl bg-[#4A1724] p-5 text-white sm:p-6">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#F2C985]">
-            Student-to-student
-          </p>
-          <h2 className="mt-2 text-xl font-black sm:text-2xl">
-            Can’t find what you need?
-          </h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-white/75">
-            Save a request to your local wanted board, then search the current
-            listings for a match.
-          </p>
-          <Link
-            href="/marketplace/wanted"
-            className="mt-4 inline-flex min-h-10 items-center rounded-xl bg-accent-400 px-4 text-sm font-black text-black transition hover:bg-accent-500"
-          >
-            Open wanted board
-          </Link>
-        </div>
-
-        <div className="rounded-2xl border border-[#E8D9CC] bg-[#FBF6ED] p-5 sm:p-6">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#8A3D48]">
-            Safer handoffs
-          </p>
-          <h2 className="mt-2 text-lg font-black text-slate-950">
-            Meet at a public campus pickup point
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Sellers can offer campus pickup locations, which buyers choose at
-            checkout when available.
-          </p>
-          <Link
-            href="/help"
-            className="mt-3 inline-flex text-sm font-black text-[#4A1724] underline decoration-[#D8B9A8] underline-offset-4"
-          >
-            Read marketplace safety tips
-          </Link>
-        </div>
-      </section>
+      <div className="cm20-marketplace-safety mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm">
+        <p>Meet safely at a public campus pickup point when collecting an order.</p>
+        <Link href="/help" className="font-bold underline underline-offset-4">Safety tips</Link>
+      </div>
 
       {!loading &&
       !error &&
@@ -1637,41 +1522,6 @@ function MarketplaceContent() {
           </div>
           <div className="mt-4">
             <AutoScrollProducts products={studentBudgetProducts} />
-          </div>
-        </section>
-      ) : null}
-
-      {!loading &&
-      !error &&
-      !searchQuery &&
-      activeCategory ===
-        "All" &&
-      popularProducts.length >
-        0 ? (
-        <section className="mt-7">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#8A6670]">
-            Campus demand
-          </p>
-
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-            Most popular
-          </h2>
-
-          <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500 sm:text-sm">
-            What students
-            {universityLabel
-              ? ` at ${universityLabel}`
-              : ""}
-            {" "}
-            are actually buying.
-          </p>
-
-          <div className="mt-4">
-            <AutoScrollProducts
-              products={
-                popularProducts
-              }
-            />
           </div>
         </section>
       ) : null}
@@ -1826,11 +1676,10 @@ function MarketplaceContent() {
         ) : null}
 
         {error ? (
-          <p className="mt-10 text-center text-sm font-semibold text-red-600">
-            {
-              error
-            }
-          </p>
+          <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-5 text-center text-sm text-red-800">
+            <p className="font-semibold">{error}</p>
+            <button type="button" onClick={() => setReloadKey(value => value + 1)} className="mt-3 rounded-lg border border-red-300 px-4 py-2 font-bold hover:bg-red-100">Retry loading Shop</button>
+          </div>
         ) : null}
 
         {!loading &&

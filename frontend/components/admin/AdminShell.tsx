@@ -47,6 +47,13 @@ const pages: {
   roles?: AdminRole[];
 }[] = [
   { label: "Dashboard", hint: "Overview", href: "/admin" },
+  { label: "Users", hint: "Account records", href: "/admin/users", roles: ["super_admin"] },
+  { label: "Sellers", hint: "Shop & access status", href: "/admin/vendors", roles: ["super_admin"] },
+  { label: "Orders", hint: "Seller fulfilment", href: "/admin/orders", roles: ["super_admin"] },
+  { label: "Financial Records", hint: "Ledger & holds", href: "/admin/finance", roles: ["super_admin"] },
+  { label: "Wallets & Paystack", hint: "Balances, transfers & webhooks", href: "/admin/paystack-tests", roles: ["super_admin"] },
+  { label: "Operations", hint: "Alerts & queues", href: "/admin/operations", roles: ["super_admin"] },
+  { label: "Notifications", hint: "Delivery records", href: "/admin/notifications", roles: ["super_admin"] },
   {
     label: "Verification",
     hint: "Student cases",

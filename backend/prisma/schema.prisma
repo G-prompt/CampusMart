@@ -125,6 +125,14 @@ enum WalletEntryKind {
   development_funding
 }
 
+enum MonnifyFundingStatus {
+  created
+  checkout_ready
+  verified_paid
+  review_required
+  failed
+}
+
 enum WalletHoldStatus {
   held
   refunded
@@ -338,6 +346,11 @@ model User {
 
   productReviews ProductReview[] @relation("BuyerProductReviews")
   wallet Wallet?
+  walletSecurity WalletSecurity?
+  monnifyFundingIntents MonnifyFundingIntent[]
+  sandboxPayouts SandboxPayout[]
+  paystackSandboxIntents PaystackSandboxIntent[]
+  paystackWebhookEvents PaystackWebhookEvent[]
   walletEntries WalletEntry[]
 
   @@unique([universityId, matricNumber])
@@ -947,6 +960,84 @@ model Wallet {
   updatedAt DateTime @updatedAt
 }
 
+/// Authentication metadata only. No money moves from PIN endpoints.
+/// PIN digests are protected by an application pepper outside the database.
+model WalletSecurity {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  pinHash String
+  failedAttempts Int @default(0)
+  lockedUntil DateTime?
+  pinSetAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Records sandbox payment tests. NEVER use these entries as spendable wallet credit.
+/// Monnify live integration requires custody approval and separately reviewed ledger posting.
+model MonnifyFundingIntent {
+  id                     String @id @default(uuid())
+  userId                 String
+  user                   User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  paymentReference       String @unique
+  monnifyReference       String? @unique
+  requestedCredit        Int
+  estimatedFee           Int
+  amountToPay            Int
+  status                 MonnifyFundingStatus @default(created)
+  providerStatus         String?
+  amountPaid             Decimal? @db.Decimal(18, 2)
+  settlementAmount       Decimal? @db.Decimal(18, 2)
+  checkoutUrl            String? @db.Text
+  verifiedAt             DateTime?
+  lastCheckedAt          DateTime?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Sandbox records are NOT spendable wallet credit and are never inserted in WalletEntry.
+/// A separate, provider-approved money-custody model is needed before go-live.
+model PaystackSandboxIntent {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reference String @unique
+  amountNaira Int
+  amountKobo Int
+  status String @default("created")
+  providerStatus String?
+  checkoutUrl String? @db.Text
+  verifiedAt DateTime?
+  lastCheckedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+
+/// Signed Paystack test events only. No card data, account secrets, full payloads, or wallet credits.
+model PaystackWebhookEvent {
+  id String @id @default(uuid())
+  payloadHash String @unique
+  eventType String
+  reference String?
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+  providerTransactionId String?
+  status String @default("received")
+  detail String?
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  updatedAt DateTime @updatedAt
+
+  @@index([reference, receivedAt])
+  @@index([status, receivedAt])
+  @@index([userId, receivedAt])
+}
+
 model WalletEntry {
   id String @id @default(uuid())
   userId String
@@ -1048,4 +1139,21 @@ model MarketplaceReport {
   @@unique([caseId, reporterId])
   @@index([reporterId, createdAt])
   @@index([caseId, createdAt])
+}
+
+/// Test payouts only. Active requests reserve simulated funds until verified.
+model SandboxPayout {
+  reference String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  amount Int
+  fee Int
+  bankCode String
+  lastFour String
+  recipient String
+  status String @default("pending")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId,createdAt])
+  @@index([status,createdAt])
 }

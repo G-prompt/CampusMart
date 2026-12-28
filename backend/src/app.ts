@@ -11,6 +11,9 @@ import authRoutes from "./routes/auth.routes";
 import productRoutes from "./routes/product.routes";
 import orderRoutes from "./routes/order.routes";
 import walletCheckoutRoutes from "./routes/walletCheckout.routes";
+import paystackSandboxRoutes from "./routes/paystackSandbox.routes";
+import adminPaystackRoutes from "./routes/adminPaystack.routes";
+import { receivePaystackSandboxWebhook } from "./controllers/paystackWebhook.controller";
 import universityRoutes from "./routes/university.routes";
 import verificationRoutes from "./routes/verification.routes";
 import vendorRoutes from "./routes/vendor.routes";
@@ -22,6 +25,8 @@ import adminVerificationRoutes from "./routes/adminVerification.routes";
 import adminUniversityRoutes from "./routes/adminUniversity.routes";
 import adminAuditRoutes from "./routes/adminAudit.routes";
 import adminAnalyticsRoutes from "./routes/adminAnalytics.routes";
+import adminAccountsRoutes from "./routes/adminAccounts.routes";
+import adminOperationsRoutes from "./routes/adminOperations.routes";
 import adminSellerRecognitionRoutes from "./routes/adminSellerRecognition.routes";
 import adminMarketplaceRoutes from "./routes/adminMarketplace.routes";
 import marketplaceReportsRoutes from "./routes/marketplaceReports.routes";
@@ -33,7 +38,7 @@ app.use(
   cors({
     origin: (origin, callback) => {
       const production = [
-        "https://campusmart-sigma.vercel.app",
+        "https://campusmart-sigma.vercel.app", "https://campus-mart.com.ng", "https://www.campus-mart.com.ng",
       ];
       const local = ["http://localhost:3000", "http://127.0.0.1:3000"];
       // Only development builds permit a private-network phone preview.
@@ -67,6 +72,9 @@ app.use(
   })
 );
 
+// Raw body required for cryptographic signature verification. Register before JSON parsing.
+app.post("/api/webhooks/paystack/test", express.raw({ type: "application/json", limit: "256kb" }), receivePaystackSandboxWebhook);
+
 app.use(
   express.json()
 );
@@ -87,6 +95,8 @@ app.use(
 );
 
 app.use("/api/wallet",walletCheckoutRoutes);
+app.use("/api/wallet/paystack/sandbox", paystackSandboxRoutes);
+app.use("/api/admin/paystack-tests", adminPaystackRoutes);
 
 app.use(
   "/api/universities",
@@ -130,6 +140,8 @@ app.use(
 
 app.use("/api/admin/audit", adminAuditRoutes);
 app.use("/api/admin/analytics", adminAnalyticsRoutes);
+app.use("/api/admin/accounts", adminAccountsRoutes);
+app.use("/api/admin/operations", adminOperationsRoutes);
 app.use("/api/admin/seller-recognition", adminSellerRecognitionRoutes);
 app.use("/api/admin/marketplace", adminMarketplaceRoutes);
 app.use("/api/marketplace/reports", marketplaceReportsRoutes);

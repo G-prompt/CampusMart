@@ -161,7 +161,7 @@ export default function Page() {
     setCategory,
   ] =
     useState(
-      "Technology"
+      ""
     );
 
   const [
@@ -862,11 +862,7 @@ export default function Page() {
                   event.target.value as "product" | "service";
 
                 setListingType(nextType);
-                setCategory(
-                  nextType === "service"
-                    ? serviceCategories[0]
-                    : "Technology"
-                );
+                setCategory("");
                 setSizes([]);
                 setColors([]);
               }}
@@ -904,9 +900,10 @@ export default function Page() {
 
         <div className="grid gap-5 sm:grid-cols-2">
           <label className="text-sm font-bold text-slate-700">
-            Category
+            Category <span className="text-xs font-normal">(required to help buyers find you)</span>
 
             <select
+              required
               value={
                 category
               }
@@ -917,8 +914,9 @@ export default function Page() {
                   event.target.value
                 )
               }
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none"
+              className="cmx-catalogue-category mt-2 w-full rounded-xl border px-4 py-3 outline-none"
             >
+              <option value="" disabled>Choose the best category</option>
               {(listingType === "service"
                 ? serviceCategories
                 : categories.filter(
@@ -950,6 +948,7 @@ export default function Page() {
                   )
                 )}
             </select>
+            <span className="mt-2 block text-xs font-normal">A clear category helps your listing appear in searches for related products.</span>
           </label>
         </div>
 

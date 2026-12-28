@@ -1,5 +1,5 @@
-import PageShell from "@/components/common/PageShell";
+import AdminAccountDirectory from "@/components/admin/AdminAccountDirectory";
 
-export default function Page() {
-  return <PageShell title="Admin vendors" description="Review vendor accounts and performance statistics." />;
+export default function AdminVendorsPage() {
+  return <AdminAccountDirectory directory="vendors" />;
 }

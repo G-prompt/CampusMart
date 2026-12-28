@@ -1211,7 +1211,7 @@ export default function Page() {
           <div className="grid grid-cols-2 border-t border-slate-200 bg-slate-50/60 sm:grid-cols-4">
             <Link
               href="/vendor/listings"
-              className="border-b border-r border-slate-200 p-4 transition hover:bg-white sm:border-b-0"
+              className="cmx-vendor-kpi border-b border-r border-slate-200 p-4 transition sm:border-b-0"
             >
               <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
                 Listings
@@ -1224,13 +1224,13 @@ export default function Page() {
               </p>
 
               <p className="mt-0.5 text-[10px] text-slate-500">
-                Manage products
+                Open my listings ↗
               </p>
             </Link>
 
             <Link
               href="/vendor/orders"
-              className="border-b border-slate-200 p-4 transition hover:bg-white sm:border-b-0 sm:border-r"
+              className="cmx-vendor-kpi border-b border-slate-200 p-4 transition sm:border-b-0 sm:border-r"
             >
               <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
                 Orders
@@ -1246,13 +1246,13 @@ export default function Page() {
                 {
                   stats.itemCount
                 }{" "}
-                items ordered
+                items ordered · View orders ↗
               </p>
             </Link>
 
             <Link
               href="/vendor/orders"
-              className="border-r border-slate-200 p-4 transition hover:bg-white"
+              className="cmx-vendor-kpi border-r border-slate-200 p-4 transition"
             >
               <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
                 Awaiting
@@ -1265,13 +1265,13 @@ export default function Page() {
               </p>
 
               <p className="mt-0.5 text-[10px] text-slate-500">
-                Need response
+                Need response · Review ↗
               </p>
             </Link>
 
             <Link
               href="/vendor/orders"
-              className="p-4 transition hover:bg-white"
+              className="cmx-vendor-kpi p-4 transition"
             >
               <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
                 Revenue
@@ -1286,7 +1286,7 @@ export default function Page() {
               </p>
 
               <p className="mt-0.5 text-[10px] text-slate-500">
-                Paid + completed
+                Paid + completed · Details ↗
               </p>
             </Link>
           </div>

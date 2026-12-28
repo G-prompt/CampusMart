@@ -7,6 +7,7 @@ import Image from "next/image";
 
 import { useAuth } from "./AuthContext";
 import { toNigeriaE164 } from "@/lib/phone";
+import WalletBalance from "./WalletBalance";
 
 import VerificationAppealFlow, {
   type VerificationAppeal,
@@ -809,7 +810,7 @@ export default function AccountPanel({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[0.75fr_1.25fr]">
-      <aside className="site-card p-6">
+      <aside className="site-card h-fit p-6 lg:sticky lg:top-24 lg:self-start">
         <div className="flex items-center gap-4">
           <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-black text-2xl font-bold text-accent-400">
             {user.avatarUrl ? (
@@ -838,6 +839,8 @@ export default function AccountPanel({
             </p>
           </div>
         </div>
+
+        <WalletBalance variant="profile" />
 
         <div className="mt-6 space-y-3 text-sm">
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -1232,7 +1235,7 @@ export default function AccountPanel({
 
         <form
           onSubmit={save}
-          className="site-card space-y-6 p-6 sm:p-8"
+          className="cm20-profile-form site-card space-y-6 p-6 sm:p-8"
         >
           <div>
             <h2 className="text-2xl font-bold text-slate-950">
@@ -1258,7 +1261,7 @@ export default function AccountPanel({
                   setSaveError("");
                   setSaveWarning("");
                 }}
-                className="mt-2 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none focus:border-black focus:bg-white"
+                className="cm20-editable mt-2 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none focus:border-black focus:bg-white"
               />
             </label>
 
@@ -1321,7 +1324,7 @@ export default function AccountPanel({
               </label>
 
               <div
-                className={`mt-2 flex min-h-12 overflow-hidden rounded-[10px] border bg-slate-50 focus-within:bg-white ${
+                className={`cm20-profile-phone mt-2 flex min-h-12 overflow-hidden rounded-[10px] border bg-slate-50 focus-within:bg-white ${
                   phoneError
                     ? "border-red-400"
                     : "border-slate-200 focus-within:border-black"
@@ -1354,7 +1357,7 @@ export default function AccountPanel({
                   required
                   aria-invalid={Boolean(phoneError)}
                   aria-describedby="profile-phone-help"
-                  className="min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none"
+                  className="cm20-editable min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none"
                 />
               </div>
 

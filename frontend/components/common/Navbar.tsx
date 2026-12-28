@@ -1,7 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import Image from "next/image";
+import ThemeToggle from "./ThemeToggle";
+import WalletBalance from "./WalletBalance";
 
 import {
   FormEvent,
@@ -643,7 +645,7 @@ const mobileLinks = [
       "/marketplace",
 
     label:
-      "Home",
+      "Shop",
 
     Icon:
       HomeIcon,
@@ -651,13 +653,13 @@ const mobileLinks = [
 
   {
     href:
-      "/categories",
+      "/messages",
 
     label:
-      "Categories",
+      "Messages",
 
     Icon:
-      CategoryIcon,
+      MessageIcon,
   },
 
   {
@@ -717,6 +719,10 @@ export default function Navbar() {
 
   const pathname =
     usePathname();
+
+  // Search belongs to discovery views, not checkout, chats, wallets or accounts.
+  const showCatalogueSearch =
+    pathname === "/" || pathname === "/marketplace" || pathname === "/marketplace/search";
 
   const [
     menuOpen,
@@ -805,11 +811,6 @@ export default function Navbar() {
       ?.trim() ||
     "Student";
 
-  const mobileDisplayName =
-    compactName(
-      user?.name
-    );
-
   const sellerNavigation =
     user?.role ===
     "vendor"
@@ -834,89 +835,21 @@ export default function Navbar() {
             SellIcon,
         };
 
+  // Mobile: Messages already has a bottom-tab shortcut.
+  // Desktop: Messages already exists in the header. Do not duplicate it.
   const secondaryLinks = [
-    {
-      href:
-        "/categories",
-
-      label:
-        "Categories",
-
-      Icon:
-        CategoryIcon,
-    },
-
-    {
-      href:
-        "/marketplace/services",
-
-      label:
-        "Services",
-
-      Icon:
-        CategoryIcon,
-    },
-
-    {
-      href:
-        "/marketplace/wanted",
-
-      label:
-        "Wanted on campus",
-
-      Icon:
-        CategoryIcon,
-    },
-
+    { href: "/marketplace/services", label: "Services", Icon: CategoryIcon },
     sellerNavigation,
-
-    {
-      href:
-        "/buyer/orders",
-
-      label:
-        "My orders",
-
-      Icon:
-        OrdersIcon,
-    },
-
-    {
-      href:
-        "/wallet",
-
-      label:
-        "Wallet",
-
-      Icon:
-        WalletIcon,
-    },
-
-    {
-      href:
-        "/support",
-
-      label:
-        "Support",
-
-      Icon:
-        SupportIcon,
-    },
+    { href: "/buyer/orders", label: "My orders", Icon: OrdersIcon },
+    { href: "/wallet", label: "Wallet & transactions", Icon: WalletIcon },
   ];
 
   const desktopDockLinks = [
-    {
-      href:
-        "/marketplace",
-
-      label:
-        "Shop",
-
-      Icon:
-        HomeIcon,
-    },
-
-    ...secondaryLinks,
+    { href: "/marketplace", label: "Shop", Icon: HomeIcon },
+    { href: "/marketplace/services", label: "Services", Icon: CategoryIcon },
+    sellerNavigation,
+    { href: "/buyer/orders", label: "My orders", Icon: OrdersIcon },
+    { href: "/wallet", label: "Wallet", Icon: WalletIcon },
   ];
 
   const searchSuggestions = [
@@ -1730,332 +1663,59 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="campusmart-topbar fixed inset-x-0 top-0 z-50 border-b border-[#24262A] bg-[#08090B]/95 backdrop-blur-xl">
+      <header className="campusmart-topbar cm20-header fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl">
         <div className="grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2 sm:min-h-[64px] sm:px-6 lg:min-h-[78px] lg:gap-5 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSearchOpen(
-                  false
-                );
-
-                setNotificationsOpen(
-                  false
-                );
-
-                setMenuOpen(
-                  true
-                );
-              }}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-100 transition hover:bg-[#22252A] lg:hidden"
-              aria-label="Open navigation menu"
-            >
-              <MenuIcon />
-            </button>
-
-            {user ? (
-              <Link
-                href="/profile"
-                className="hidden"
-              >
-                Welcome,{" "}
-                {
-                  mobileDisplayName
-                }
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  openAuth(
-                    "login",
-                    "client"
-                  )
-                }
-                className="hidden"
-              >
-                Sign up / Login
-              </button>
-            )}
-
-            <form
-              onSubmit={
-                handleSearch
-              }
-              className="relative hidden w-full max-w-[19rem] lg:block xl:max-w-[23rem]"
-              role="search"
-            >
-              <input
-                value={
-                  query
-                }
-                onChange={(
-                  event
-                ) =>
-                  setQuery(
-                    event.target.value
-                  )
-                }
-                onFocus={() =>
-                  setSearchFocused(
-                    true
-                  )
-                }
-                onBlur={() =>
-                  window.setTimeout(
-                    () =>
-                      setSearchFocused(
-                        false
-                      ),
-                    120
-                  )
-                }
-                placeholder="Search CampusMart"
-                className="campusmart-input h-11 w-full rounded-xl border border-[#30333A] bg-[#15171B] py-2 pl-4 pr-11 text-sm font-medium outline-none focus:border-[#FF6B00] focus:bg-[#15171B]"
-              />
-
-              <button
-                type="submit"
-                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-[#FF6B00]"
-                aria-label="Search"
-              >
-                <SearchIcon />
-              </button>
-
-              {searchFocused &&
-              query.length >
-                0 &&
-              searchSuggestions.length >
-                0 ? (
-                <div className="absolute left-0 right-0 top-12 z-20 rounded-xl border border-[#30333A] bg-[#111317] p-2 shadow-xl">
-                  {searchSuggestions.map(
-                    (
-                      suggestion
-                    ) => (
-                      <button
-                        key={
-                          suggestion
-                        }
-                        type="button"
-                        onMouseDown={() => {
-                          setQuery(
-                            suggestion
-                          );
-
-                          router.push(
-                            `/marketplace/search?q=${encodeURIComponent(
-                              suggestion
-                            )}`
-                          );
-                        }}
-                        className="block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-100 hover:bg-[#22252A]"
-                      >
-                        {
-                          suggestion
-                        }
-                      </button>
-                    )
-                  )}
+            <button type="button" onClick={() => {
+              setSearchOpen(false); setNotificationsOpen(false); setMenuOpen(true);
+            }} className="cm20-icon lg:hidden" aria-label="Open navigation menu"><MenuIcon/></button>
+            {showCatalogueSearch && <form onSubmit={handleSearch} className="relative hidden w-full max-w-[19rem] lg:block xl:max-w-[23rem]" role="search">
+              <input value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)}
+                onBlur={() => window.setTimeout(() => setSearchFocused(false), 120)}
+                placeholder="Search CampusMart" aria-label="Search CampusMart" className="cm20-search h-11 w-full rounded-xl py-2 pl-4 pr-11 text-sm outline-none" />
+              <button type="submit" aria-label="Search" className="absolute inset-y-0 right-0 flex w-11 items-center justify-center" style={{color:"var(--cm-primary)"}}><SearchIcon/></button>
+              {searchFocused && query.trim() && searchSuggestions.length > 0 && (
+                <div className="cm20-popover absolute left-0 right-0 top-12 z-20 rounded-xl border p-2 shadow-xl">
+                  {searchSuggestions.map(suggestion => <button key={suggestion} type="button" onMouseDown={() => {
+                    setQuery(suggestion); router.push(`/marketplace/search?q=${encodeURIComponent(suggestion)}`);
+                  }} className="block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-[var(--cm-soft)]">{suggestion}</button>)}
                 </div>
-              ) : null}
-            </form>
+              )}
+            </form>}
           </div>
 
-          <Link
-            href="/"
-            className="flex items-center justify-self-center gap-2 whitespace-nowrap text-[15px] font-black tracking-tight text-white sm:text-xl lg:text-[26px]"
-          >
-            <Image
-              src="/campusmart-logo.jpg"
-              alt=""
-              width={36}
-              height={36}
-              priority
-              className="h-8 w-8 rounded-lg object-cover sm:h-9 sm:w-9"
-            />
-            <span>
-              Campus<span className="text-accent-400">Mart</span>
-            </span>
+          <Link href="/" aria-label="CampusMart home" className="cm20-original-brand flex items-center justify-self-center gap-2 whitespace-nowrap text-[15px] font-black tracking-tight sm:text-xl lg:text-[26px]">
+            <Image src="/campusmart-logo.webp" alt="" width={36} height={36} priority className="h-8 w-8 rounded-lg object-cover sm:h-9 sm:w-9" />
+            <span>Campus<span className="cm20-original-brand-accent">Mart</span></span>
           </Link>
 
-          <div className="flex min-w-0 items-center justify-end gap-0 lg:gap-1.5">
+          <div className="flex min-w-0 items-center justify-end gap-0 sm:gap-1 lg:gap-1.5">
+            <ThemeToggle />
+            {user && <button type="button" onClick={() => {
+              setMenuOpen(false); setSearchOpen(false); setNotificationsOpen(open => !open);
+              if (!notificationsOpen) void loadNotifications();
+            }} className="cm20-icon relative" aria-label={`Notifications${notificationUnreadCount ? `, ${notificationUnreadCount} unread` : ""}`}>
+              <BellIcon/><CountBadge count={notificationUnreadCount}/>
+            </button>}
+            <Link href="/messages" className="cm20-icon relative hidden lg:inline-flex" aria-label="Messages"><MessageIcon/><CountBadge count={messageUnreadCount}/></Link>
+            <Link href="/marketplace/favourites" className="cm20-icon relative hidden lg:inline-flex" aria-label="Saved listings"><NavHeartIcon className="h-5 w-5"/><CountBadge count={savedCount}/></Link>
+            <Link href="/cart" className="cm20-icon relative hidden lg:inline-flex" aria-label="Shopping bag"><CartIcon/><CountBadge count={itemCount}/></Link>
             {user ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(
-                    false
-                  );
-
-                  setSearchOpen(
-                    false
-                  );
-
-                  setNotificationsOpen(
-                    (
-                      open
-                    ) =>
-                      !open
-                  );
-
-                  if (
-                    !notificationsOpen
-                  ) {
-                    void loadNotifications();
-                  }
-                }}
-                className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-100 transition hover:bg-[#22252A]"
-                aria-label={`Notifications${
-                  notificationUnreadCount >
-                  0
-                    ? `, ${notificationUnreadCount} unread`
-                    : ""
-                }`}
-              >
-                <BellIcon />
-
-                <CountBadge
-                  count={
-                    notificationUnreadCount
-                  }
-                />
-              </button>
-            ) : null}
-
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(
-                  false
-                );
-
-                setNotificationsOpen(
-                  false
-                );
-
-                setSearchOpen(
-                  true
-                );
-              }}
-              className="hidden"
-              aria-label="Open search"
-            >
-              <SearchIcon />
-            </button>
-
-            <Link
-              href="/messages"
-              className="relative hidden h-10 w-10 items-center justify-center rounded-full text-slate-100 transition hover:bg-[#22252A] lg:inline-flex"
-            >
-              <MessageIcon />
-
-              <CountBadge
-                count={
-                  messageUnreadCount
-                }
-              />
-            </Link>
-
-            <Link
-              href="/marketplace/favourites"
-              className="relative hidden h-10 w-10 items-center justify-center rounded-full text-slate-100 transition hover:bg-[#22252A] lg:inline-flex"
-            >
-              <NavHeartIcon className="h-6 w-6" />
-
-              <CountBadge
-                count={
-                  savedCount
-                }
-              />
-            </Link>
-
-            <Link
-              href="/cart"
-              className="relative hidden h-10 w-10 items-center justify-center rounded-full text-slate-100 transition hover:bg-[#22252A] lg:inline-flex"
-            >
-              <CartIcon />
-
-              <CountBadge
-                count={
-                  itemCount
-                }
-              />
-            </Link>
-
-            {user ? (
-              <Link
-                href="/profile"
-                className="hidden min-w-0 max-w-[14rem] items-center gap-2 rounded-full border border-[#30333A] bg-[#15171B] py-1.5 pl-1.5 pr-3 text-slate-100 hover:bg-[#1B1E23] lg:flex"
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#FF6B00] text-white">
-                  {user.avatarUrl ? (
-                    <img
-                      src={
-                        user.avatarUrl
-                      }
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <UserIcon className="h-5 w-5" />
-                  )}
-                </span>
-
-                <span className="min-w-0">
-                  <span className="block truncate text-[12px] font-black">
-                    {
-                      displayName
-                    }
-                  </span>
-
-                  <span className="block text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">
-                    {user.role ===
-                    "vendor"
-                      ? "Seller"
-                      : "Buyer"}
-                  </span>
-                </span>
-              </Link>
+              <div className="cm20-account hidden lg:inline-flex">
+                <Link href="/profile" className="cm20-account-avatar" aria-label="Open profile">{user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : <UserIcon className="h-5 w-5" />}</Link>
+                <div className="cmx-account-label"><Link href="/profile" className="max-w-[112px] truncate text-xs font-extrabold">{displayName}</Link><WalletBalance variant="header" /></div>
+              </div>
             ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  openAuth(
-                    "login",
-                    "client"
-                  )
-                }
-                className="hidden rounded-full bg-accent-400 px-4 py-2 text-xs font-black text-black lg:inline-flex"
-              >
-                Sign up / Login
-              </button>
+              <button type="button" onClick={() => openAuth("login", "client")} className="cm20-pill-button hidden lg:inline-flex">Sign up / Login</button>
             )}
           </div>
         </div>
-        <form
-          onSubmit={handleSearch}
-          className="relative px-4 pb-3 lg:hidden"
-          role="search"
-        >
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search products, services..."
-            aria-label="Search products and services"
-            className="campusmart-input h-10 w-full rounded-xl border border-[#30333A] bg-[#15171B] py-2 pl-4 pr-11 text-xs text-white outline-none placeholder:text-slate-400 focus:border-[#FF6B00]"
-          />
-          <button
-            type="submit"
-            aria-label="Search"
-            className="absolute inset-y-3 right-4 flex w-10 items-center justify-center text-[#FF6B00]"
-          >
-            <SearchIcon className="h-4 w-4" />
-          </button>
-        </form>
+        {showCatalogueSearch && <form onSubmit={handleSearch} className="relative px-4 pb-3 lg:hidden" role="search">
+          <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products, services..." aria-label="Search CampusMart" className="cm20-search h-10 w-full rounded-xl py-2 pl-4 pr-11 text-xs outline-none sm:text-sm" />
+          <button type="submit" aria-label="Search" className="absolute inset-y-0 right-4 flex w-11 items-center justify-center" style={{color:"var(--cm-primary)"}}><SearchIcon className="h-4 w-4"/></button>
+        </form>}
       </header>
-
-      <div className="h-[112px] sm:h-[118px] lg:h-[78px]" />
+      <div className={showCatalogueSearch ? "h-[112px] sm:h-[118px] lg:h-[78px]" : "h-[60px] sm:h-[64px] lg:h-[78px]"} />
 
       {notificationsOpen &&
       user ? (
@@ -2071,7 +1731,7 @@ export default function Navbar() {
             aria-label="Close notifications"
           />
 
-          <section className="fixed right-3 top-[78px] z-[60] w-[calc(100%-1.5rem)] max-w-[390px] overflow-hidden rounded-[22px] border border-[#30333A] bg-[#111317]/98 shadow-2xl backdrop-blur-2xl sm:right-6 sm:top-[86px]">
+          <section className="cm20-popover fixed right-3 top-[80px] z-[60] w-[calc(100%-1.5rem)] max-w-[390px] overflow-hidden rounded-[22px] border shadow-2xl backdrop-blur-2xl sm:right-6 sm:top-[85px] lg:top-[82px]">
             <div className="flex items-center justify-between border-b border-[#30333A] px-4 py-4">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-400">
@@ -2197,86 +1857,6 @@ export default function Navbar() {
       ) : null}
 
       <div
-        className={`fixed inset-0 z-[70] transition lg:hidden ${
-          searchOpen
-            ? "visible"
-            : "invisible delay-200"
-        }`}
-      >
-        <button
-          type="button"
-          className={`absolute inset-0 bg-[#2A0C14]/20 backdrop-blur-[5px] transition-opacity ${
-            searchOpen
-              ? "opacity-100"
-              : "opacity-0"
-          }`}
-          onClick={() =>
-            setSearchOpen(
-              false
-            )
-          }
-        />
-
-        <section
-          className={`relative w-full border-b border-[#30333A] bg-[#111317]/95 px-4 pb-6 pt-4 shadow-xl backdrop-blur-xl transition-transform ${
-            searchOpen
-              ? "translate-y-0"
-              : "-translate-y-full"
-          }`}
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-black text-white">
-              Search CampusMart
-            </h2>
-
-            <button
-              type="button"
-              onClick={() =>
-                setSearchOpen(
-                  false
-                )
-              }
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white"
-            >
-              <CloseIcon />
-            </button>
-          </div>
-
-          <form
-            onSubmit={
-              handleSearch
-            }
-            className="relative"
-          >
-            <input
-              value={
-                query
-              }
-              onChange={(
-                event
-              ) =>
-                setQuery(
-                  event.target.value
-                )
-              }
-              placeholder="What are you looking for?"
-              className="campusmart-input h-12 w-full rounded-xl border border-[#30333A] bg-[#15171B] py-2 pl-4 pr-12 outline-none focus:border-[#FF6B00]"
-              autoFocus={
-                searchOpen
-              }
-            />
-
-            <button
-              type="submit"
-              className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-accent-400"
-            >
-              <SearchIcon />
-            </button>
-          </form>
-        </section>
-      </div>
-
-      <div
         className={`fixed inset-0 z-[65] transition lg:hidden ${
           menuOpen
             ? "visible"
@@ -2290,7 +1870,7 @@ export default function Navbar() {
               false
             )
           }
-          className={`absolute inset-0 bg-black/70 backdrop-blur-[7px] transition-opacity ${
+          className={`cm20-drawer-overlay absolute inset-0 transition-opacity ${
             menuOpen
               ? "opacity-100"
               : "opacity-0"
@@ -2304,7 +1884,7 @@ export default function Navbar() {
               false
             )
           }
-          className={`absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-[#30333A] bg-[#111317]/95 text-white shadow-xl ${
+          className={`cm20-drawer-panel absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full shadow-xl ${
             menuOpen
               ? "scale-100 opacity-100"
               : "scale-90 opacity-0"
@@ -2345,18 +1925,14 @@ export default function Navbar() {
                     menuOpen
                       ? "floating-menu-item"
                       : "opacity-0"
-                  } flex items-center gap-4 rounded-[18px] border px-4 py-3.5 shadow-xl backdrop-blur-xl ${
+                  } cm20-drawer-panel flex items-center gap-4 rounded-[18px] border px-4 py-3.5 shadow-xl backdrop-blur-xl ${
                     active
-                      ? "border-accent-400 bg-accent-400 text-black"
-                      : "border-[#30333A] bg-[#111317]/95 text-white"
+                      ? "border-[#145d52] bg-[#eaf5ef] text-[#145d52]"
+                      : "border-transparent"
                   }`}
                 >
                   <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                      active
-                        ? "bg-white/15"
-                        : "bg-[#22252A]"
-                    }`}
+                    className={`cm20-drawer-icon flex h-10 w-10 items-center justify-center rounded-full ${active ? "cm20-drawer-icon-active" : ""}`}
                   >
                     <item.Icon className="h-5 w-5" />
                   </span>
@@ -2381,7 +1957,7 @@ export default function Navbar() {
                 menuOpen
                   ? "floating-menu-item"
                   : "opacity-0"
-              } rounded-[18px] border border-[#30333A] bg-[#111317]/95 px-5 py-4 text-left text-base font-black text-red-400 shadow-xl backdrop-blur-xl`}
+              } cm20-drawer-panel rounded-[18px] border px-5 py-4 text-left text-base font-black shadow-xl backdrop-blur-xl`}
             >
               Log out
             </button>
@@ -2402,7 +1978,7 @@ export default function Navbar() {
                 menuOpen
                   ? "floating-menu-item"
                   : "opacity-0"
-              } rounded-[18px] border border-[#30333A] bg-[#111317]/95 px-5 py-4 text-left text-base font-black text-white shadow-xl backdrop-blur-xl`}
+              } cm20-drawer-panel rounded-[18px] border px-5 py-4 text-left text-base font-black shadow-xl backdrop-blur-xl`}
             >
               Sign up / Login
             </button>
@@ -2410,7 +1986,7 @@ export default function Navbar() {
         </nav>
       </div>
 
-      <nav className="campusmart-bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#27292E] bg-[#0C0D10]/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.3)] backdrop-blur-xl lg:hidden">
+      <nav className="campusmart-bottom-nav cm20-bottom-nav fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-[#27292E] bg-[#0C0D10]/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.3)] backdrop-blur-xl lg:hidden">
         {mobileLinks.map(
           (
             item
@@ -2424,7 +2000,9 @@ export default function Navbar() {
               item.href ===
               "/cart"
                   ? itemCount
-                  : 0;
+                  : item.href === "/messages"
+                    ? messageUnreadCount
+                    : 0;
 
             return (
               <Link
@@ -2478,41 +2056,18 @@ export default function Navbar() {
         )}
       </nav>
 
-      <nav className="fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-1 rounded-[24px] border border-[#30333A] bg-[#111317]/95 p-2 shadow-[0_18px_50px_rgba(0,0,0,0.5)] backdrop-blur-xl lg:flex">
-        {desktopDockLinks.map(
-          (
-            item
-          ) => {
-            const active =
-              isLinkActive(
-                item.href
-              );
-
-            return (
-              <Link
-                key={
-                  item.href
-                }
-                href={
-                  item.href
-                }
-                className={`group flex min-w-[76px] flex-col items-center justify-center gap-1 rounded-[17px] px-2.5 py-2 text-[10px] font-black transition xl:min-w-[82px] ${
-                  active
-                    ? "bg-[#FF6B00] text-black shadow-sm"
-                    : "text-[#A1A1AA] hover:bg-[#22252A] hover:text-white"
-                }`}
-              >
-                <item.Icon className="h-5 w-5" />
-
-                <span className="whitespace-nowrap">
-                  {
-                    item.label
-                  }
-                </span>
-              </Link>
-            );
-          }
-        )}
+      {/* Original floating desktop shortcut dock, five non-duplicated destinations. */}
+      <nav className="cm20-desktop-dock fixed bottom-5 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-1 rounded-[24px] border p-2 shadow-2xl backdrop-blur-xl lg:flex" aria-label="Quick navigation">
+        {desktopDockLinks.map(item => {
+          const active = isLinkActive(item.href);
+          return (
+            <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
+              className="cm20-dock-link group flex min-w-[82px] flex-col items-center justify-center gap-1 rounded-[17px] px-3 py-2 text-[11px] font-extrabold transition">
+              <item.Icon className="h-5 w-5" />
+              <span className="whitespace-nowrap">{item.label}</span>
+            </Link>
+          );
+        })}
       </nav>
     </>
   );

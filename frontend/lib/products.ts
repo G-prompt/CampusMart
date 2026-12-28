@@ -182,6 +182,7 @@ export const categories = [
   "All",
 
   "Clothes & Accessories",
+  "Jewellery & Accessories",
   "Cosmetics & Deodorants",
   "Hair & Beauty",
   "Shoes & Bags",
@@ -192,6 +193,7 @@ export const categories = [
   "Events",
 
   "Home & Hostel Essentials",
+  "Utilities & Everyday Essentials",
   "Printing & Stationery",
   "Fitness & Sports",
 

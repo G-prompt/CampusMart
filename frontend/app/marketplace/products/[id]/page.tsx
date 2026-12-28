@@ -11,6 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import {
+  useParams,
   useRouter,
 } from "next/navigation";
 
@@ -144,14 +145,10 @@ function formatEligibilityTime(
   );
 }
 
-export default function ProductPage({
-  params,
-}: {
-  params: {
-    id:
-      string;
-  };
-}) {
+export default function ProductPage() {
+  const routeParams = useParams<{ id: string }>();
+  const productId = routeParams.id;
+
   const router =
     useRouter();
 
@@ -203,10 +200,8 @@ export default function ProductPage({
   const [
     loading,
     setLoading,
-  ] =
-    useState(
-      true
-    );
+  ] = useState(true);
+  const [loadRevision, setLoadRevision] = useState(0);
 
   const [
     error,
@@ -385,250 +380,60 @@ export default function ProductPage({
    */
 
   useEffect(() => {
-    let active =
-      true;
-
-    const load =
-      async () => {
-        try {
-          setLoading(
-            true
-          );
-
-          setError(
-            ""
-          );
-
-          setStorefront(
-            null
-          );
-
-          const [
-            productResponse,
-            productsResponse,
-            reviewsResponse,
-          ] =
-            await Promise.all([
-              fetch(
-                `${API_URL}/api/products/${params.id}`,
-                {
-                  cache:
-                    "no-store",
-                }
-              ),
-
-              fetch(
-                `${API_URL}/api/products`,
-                {
-                  cache:
-                    "no-store",
-                }
-              ),
-
-              fetch(
-                `${API_URL}/api/products/${params.id}/reviews`,
-                {
-                  cache:
-                    "no-store",
-                }
-              ),
-            ]);
-
-          const [
-            productData,
-            productsData,
-            reviewsData,
-          ] =
-            await Promise.all([
-              productResponse.json(),
-
-              productsResponse.json(),
-
-              reviewsResponse.json(),
-            ]);
-
-          if (
-            !productResponse.ok ||
-            !productData.success
-          ) {
-            throw new Error(
-              productData.message ||
-                "Product not found."
-            );
-          }
-
-          if (
-            !active
-          ) {
-            return;
-          }
-
-          const loadedProduct =
-            productData.product as
-              ProductWithVendor;
-
-          setProduct(
-            loadedProduct
-          );
-
-          setActiveImage(
-            0
-          );
-
-          setSizeGuideOpen(
-            false
-          );
-
-          const loadedSizes =
-            loadedProduct.sizes ??
-            [];
-
-          const loadedColors =
-            loadedProduct.colors ??
-            [];
-
-          setSelectedSize(
-            loadedSizes.length ===
-              1
-              ? loadedSizes[0]
-              : ""
-          );
-
-          setSelectedColor(
-            loadedColors.length ===
-              1
-              ? loadedColors[0]
-              : ""
-          );
-
-          if (
-            productsResponse.ok &&
-            productsData.success
-          ) {
-            setAllProducts(
-              Array.isArray(
-                productsData.products
-              )
-                ? productsData.products
-                : []
-            );
-          }
-
-          if (
-            reviewsResponse.ok &&
-            reviewsData.success
-          ) {
-            setReviews(
-              Array.isArray(
-                reviewsData.reviews
-              )
-                ? reviewsData.reviews
-                : []
-            );
-
-            setReviewAverage(
-              Number(
-                reviewsData.averageRating ??
-                  loadedProduct.rating ??
-                  0
-              )
-            );
-
-            setReviewCount(
-              Number(
-                reviewsData.reviewCount ??
-                  0
-              )
-            );
-          } else {
-            setReviewAverage(
-              loadedProduct.rating ??
-                0
-            );
-          }
-
-          if (
-            loadedProduct.vendorId
-          ) {
-            try {
-              const response =
-                await fetch(
-                  `${API_URL}/api/vendor/storefront/${encodeURIComponent(
-                    loadedProduct.vendorId
-                  )}`,
-                  {
-                    cache:
-                      "no-store",
-                  }
-                );
-
-              const data =
-                await response.json();
-
-              if (
-                active &&
-                response.ok &&
-                data.success
-              ) {
-                setStorefront(
-                  data.storefront
-                );
-              }
-            } catch (
-              storefrontError
-            ) {
-              console.error(
-                "Storefront lookup error:",
-                storefrontError
-              );
-
-              if (
-                active
-              ) {
-                setStorefront(
-                  null
-                );
-              }
-            }
-          }
-        } catch (
-          loadError
-        ) {
-          console.error(
-            "Product page load error:",
-            loadError
-          );
-
-          if (
-            active
-          ) {
-            setError(
-              loadError instanceof
-                Error
-                ? loadError.message
-                : "Unable to load listing."
-            );
-          }
-        } finally {
-          if (
-            active
-          ) {
-            setLoading(
-              false
-            );
-          }
-        }
-      };
-
-    void load();
-
-    return () => {
-      active =
-        false;
+    const controller = new AbortController();
+    const timeout = AbortSignal.timeout(12000);
+    const signal = AbortSignal.any([controller.signal, timeout]);
+    setLoading(true);
+    setError("");
+    setProduct(null);
+    setStorefront(null);
+    setAllProducts([]);
+    setReviews([]);
+    const getJson = async (path: string) => {
+      const response = await fetch(`${API_URL}${path}`, {cache:"no-store", signal});
+      const data = await response.json();
+      return {response, data};
     };
-  }, [
-    params.id,
-  ]);
+    void (async () => {
+      try {
+        // The only required request: never make the product wait for reviews or catalogues.
+        const {response, data} = await getJson(`/api/products/${encodeURIComponent(productId)}`);
+        if (!response.ok || !data.success || !data.product) throw new Error(data.message || `Product ${productId} could not be loaded.`);
+        if (signal.aborted) return;
+        const loadedProduct = data.product as ProductWithVendor;
+        setProduct(loadedProduct);
+        setActiveImage(0);
+        setSizeGuideOpen(false);
+        setSelectedSize(loadedProduct.sizes?.length === 1 ? loadedProduct.sizes[0] : "");
+        setSelectedColor(loadedProduct.colors?.length === 1 ? loadedProduct.colors[0] : "");
+        setReviewAverage(loadedProduct.rating ?? 0);
+        setReviewCount(0);
+        setLoading(false);
+        // Optional additions fail independently; the main product remains visible.
+        void getJson("/api/products").then(({response, data}) => {
+          if (!signal.aborted && response.ok && data.success && Array.isArray(data.products)) setAllProducts(data.products);
+        }).catch(() => {});
+        void getJson(`/api/products/${encodeURIComponent(productId)}/reviews`).then(({response, data}) => {
+          if (!signal.aborted && response.ok && data.success) {
+            setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+            setReviewAverage(Number(data.averageRating ?? loadedProduct.rating ?? 0));
+            setReviewCount(Number(data.reviewCount ?? 0));
+          }
+        }).catch(() => {});
+        if (loadedProduct.vendorId) {
+          void getJson(`/api/vendor/storefront/${encodeURIComponent(loadedProduct.vendorId)}`).then(({response, data}) => {
+            if (!signal.aborted && response.ok && data.success) setStorefront(data.storefront);
+          }).catch(() => {});
+        }
+      } catch (reason) {
+        if (!controller.signal.aborted) {
+          setError(reason instanceof Error ? reason.message : "Unable to load product details.");
+          setLoading(false);
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [productId, loadRevision]);
 
   /*
    * =====================================================
@@ -1088,9 +893,11 @@ export default function ProductPage({
         if (
           existing
         ) {
-          router.push(
-            `/messages/${existing.id}`
-          );
+          if (window.innerWidth >= 1024) {
+            window.dispatchEvent(new CustomEvent("campusmart:open-chat", {detail:{id: existing.id}}));
+          } else {
+            router.push(`/messages/${existing.id}`);
+          }
 
           return;
         }
@@ -1234,9 +1041,11 @@ export default function ProductPage({
           );
         }
 
-        router.push(
-          `/messages/${conversationId}`
-        );
+        if (window.innerWidth >= 1024) {
+            window.dispatchEvent(new CustomEvent("campusmart:open-chat", {detail:{id: conversationId}}));
+          } else {
+            router.push(`/messages/${conversationId}`);
+          }
       } catch (
         sendError
       ) {
@@ -1444,9 +1253,8 @@ export default function ProductPage({
           Product unavailable
         </h1>
 
-        <p className="mt-2 text-sm text-slate-500">
-          This listing may have been removed or is no longer available.
-        </p>
+        <p className="mt-2 text-sm text-slate-500">{error || "This listing may have been removed or is no longer available."}</p>
+        <button type="button" className="mt-5 mr-3 inline-flex rounded-xl border border-current px-5 py-3 text-sm font-bold" onClick={() => setLoadRevision(v => v + 1)}>Retry loading product</button>
 
         <Link
           href="/marketplace"

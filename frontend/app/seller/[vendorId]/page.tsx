@@ -555,9 +555,11 @@ export default function Page() {
         if (
           existingConversation
         ) {
-          router.push(
-            `/messages/${existingConversation.id}`
-          );
+          if (window.innerWidth >= 1024) {
+            window.dispatchEvent(new CustomEvent("campusmart:open-chat", {detail:{id: existingConversation.id}}));
+          } else {
+            router.push(`/messages/${existingConversation.id}`);
+          }
 
           return;
         }
@@ -787,9 +789,11 @@ export default function Page() {
           false
         );
 
-        router.push(
-          `/messages/${conversationId}`
-        );
+        if (window.innerWidth >= 1024) {
+            window.dispatchEvent(new CustomEvent("campusmart:open-chat", {detail:{id: conversationId}}));
+          } else {
+            router.push(`/messages/${conversationId}`);
+          }
       } catch (
         messagingError
       ) {
