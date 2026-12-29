@@ -1,3 +1,4 @@
+import { globalTest, mode, configured } from "./mode";
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../lib/prisma";
 import { paystackSandboxConfigured } from "../integrations/paystackSandbox";
@@ -6,14 +7,17 @@ type Tx = Prisma.TransactionClient;
 export function tester(id: string) {
   return (
     !!id &&
-    (process.env.CAMPUSMART_TEST_USER_IDS || "")
-      .split(",")
-      .map((v) => v.trim())
-      .includes(id)
+    (globalTest() ||
+      (mode() === "restricted" &&
+        (process.env.CAMPUSMART_TEST_USER_IDS || "")
+          .split(",")
+          .map((v) => v.trim())
+          .includes(id)))
   );
 }
 export function allowedCart(id: string, sellers: string[]) {
   return (
+    (tester(id) || configured()) &&
     sellers.length > 0 &&
     sellers.every((s) => s !== id && tester(s) === tester(id)) &&
     (!tester(id) || paystackSandboxConfigured())
@@ -31,10 +35,11 @@ export async function snapshot(userId: string) {
       } as const;
       const held = sandbox
         ? await tx.testOrderHold.aggregate(args)
-        : await tx.walletHold.aggregate(args);
+        : await tx.liveHold.aggregate(args);
       const availableBalance = sandbox
         ? await testBalance(tx, userId)
-        : ((await tx.wallet.findUnique({ where: { userId } }))?.balance ?? 0);
+        : ((await tx.liveWallet.findUnique({ where: { userId } }))?.balance ??
+          0);
       return {
         sandbox,
         availableBalance,

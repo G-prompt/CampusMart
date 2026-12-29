@@ -12,7 +12,7 @@ export class PaystackSandboxError extends Error {
 
 export function paystackSandboxConfigured(): boolean {
   return (
-    process.env.PAYSTACK_SANDBOX_ENABLED === "true" &&
+    !["live","paused"].includes(process.env.CAMPUSMART_WALLET_MODE||"") && process.env.PAYSTACK_SANDBOX_ENABLED === "true" &&
     (process.env.NODE_ENV !== "production" ||
       (process.env.PAYSTACK_HOSTED_TEST === "true" &&
         !!process.env.PAYSTACK_WEBHOOK_SECRET?.startsWith("whsec_"))) &&

@@ -1,3 +1,6 @@
+import liveRouter,{webhook} from "./routes/liveMoney.routes";
+import {tester} from "./services/testOrders";
+import type {AuthenticatedRequest} from "./middleware/auth.middleware";
 import express from "express";
 import cors from "cors";
 
@@ -73,6 +76,7 @@ app.use(
 );
 
 // Raw body required for cryptographic signature verification. Register before JSON parsing.
+app.post("/api/webhooks/paystack/live",express.raw({type:"application/json",limit:"256kb"}),webhook);
 app.post("/api/webhooks/paystack/test", express.raw({ type: "application/json", limit: "256kb" }), receivePaystackSandboxWebhook);
 
 app.use(
@@ -94,6 +98,7 @@ app.use(
   orderRoutes
 );
 
+app.use("/api/wallet/paystack/live",liveRouter);
 app.use("/api/wallet",walletCheckoutRoutes);
 app.use("/api/wallet/paystack/sandbox", paystackSandboxRoutes);
 app.use("/api/admin/paystack-tests", adminPaystackRoutes);

@@ -976,7 +976,7 @@ export const createOrder =
 
                   preferredSlot: null,
                   secondaryPhone: safeSecondaryPhone,
-                  checkoutKey,sandbox,
+                  checkoutKey,sandbox,live:!sandbox,
 
                   status:
                     OrderStatus.pending,
@@ -1025,17 +1025,17 @@ export const createOrder =
  if(req.body?.expectedTotal!==total)throw new OrderInputError("Price changed. Refresh checkout.");
  if(!await debitTest(tx,createdOrder.id,buyerId,total,fee,parts))throw new InsufficientFundsError();
  }else{
-            const debit = await tx.wallet.updateMany({
+            if(req.body?.expectedTotal!==total||req.body?.live!==true)throw new OrderInputError("Refresh checkout and confirm the total."); const debit = await tx.liveWallet.updateMany({
               where: { userId: buyerId, balance: { gte: total } },
               data: { balance: { decrement: total } },
             });
             if (debit.count !== 1) throw new InsufficientFundsError();
-            await tx.walletEntry.create({ data: { userId: buyerId, reference: "checkout:" + createdOrder.id,
+            await tx.liveEntry.create({ data: { userId: buyerId, reference: "checkout:" + createdOrder.id,
               kind: "checkout_debit", amount: -total, orderId: createdOrder.id } });
             for (const vendorId of vendorIds) {
               const amount = lineItems.filter((item) => item.vendorId === vendorId)
                 .reduce((sum, item) => sum + item.lineTotal, 0);
-              await tx.walletHold.create({ data: { orderId: createdOrder.id, vendorId, amount } });
+              await tx.liveHold.create({ data: { orderId: createdOrder.id, vendorId, amount } });
             }
             }
             const fulfillmentRows =

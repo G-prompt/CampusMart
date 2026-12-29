@@ -14,7 +14,7 @@ assert(
 const id = crypto.randomUUID(),
   secret = () => crypto.randomBytes(32).toString("hex");
 Object.assign(process.env, {
-  NODE_ENV: "production",
+  NODE_ENV: "production", CAMPUSMART_WALLET_MODE:"restricted", CAMPUSMART_TEST_USER_IDS:id,
   PAYSTACK_HOSTED_TEST: "true",
   PAYSTACK_SANDBOX_ENABLED: "true",
   PAYSTACK_SECRET_KEY: "sk_test_" + secret(),

@@ -139,7 +139,7 @@ export function AdminOrders() {
   </main></AdminShell>;
 }
 
-type FinanceSummary = { success: boolean; walletRecords: number; recordedWalletBalanceTotal: number; ledgerEntries: number;
+type FinanceSummary = { buyerFees?:number;commissions?:number; success: boolean; walletRecords: number; recordedWalletBalanceTotal: number; ledgerEntries: number;
   entryGroups: { kind: string; count: number; totalAmount: number }[];
   holdGroups: { status: string; count: number; totalAmount: number }[]; caveat: string };
 type LedgerResult = { success: boolean; entries: { id: string; reference: string; kind: string; amount: number; orderId: string | null; vendorId: string | null; createdAt: string; user: { id: string; name: string; email: string } }[]; pagination: Paging };
@@ -168,19 +168,19 @@ export function AdminFinance() {
     {summary.data && <><p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">{summary.data.caveat}</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[
         ["Wallet records", summary.data.walletRecords.toLocaleString()],
-        ["Recorded wallet balances", money(summary.data.recordedWalletBalanceTotal)],
+        ["Completed order fees",money(summary.data.buyerFees??0)],["Seller commissions",money(summary.data.commissions??0)],["Recorded wallet balances", money(summary.data.recordedWalletBalanceTotal)],
         ["Ledger entries", summary.data.ledgerEntries.toLocaleString()],
       ].map(([label,value]) => <div key={label} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-600">{label}</p><p className="mt-1 break-all text-xl font-black">{value}</p></div>)}</div>
       <div className="grid gap-3 md:grid-cols-2"><section className="rounded-xl border bg-white p-4"><h2 className="text-sm font-black">Ledger by event type</h2>{summary.data.entryGroups.length ? summary.data.entryGroups.map(row => <div key={row.kind} className="flex justify-between gap-4 border-b py-2 text-xs"><span>{pretty(row.kind)} ({row.count})</span><strong>{money(row.totalAmount)}</strong></div>) : <p className="mt-2 text-xs text-slate-500">No entries.</p>}</section>
       <section className="rounded-xl border bg-white p-4"><h2 className="text-sm font-black">Seller holds by recorded state</h2>{summary.data.holdGroups.length ? summary.data.holdGroups.map(row => <div key={row.status} className="flex justify-between gap-4 border-b py-2 text-xs"><span>{pretty(row.status)} ({row.count})</span><strong>{money(row.totalAmount)}</strong></div>) : <p className="mt-2 text-xs text-slate-500">No holds.</p>}</section></div></>}
     <section className="overflow-hidden rounded-xl border bg-white">
-      <div className="flex flex-wrap items-center gap-2 border-b p-3"><button onClick={() => { setTab("ledger");setPage(1); }} className={`${field} ${tab === "ledger" ? "bg-slate-900 text-white" : ""}`}>Ledger entries</button><button onClick={() => { setTab("holds");setPage(1); }} className={`${field} ${tab === "holds" ? "bg-slate-900 text-white" : ""}`}>Seller holds</button>
+      <div className="flex flex-wrap items-center gap-2 border-b p-3"><button onClick={() => { setTab("ledger");setPage(1); }} className={`${field} ${tab === "ledger" ? "!bg-slate-900 !text-white" : ""}`}>Ledger entries</button><button onClick={() => { setTab("holds");setPage(1); }} className={`${field} ${tab === "holds" ? "!bg-slate-900 !text-white" : ""}`}>Seller holds</button>
       {tab === "ledger" && <form className="flex min-w-[240px] flex-1 flex-wrap gap-2" onSubmit={event => { event.preventDefault(); setPage(1); setSearch(searchDraft.trim()); }}>
         <input aria-label="Find user or transaction" className={`${field} min-w-40 flex-1`} value={searchDraft} maxLength={90} onChange={event => setSearchDraft(event.target.value)} placeholder="Name, email, user ID or reference" />
         <button type="submit" className={`${field} font-bold`}>Find records</button>
         {search && <button type="button" className={field} onClick={() => { setSearchDraft(""); setSearch(""); setPage(1); }}>Clear</button>}
       </form>}
-      {tab === "ledger" ? <select aria-label="Ledger kind" value={kind} className={field} onChange={e => { setKind(e.target.value);setPage(1); }}><option value="">All entry kinds</option>{["checkout_debit","seller_refund","service_fee_refund","seller_settlement","development_funding"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select> :
+      {tab === "ledger" ? <select aria-label="Ledger kind" value={kind} className={field} onChange={e => { setKind(e.target.value);setPage(1); }}><option value="">All entry kinds</option>{["checkout_debit","seller_refund","service_fee_refund","seller_settlement","deposit","withdrawal_reserved","withdrawal_return"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select> :
       <select aria-label="Hold status" value={holdStatus} className={field} onChange={e => {setHoldStatus(e.target.value);setPage(1);}}><option value="">All hold statuses</option>{["held","refunded","settled"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select>}
       </div>
       <Message loading={current.loading} error={current.error}/>

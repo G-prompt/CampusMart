@@ -1,3 +1,4 @@
+import {live,funding,transfers} from "../services/mode";
 import {snapshot,tester} from "../services/testOrders";
 import type { Response } from "express";
 import bcrypt from "bcryptjs";
@@ -36,8 +37,8 @@ export async function walletSummary(req: AuthenticatedRequest, res: Response) {
   const id = userId(req); if (!id) return authRequired(res);
   try {
     const view=await snapshot(id);
-    return res.json({success:true,currency:"NGN",...view,fundingEnabled:false,withdrawalsEnabled:false,
-    caveat:view.sandbox?"Test orders only. The 1% commission applies when the handoff is verified.":"Only marketplace earnings are included here."});
+    return res.json({success:true,currency:"NGN",...view,live:live(),fundingEnabled:funding(),withdrawalsEnabled:transfers(),
+    caveat:view.sandbox?"Test orders only. The 1% commission applies when the handoff is verified.":"Funds are released after verified handoff."});
   } catch (e) { return serverError(res, "summary", e); }
 }
 
@@ -55,7 +56,7 @@ export async function walletHistory(req: AuthenticatedRequest, res: Response) {
   try {
     const where = { userId: id, ...(direction === "in" ? { amount: { gt: 0 } } : direction === "out" ? { amount: { lt: 0 } } : {}) };
     const args={where,select:{id:true,reference:true,kind:true,amount:true,orderId:true,createdAt:true},orderBy:[{createdAt:"desc" as const},{id:"desc" as const}],take:PAGE_SIZE,skip:(page-1)*PAGE_SIZE};
- const [total,entries]=tester(id)?await Promise.all([prisma.testOrderEntry.count({where}),prisma.testOrderEntry.findMany({...args,select:{...args.select,fee:true}})]):await Promise.all([prisma.walletEntry.count({where}),prisma.walletEntry.findMany(args)]);
+ const [total,entries]=tester(id)?await Promise.all([prisma.testOrderEntry.count({where}),prisma.testOrderEntry.findMany({...args,select:{...args.select,fee:true}})]):await Promise.all([prisma.liveEntry.count({where}),prisma.liveEntry.findMany(args)]);
     return res.json({ success: true, entries,
       pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) },
       caveat: "Only recorded ledger activity is shown; no external bank transfers are enabled." });
@@ -68,7 +69,7 @@ export async function walletPinStatus(req: AuthenticatedRequest, res: Response) 
     const record = await prisma.walletSecurity.findUnique({ where: { userId: id }, select: { pinSetAt: true, lockedUntil: true } });
     return res.json({ success: true, configured: !!record, pinSetAt: record?.pinSetAt ?? null,
       lockedUntil: record?.lockedUntil && record.lockedUntil > new Date() ? record.lockedUntil : null,
-      setupAvailable: !!pinPepper(), withdrawalsEnabled: false });
+      setupAvailable: !!pinPepper(), withdrawalsEnabled: transfers() });
   } catch (e) { return serverError(res, "PIN status", e); }
 }
 
@@ -100,7 +101,7 @@ export async function createWalletPin(req: AuthenticatedRequest, res: Response) 
       // Concurrent setup must not replace an existing PIN.
       return res.status(409).json({ success: false, message: "PIN setup was already completed or could not be saved. Refresh its status." });
     }
-    return res.status(201).json({ success: true, message: "Withdrawal PIN created. Bank withdrawals remain disabled until CampusMart has an approved payout arrangement." });
+    return res.status(201).json({ success: true, message: "Withdrawal PIN created." });
   } catch (e) { return serverError(res, "PIN creation", e); }
 }
 

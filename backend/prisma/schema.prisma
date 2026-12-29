@@ -346,6 +346,9 @@ model User {
   notifications Notification[]
 
   productReviews ProductReview[] @relation("BuyerProductReviews")
+  liveWallet LiveWallet?
+  liveEntries LiveEntry[]
+  payments MoneyRequest[]
   wallet Wallet?
   walletSecurity WalletSecurity?
   monnifyFundingIntents MonnifyFundingIntent[]
@@ -681,6 +684,8 @@ model ProductReview {
 }
 
 model Order {
+  live Boolean @default(false)
+  liveHolds LiveHold[]
   sandbox Boolean @default(false)
   testHolds TestOrderHold[]
   testEntries TestOrderEntry[]
@@ -1192,3 +1197,60 @@ model TestOrderHold {
 }
 
 
+
+model LiveWallet {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  balance Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LiveEntry {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reference String @unique
+  kind String
+  amount Int
+  orderId String?
+  vendorId String?
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+  @@index([orderId])
+}
+
+model LiveHold {
+  id String @id @default(uuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  vendorId String
+  amount Int
+  status WalletHoldStatus @default(held)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([orderId, vendorId])
+  @@index([vendorId, status])
+}
+
+model MoneyRequest {
+ reference String @id
+ userId String
+ user User @relation(fields:[userId], references:[id],onDelete:Restrict)
+ kind String
+ amount Int
+ feeKobo Int
+ email String?
+ recipient String?
+ lastFour String?
+ providerId String? @unique
+ status String @default("pending")
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([userId,createdAt])
+ @@index([status,createdAt])
+}
+model MoneyEnvironment {
+ id Int @id
+ mode String
+}

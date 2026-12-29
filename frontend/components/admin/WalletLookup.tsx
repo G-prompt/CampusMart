@@ -30,7 +30,7 @@ type Detail = {
   more: boolean;
   testEntries?:RecordRow[]; testHolds?:RecordRow[]; entries: RecordRow[];
   payouts: RecordRow[];
-  funding: RecordRow[];
+  payments?:RecordRow[];funding: RecordRow[];
   holds: RecordRow[];
 };
 const fmt = (n: number) =>
@@ -124,7 +124,7 @@ export default function WalletLookup() {
           load("", 1, "");
         }}
       >
-        Pending transfers
+        Pending requests
       </button>
       {busy && <p>Checking records…</p>}
       {error && (
@@ -156,7 +156,7 @@ export default function WalletLookup() {
             {detail.user.name} · {detail.user.email}<small className="block break-all font-normal">User ID · {selected}</small>
           </h3>
           <p>
-            Wallet {fmt(detail.user.wallet?.balance ?? 0)} · Net entries{" "}
+            Live wallet {fmt(detail.user.wallet?.balance ?? 0)} · Net entries{" "}
             {fmt(detail.ledger)} · Test balance {fmt(detail.balance)}
           </p>
           {(detail.user.wallet?.balance ?? 0) !== detail.ledger && (
@@ -167,7 +167,7 @@ export default function WalletLookup() {
           )}
           {(
             [
-              ["Wallet entries", detail.entries],
+              ["Live payment requests",detail.payments||[]],["Live wallet entries", detail.entries],
               ["Seller holds", detail.holds],
               ["Test orders",detail.testEntries||[]],["Test seller holds",detail.testHolds||[]],["Test deposits", detail.funding],
               ["Test withdrawals", detail.payouts],
@@ -202,7 +202,7 @@ export default function WalletLookup() {
                         ? " · Fee " + fmt(r.fee)
                         : ""}
                   </span>
-                  {r.lastFour && (
+                  {(r.lastFour||title==="Live payment requests") && (
                     <button
                       className={button}
                       disabled={busy}

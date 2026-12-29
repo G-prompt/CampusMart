@@ -1,3 +1,4 @@
+import * as real from "../services/liveFunds";
 import {finishTest} from "../services/testOrders";
 
 import type { Response } from "express";
@@ -739,7 +740,7 @@ export async function verifyVendorFulfillmentCode(
           },
         });
 
-        if (order.paymentStatus === PaymentStatus.paid) { if(order.sandbox) await finishTest(tx,orderId,vendorId,"settled"); else await settleVerifiedSeller(tx, orderId, vendorId); }
+        if (order.paymentStatus === PaymentStatus.paid) { if(order.sandbox) await finishTest(tx,orderId,vendorId,"settled"); else if(order.live)await real.settleVerifiedSeller(tx,orderId,vendorId);else await settleVerifiedSeller(tx, orderId, vendorId); }
 
         await tx.notification.create({
           data: {

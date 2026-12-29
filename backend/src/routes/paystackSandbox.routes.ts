@@ -1,3 +1,5 @@
+import {tester} from "../services/testOrders";
+import type {AuthenticatedRequest} from "../middleware/auth.middleware";
 import {
   activity,
   banks,
@@ -14,6 +16,7 @@ import {
 } from "../controllers/paystackSandbox.controller";
 const router = Router();
 router.use(requireAuth);
+router.use((req:AuthenticatedRequest,res,next)=>{if(!tester(req.user!.id))return res.sendStatus(403);next()});
 router.get("/activity", activity);
 router.get("/quote", quote);
 router.get("/banks", banks);

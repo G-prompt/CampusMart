@@ -37,7 +37,7 @@ type PopupWindow = Window & { PaystackPop?: PopupConstructor };
 type Step = "amount" | "opening" | "checkout" | "verifying" | "verified" | "pending" | "review";
 
 let scriptPromise: Promise<PopupConstructor> | null = null;
-function loadPopup(): Promise<PopupConstructor> {
+export function loadPopup(): Promise<PopupConstructor> {
   const current = (window as PopupWindow).PaystackPop;
   if (current) return Promise.resolve(current);
   if (scriptPromise) return scriptPromise;
@@ -213,7 +213,7 @@ export default function PaystackSandboxPanel({refresh}:{refresh:()=>void}) {
     {step === "verified" ? <div className="cmw-payment-receipt" role="status">
       <div className="cmw-receipt-check" aria-hidden="true">✓</div>
       <h3>Test payment verified</h3>
-      <p>Your test balance includes this deposit. Designated test accounts can use it at sandbox checkout.</p>
+      <p>Your test balance includes this deposit. You can use it at sandbox checkout.</p>
       <div className="cmw-receipt-detail"><span>Test amount</span><strong>{verifiedAmount === null ? "Verified" : ngn(verifiedAmount)}</strong></div>
       <div className="cmw-receipt-detail"><span>Payment status</span><strong>Verified · Test</strong></div>
       <div className="cmw-receipt-detail"><span>Reference</span><code>{reference}</code></div>

@@ -3,8 +3,8 @@ import { useEffect, useState, FormEvent, useRef } from "react";
 const base =
   (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000") +
   "/api/wallet/paystack/sandbox";
-async function api(path: string, body?: unknown) {
-  const r = await fetch(base + path, {
+async function call(path: string, body?: unknown,live=false) {
+  const r = await fetch((live?base.replace("/sandbox","/live"):base) + path, {
     cache: "no-store",
     method: body ? "POST" : "GET",
     headers: {
@@ -15,7 +15,7 @@ async function api(path: string, body?: unknown) {
   });
   const data = await r.json();
   if (!r.ok || !data.success)
-    throw Error(data.message || "Cannot retrieve test activity.");
+    throw Error(data.message || "Check recent requests before retrying.");
   return data;
 }
 const money = (n: number) =>
@@ -41,6 +41,7 @@ type Activity = {
   funding: Row[];
   payouts: Row[];
 };
+const api=call;
 export function TestActivity({sandbox,
   hidden,
   revision,
@@ -81,7 +82,7 @@ export function TestActivity({sandbox,
       </div>
       <p className="cmw-note">
         Only verified test deposits count. Pending transfers reserve their
-        amount and fee. {sandbox?"Test purchases and refunds appear in your order history below.":"Only designated test accounts can use this balance for test orders."}
+        amount and fee. {sandbox?"Test purchases and refunds appear in your order history below.":"This balance is for test orders only."}
       </p>
       {error && <p role="alert">{error}</p>}
       {data && (
@@ -132,15 +133,16 @@ export function TestActivity({sandbox,
     </section>
   );
 }
-export function Withdraw({
+export function Withdraw({live=false,
   ready,
   setup,
   refresh,
 }: {
-  ready: boolean;
+  live?:boolean;ready: boolean;
   setup: () => void;
   refresh: () => void;
 }) {
+  const api=(path:string,body?:unknown)=>call(path,body,live);
   const [banks, list] = useState<{ code: string; name: string }[]>([]),
     [balance, setBalance] = useState<number>(),
     [bank, B] = useState(""),
@@ -180,17 +182,17 @@ export function Withdraw({
         Q({
           name: q.name,
           fee: q.fee,
-          reference: "cm-test-" + crypto.randomUUID(),
+          reference: (live?"cm-out-":"cm-test-") + crypto.randomUUID(),
         });
       } else {
         const r = await api("/withdraw", { ...body, ...quote, pin });
         finish(true);
-        say("Test transfer · " + r.status + " · " + r.reference);
+        say((live?"Bank transfer · ":"Test transfer · ") + r.status + " · " + r.reference);
         refresh();
       }
     } catch (e) {
       say(
-        e instanceof Error ? e.message : "Check test activity before retrying.",
+        e instanceof Error ? e.message : "Check recent activity before retrying.",
       );
     } finally {
       P("");
@@ -201,7 +203,7 @@ export function Withdraw({
   return (
     <form className="cmw-form" onSubmit={submit}>
       <p>
-        Test money only ·{" "}
+        {live?"Bank withdrawal ·":"Test money only ·"}{" "}
         {balance === undefined
           ? "Loading balance…"
           : money(balance) + " available"}
@@ -294,8 +296,8 @@ export function Withdraw({
               : !quote
                 ? "Verify account"
                 : +amount + quote.fee > (balance ?? 0)
-                  ? "Insufficient test funds"
-                  : "Confirm test transfer"}
+                  ? "Insufficient funds"
+                  : live?"Confirm bank transfer":"Confirm test transfer"}
           </button>
         </>
       )}

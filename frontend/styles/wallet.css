@@ -211,3 +211,9 @@ body:has(.cmw-modal-backdrop){
 .cmw-form select,.cmw-form option{background:var(--cm-bg);color:var(--cm-ink)}
 .cmw-form fieldset:disabled{opacity:.8}
 .cmw-form button:disabled{opacity:.65;cursor:not-allowed}
+
+.cmw{padding-top:55px;padding-bottom:150px}
+.cmw-dialog-body{scrollbar-width:none}
+.cmw-dialog-body::-webkit-scrollbar{display:none}
+.cmw-actions button:disabled{opacity:.55;cursor:not-allowed}
+.cmw-entry-info small{overflow-wrap:anywhere}

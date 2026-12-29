@@ -399,7 +399,7 @@ export const register = async (
 
     const user = await prisma.user.create({
       data: {
-        name: cleanName,
+        liveWallet:{create:{}},name: cleanName,
         email: cleanEmail,
         passwordHash,
         role: userRole,

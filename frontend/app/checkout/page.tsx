@@ -151,7 +151,7 @@ export default function Page() {
   const [walletUnavailable, setWalletUnavailable] =
     useState(false);
 
-  const [sandbox,setSandbox]=useState(false);
+  const [live,setLive]=useState(false);const [sandbox,setSandbox]=useState(false);
 
   const [placingOrder, setPlacingOrder] = useState(false);
 
@@ -210,8 +210,8 @@ export default function Page() {
         }
 
         if (active) {
-          setWalletBalance(data.balance);setSandbox(data.sandbox===true);
-          setWalletUnavailable(false);
+          setWalletBalance(data.balance);setSandbox(data.sandbox===true);setLive(data.live===true);
+          setWalletUnavailable(data.live!==true&&data.sandbox!==true);
         }
       } catch {
         if (active) {
@@ -560,7 +560,7 @@ export default function Page() {
       : sellerPickupReady);
 
   const canAfford =
-    walletBalance !== null && walletBalance >= total;
+    !walletUnavailable && walletBalance !== null && walletBalance >= total;
 
   /*
    * PLACE ORDER
@@ -640,7 +640,7 @@ export default function Page() {
             selectedSize: item.selectedSize ?? null,
             selectedColor: item.selectedColor ?? null,
           })),
-          checkoutKey: checkoutKey.current,sandbox,expectedTotal:total,
+          checkoutKey: checkoutKey.current,sandbox,live,expectedTotal:total,
           secondaryPhone: secondaryPhone.trim() || null,
           pickupMode,
           ...(pickupMode === "shared_campus"

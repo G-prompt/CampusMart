@@ -1,3 +1,5 @@
+import {live} from "../services/mode";
+import {reconcile} from "../services/liveMoney";
 import type { Response } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../lib/prisma";
@@ -296,7 +298,7 @@ export async function accounts(req: AuthenticatedAdminRequest, res: Response) {
         { name: match },
         { email: match },
         {testEntries:{some:{OR:[{reference:match},{orderId:q}]}}},
-        { walletEntries: { some: { reference: match } } },
+        {payments:{some:{reference:match}}},{liveEntries:{some:{reference:match}}},{ walletEntries: { some: { reference: match } } },
         { sandboxPayouts: { some: { reference: match } } },
         { paystackSandboxIntents: { some: { reference: match } } },
       ],
@@ -322,14 +324,15 @@ export async function inspect(req: AuthenticatedAdminRequest, res: Response) {
         select: {
           name: true,
           email: true,
-          wallet: { select: { balance: true } },
+          liveWallet: { select: { balance: true } },
         },
       });
       if (!user) return null;
       const args = { where: { userId }, skip, take: 21 };
       const testEntries=await tx.testOrderEntry.findMany({...args,orderBy:[{createdAt:"desc"},{id:"desc"}]});
  const testHolds=await tx.testOrderHold.findMany({where:{vendorId:userId},skip,take:21,orderBy:[{createdAt:"desc"},{id:"desc"}]});
- const entries = await tx.walletEntry.findMany({
+ const payments=await tx.moneyRequest.findMany({...args,select:{reference:true,status:true,kind:true,amount:true,lastFour:true,createdAt:true,feeKobo:true},orderBy:[{createdAt:"desc"},{reference:"desc"}]});
+      const entries = await tx.liveEntry.findMany({
         ...args,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: {
@@ -356,14 +359,14 @@ export async function inspect(req: AuthenticatedAdminRequest, res: Response) {
           createdAt: true,
         },
       });
-      const holds = await tx.walletHold.findMany({
+      const holds = await tx.liveHold.findMany({
         where: { vendorId: userId },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip,
         take: 21,
         select: { orderId: true, status: true, amount: true, createdAt: true },
       });
-      const ledger = await tx.walletEntry.aggregate({
+      const ledger = await tx.liveEntry.aggregate({
         where: { userId },
         _sum: { amount: true },
       });
@@ -376,14 +379,14 @@ export async function inspect(req: AuthenticatedAdminRequest, res: Response) {
         },
       });
       return {
-        user,testEntries:testEntries.slice(0,20),testHolds:testHolds.slice(0,20),
+        user:{...user,wallet:user.liveWallet},payments:payments.slice(0,20).map(r=>({...r,kind:r.kind+" · "+r.status,fee:r.feeKobo/100})),testEntries:testEntries.slice(0,20),testHolds:testHolds.slice(0,20),
         balance: await testBalance(tx, userId),
         ledger: ledger._sum.amount ?? 0,
         entries: entries.slice(0, 20),
         payouts: payouts.slice(0, 20),
         holds: holds.slice(0, 20),
         funding: funding.slice(0, 20),
-        more: [testEntries,testHolds,entries, payouts, funding, holds].some((a) => a.length > 20),
+        more: [payments,testEntries,testHolds,entries, payouts, funding, holds].some((a) => a.length > 20),
       };
     },
     { isolationLevel: "RepeatableRead" },
@@ -394,6 +397,10 @@ export async function inspect(req: AuthenticatedAdminRequest, res: Response) {
 }
 export async function recheck(req: AuthenticatedAdminRequest, res: Response) {
   const reference = String(req.params.reference);
+  if(live()&&/^cm-(in|out)-[a-f0-9-]{36}$/.test(reference)){
+ await prisma.adminAuditLog.create({data:{actorAdminId:req.admin!.id,action:"live_request_check",targetType:"MoneyRequest",targetId:reference,outcome:"requested"}});
+ try{return res.json({success:true,status:await reconcile(reference)})}catch{return fail(res,"Check the payment provider before taking further action.",502)}
+ }
   if (!payoutPattern.test(reference)) return fail(res, "Invalid reference.");
   await prisma.adminAuditLog.create({
     data: {
@@ -419,6 +426,10 @@ export async function openTransfers(
   req: AuthenticatedAdminRequest,
   res: Response,
 ) {
+  if(live()){
+ const items=await prisma.moneyRequest.findMany({where:{status:{in:["pending","review"]}},select:{amount:true,reference:true,status:true,kind:true,user:{select:{id:true,name:true,email:true}}},orderBy:[{createdAt:"desc"},{reference:"asc"}],take:21,skip:(page(req.query.page)-1)*20});
+ return res.json({success:true,items:items.slice(0,20).map(r=>({...r.user,reference:r.reference,status:r.kind+" · "+r.status,amount:r.amount})),more:items.length>20})
+ }
   const items = await prisma.sandboxPayout.findMany({
     where: { status: { in: ["pending", "review"] } },
     select: {
