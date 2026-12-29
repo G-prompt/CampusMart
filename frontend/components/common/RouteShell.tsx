@@ -59,7 +59,7 @@ export default function RouteShell({
         </div>
       </div>
 
-      {!(pathname === "/messages" || pathname.startsWith("/messages/")) && <ChatDock />}
+      <ChatDock />
       <AuthModal />
 
       <ToastHost />

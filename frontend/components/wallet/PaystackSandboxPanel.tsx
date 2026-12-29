@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -216,7 +217,7 @@ export default function PaystackSandboxPanel({refresh}:{refresh:()=>void}) {
       <p>Your test balance includes this deposit. You can use it at sandbox checkout.</p>
       <div className="cmw-receipt-detail"><span>Test amount</span><strong>{verifiedAmount === null ? "Verified" : ngn(verifiedAmount)}</strong></div>
       <div className="cmw-receipt-detail"><span>Payment status</span><strong>Verified · Test</strong></div>
-      <div className="cmw-receipt-detail"><span>Reference</span><code>{reference}</code></div>
+      <div className="cmw-receipt-detail"><span>Reference</span><code><ShortRef value={reference}/></code></div>
       <button type="button" className="cmw-light-button" onClick={() => { setStep("amount"); setReference(""); setAccessCode(""); activeRef.current = ""; try { sessionStorage.removeItem(REF_KEY); } catch {} }}>Make another test payment</button>
     </div> : <>
       <form className="cmw-inline-form" onSubmit={start}>
@@ -228,7 +229,7 @@ export default function PaystackSandboxPanel({refresh}:{refresh:()=>void}) {
         <button type="submit" className="cmw-primary cmw-inline-pay" disabled={!canStart || step === "verifying" || step === "checkout"}>{step === "opening" ? "Opening secure checkout…" : "Continue with Paystack"}</button>
       </form>
       {reference && step !== "verifying" && step !== "checkout" && <div className="cmw-inline-review">
-        <p>Previous test reference: <code>{reference}</code></p>
+        <p>Previous test reference: <code><ShortRef value={reference}/></code></p>
         <div className="cmw-inline-review-buttons">
           {accessCode && <button type="button" className="cmw-light-button" onClick={() => openCheckout(accessCode, reference)}>Reopen checkout</button>}
           <button type="button" className="cmw-light-button" disabled={busy} onClick={() => void verify(reference)}>Check payment status</button>

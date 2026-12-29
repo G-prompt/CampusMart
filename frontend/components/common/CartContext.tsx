@@ -654,7 +654,7 @@ export function CartProvider({
                           item.vendorId,
 
                         seller:
-                          product.seller ??
+                          product.shopName || product.seller ||
                           item.seller,
 
                         image:
@@ -693,7 +693,7 @@ export function CartProvider({
                     product.vendorId,
 
                   seller:
-                    product.seller,
+                    product.shopName || product.seller,
 
                   image:
                     product.images?.[0],

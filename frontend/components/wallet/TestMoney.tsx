@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 import { useEffect, useState, FormEvent, useRef } from "react";
 const base =
   (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000") +
@@ -107,7 +108,7 @@ export function TestActivity({sandbox,
                       )}
                     </small>
                     <small style={{ overflowWrap: "anywhere" }}>
-                      {r.reference}
+                      <ShortRef value={r.reference}/>
                     </small>
                   </div>
                   <strong>{money(r.amountNaira || r.amount || 0)}</strong>

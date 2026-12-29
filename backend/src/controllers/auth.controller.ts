@@ -35,7 +35,7 @@ function cleanRequiredText(value: unknown): string {
 function buildPublicUser(user: any) {
   return {
     id: user.id,
-    name: user.name,
+    name: user.name, avatarUrl:user.avatarUrl,
     email: user.email,
     role: user.role,
     campus: user.campus,

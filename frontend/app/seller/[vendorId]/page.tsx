@@ -1,269 +1,155 @@
 "use client";
 
+import ProductCard from "@/components/common/ProductCard";
+import { Icon, Place, Share } from "@/components/common/ShopTools";
 import Link from "next/link";
 
-import {
-  FormEvent,
-  useEffect,
-  useState,
-} from "react";
+import { FormEvent, useEffect, useState } from "react";
 
-import {
-  useParams,
-  useRouter,
-} from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import PageShell from "@/components/common/PageShell";
 
-import {
-  useAuth,
-} from "@/components/common/AuthContext";
+import { useAuth } from "@/components/common/AuthContext";
 
-import {
-  formatNaira,
-} from "@/lib/products";
+import { formatNaira } from "@/lib/products";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-const MESSAGE_MAX_LENGTH =
-  2000;
+const MESSAGE_MAX_LENGTH = 2000;
 
 type StorefrontUniversity = {
-  id:
-    | string
-    | null;
+  id: string | null;
 
-  name:
-    string;
+  name: string;
 
-  shortName:
-    | string
-    | null;
+  shortName: string | null;
 
-  state:
-    | string
-    | null;
+  state: string | null;
 
-  city:
-    | string
-    | null;
+  city: string | null;
 
-  managed:
-    boolean;
+  managed: boolean;
 };
 
 type Storefront = {
-  sellerId:
-    string;
+  shopLogo?: string;
+  rating?: number;
+  reviewCount?: number;
+  reviews?: {
+    id: string;
+    rating: number;
+    comment: string;
+    buyer: { name: string };
+    product: { id: number; title: string };
+  }[];
+  sellerId: string;
 
-  ownerName:
-    string;
+  ownerName: string;
 
-  businessName:
-    string;
+  businessName: string;
 
-  description:
-    string;
+  description: string;
 
-  university:
-    | StorefrontUniversity
-    | null;
+  university: StorefrontUniversity | null;
 
   badges: {
-    studentVerified:
-      boolean;
+    studentVerified: boolean;
 
-    vendorVerified:
-      boolean;
+    vendorVerified: boolean;
     recognition?: ("rising_star" | "campus_favourite" | "top_seller")[];
   };
 
-  memberSince:
-    string;
+  memberSince: string;
 
-  listingCount:
-    number;
+  listingCount: number;
 };
 
 type StorefrontProduct = {
-  id:
-    number;
+  id: number;
 
-  slug:
-    string;
+  slug: string;
 
-  title:
-    string;
+  title: string;
 
-  category:
-    string;
+  category: string;
 
-  price:
-    number;
+  price: number;
 
-  rating:
-    number;
+  rating: number;
 
-  description:
-    string;
+  description: string;
 
-  images:
-    string[];
+  images: string[];
 
-  createdAt:
-    string;
+  createdAt: string;
 };
 
 type StorefrontResponse = {
-  success:
-    boolean;
+  success: boolean;
 
-  storefront?:
-    Storefront;
+  storefront?: Storefront;
 
-  products?:
-    StorefrontProduct[];
+  products?: StorefrontProduct[];
 
-  message?:
-    string;
+  message?: string;
 };
 
 type ExistingConversation = {
-  id:
-    string;
+  id: string;
 
-  contextType:
-    | "general"
-    | "listing"
-    | "order";
+  contextType: "general" | "listing" | "order";
 
   otherParty: {
     id: string;
   };
 };
 
-function formatMemberSince(
-  value:
-    string
-) {
-  const date =
-    new Date(
-      value
-    );
+function formatMemberSince(value: string) {
+  const date = new Date(value);
 
-  if (
-    Number.isNaN(
-      date.getTime()
-    )
-  ) {
+  if (Number.isNaN(date.getTime())) {
     return "";
   }
 
-  return date.toLocaleDateString(
-    "en-GB",
-    {
-      month:
-        "short",
+  return date.toLocaleDateString("en-GB", {
+    month: "short",
 
-      year:
-        "numeric",
-    }
-  );
+    year: "numeric",
+  });
 }
 
-function sellerInitials(
-  value:
-    string
-) {
-  const parts =
-    value
-      .trim()
-      .split(
-        /\s+/
-      )
-      .filter(
-        Boolean
-      );
+function sellerInitials(value: string) {
+  const parts = value.trim().split(/\s+/).filter(Boolean);
 
-  if (
-    parts.length ===
-    0
-  ) {
+  if (parts.length === 0) {
     return "CM";
   }
 
-  if (
-    parts.length ===
-    1
-  ) {
-    return parts[0]
-      .slice(
-        0,
-        2
-      )
-      .toUpperCase();
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
   }
 
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`
-    .toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 export default function Page() {
-  const params =
-    useParams();
+  const params = useParams();
 
-  const router =
-    useRouter();
+  const [tab, show] = useState("Products");
+  const router = useRouter();
 
-  const {
-    user,
-    openAuth,
-  } =
-    useAuth();
+  const { user, openAuth } = useAuth();
 
-  const vendorId =
-    typeof params.vendorId ===
-      "string"
-      ? params.vendorId
-      : "";
+  const vendorId = typeof params.vendorId === "string" ? params.vendorId : "";
 
-  const [
-    storefront,
-    setStorefront,
-  ] =
-    useState<
-      Storefront | null
-    >(
-      null
-    );
+  const [storefront, setStorefront] = useState<Storefront | null>(null);
 
-  const [
-    products,
-    setProducts,
-  ] =
-    useState<
-      StorefrontProduct[]
-    >(
-      []
-    );
+  const [products, setProducts] = useState<StorefrontProduct[]>([]);
 
-  const [
-    loading,
-    setLoading,
-  ] =
-    useState(
-      true
-    );
+  const [loading, setLoading] = useState(true);
 
-  const [
-    error,
-    setError,
-  ] =
-    useState(
-      ""
-    );
+  const [error, setError] = useState("");
 
   /*
    * =====================================================
@@ -271,45 +157,15 @@ export default function Page() {
    * =====================================================
    */
 
-  const [
-    messageComposerOpen,
-    setMessageComposerOpen,
-  ] =
-    useState(
-      false
-    );
+  const [messageComposerOpen, setMessageComposerOpen] = useState(false);
 
-  const [
-    messageDraft,
-    setMessageDraft,
-  ] =
-    useState(
-      ""
-    );
+  const [messageDraft, setMessageDraft] = useState("");
 
-  const [
-    messageError,
-    setMessageError,
-  ] =
-    useState(
-      ""
-    );
+  const [messageError, setMessageError] = useState("");
 
-  const [
-    openingMessages,
-    setOpeningMessages,
-  ] =
-    useState(
-      false
-    );
+  const [openingMessages, setOpeningMessages] = useState(false);
 
-  const [
-    sendingMessage,
-    setSendingMessage,
-  ] =
-    useState(
-      false
-    );
+  const [sendingMessage, setSendingMessage] = useState(false);
 
   /*
    * =====================================================
@@ -318,125 +174,72 @@ export default function Page() {
    */
 
   useEffect(() => {
-    if (
-      !vendorId
-    ) {
-      setLoading(
-        false
-      );
+    if (!vendorId) {
+      setLoading(false);
 
-      setError(
-        "Seller storefront not available."
-      );
+      setError("Seller storefront not available.");
 
       return;
     }
 
-    const controller =
-      new AbortController();
+    const controller = new AbortController();
 
-    const loadStorefront =
-      async () => {
-        try {
-          setLoading(
-            true
-          );
+    const loadStorefront = async () => {
+      try {
+        setLoading(true);
 
-          setError(
-            ""
-          );
+        setError("");
 
-          const response =
-            await fetch(
-              `${API_URL}/api/vendor/storefront/${encodeURIComponent(
-                vendorId
-              )}`,
-              {
-                signal:
-                  controller.signal,
+        const response = await fetch(
+          `${API_URL}/api/vendor/storefront/${encodeURIComponent(vendorId)}`,
+          {
+            signal: controller.signal,
 
-                cache:
-                  "no-store",
-              }
-            );
+            cache: "no-store",
+          },
+        );
 
-          const data =
-            await response.json() as
-              StorefrontResponse;
+        const data = (await response.json()) as StorefrontResponse;
 
-          if (
-            !response.ok ||
-            !data.success ||
-            !data.storefront
-          ) {
-            throw new Error(
-              data.message ||
-                "Seller storefront not available."
-            );
-          }
-
-          setStorefront(
-            data.storefront
-          );
-
-          setProducts(
-            Array.isArray(
-              data.products
-            )
-              ? data.products
-              : []
-          );
-        } catch (
-          storefrontError
-        ) {
-          if (
-            storefrontError instanceof
-              DOMException &&
-            storefrontError.name ===
-              "AbortError"
-          ) {
-            return;
-          }
-
-          console.error(
-            "Storefront load error:",
-            storefrontError
-          );
-
-          setStorefront(
-            null
-          );
-
-          setProducts(
-            []
-          );
-
-          setError(
-            storefrontError instanceof
-              Error
-              ? storefrontError.message
-              : "Seller storefront not available."
-          );
-        } finally {
-          if (
-            !controller.signal
-              .aborted
-          ) {
-            setLoading(
-              false
-            );
-          }
+        if (!response.ok || !data.success || !data.storefront) {
+          throw new Error(data.message || "Seller storefront not available.");
         }
-      };
+
+        setStorefront(data.storefront);
+
+        setProducts(Array.isArray(data.products) ? data.products : []);
+      } catch (storefrontError) {
+        if (
+          storefrontError instanceof DOMException &&
+          storefrontError.name === "AbortError"
+        ) {
+          return;
+        }
+
+        console.error("Storefront load error:", storefrontError);
+
+        setStorefront(null);
+
+        setProducts([]);
+
+        setError(
+          storefrontError instanceof Error
+            ? storefrontError.message
+            : "Seller storefront not available.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
 
     void loadStorefront();
 
     return () => {
       controller.abort();
     };
-  }, [
-    vendorId,
-  ]);
+  }, [vendorId]);
 
   /*
    * =====================================================
@@ -444,156 +247,105 @@ export default function Page() {
    * =====================================================
    */
 
-  const handleMessageSeller =
-    async () => {
-      if (
-        !user
-      ) {
-        openAuth(
-          "login",
-          "client"
-        );
+  const handleMessageSeller = async () => {
+    if (!user) {
+      openAuth("login", "client");
 
-        return;
+      return;
+    }
+
+    if (!storefront) {
+      return;
+    }
+
+    if (user.id === storefront.sellerId) {
+      setMessageError("You cannot message your own storefront.");
+
+      return;
+    }
+
+    const token = localStorage.getItem("campusmart-token");
+
+    if (!token) {
+      setMessageError(
+        "Your session is unavailable. Sign in again to message this seller.",
+      );
+
+      return;
+    }
+
+    try {
+      setOpeningMessages(true);
+
+      setMessageError("");
+
+      /*
+       * Look for the existing canonical GENERAL thread.
+       *
+       * Clicking Message seller does not create an empty
+       * conversation.
+       */
+
+      const response = await fetch(`${API_URL}/api/messages/conversations`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+
+        cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Unable to open messaging.");
       }
 
-      if (
-        !storefront
-      ) {
-        return;
-      }
+      const conversations: ExistingConversation[] = Array.isArray(
+        data.conversations,
+      )
+        ? data.conversations
+        : [];
 
-      if (
-        user.id ===
-        storefront.sellerId
-      ) {
-        setMessageError(
-          "You cannot message your own storefront."
-        );
+      const existingConversation = conversations.find(
+        (conversation) =>
+          conversation.contextType === "general" &&
+          conversation.otherParty?.id === storefront.sellerId,
+      );
 
-        return;
-      }
-
-      const token =
-        localStorage.getItem(
-          "campusmart-token"
-        );
-
-      if (
-        !token
-      ) {
-        setMessageError(
-          "Your session is unavailable. Sign in again to message this seller."
-        );
-
-        return;
-      }
-
-      try {
-        setOpeningMessages(
-          true
-        );
-
-        setMessageError(
-          ""
-        );
-
-        /*
-         * Look for the existing canonical GENERAL thread.
-         *
-         * Clicking Message seller does not create an empty
-         * conversation.
-         */
-
-        const response =
-          await fetch(
-            `${API_URL}/api/messages/conversations`,
-            {
-              headers: {
-                Authorization:
-                  `Bearer ${token}`,
-              },
-
-              cache:
-                "no-store",
-            }
+      if (existingConversation) {
+        if (window.innerWidth >= 1024) {
+          window.dispatchEvent(
+            new CustomEvent("campusmart:open-chat", {
+              detail: { id: existingConversation.id },
+            }),
           );
-
-        const data =
-          await response.json();
-
-        if (
-          !response.ok ||
-          !data.success
-        ) {
-          throw new Error(
-            data.message ||
-              "Unable to open messaging."
-          );
+        } else {
+          router.push(`/messages/${existingConversation.id}`);
         }
 
-        const conversations:
-          ExistingConversation[] =
-          Array.isArray(
-            data.conversations
-          )
-            ? data.conversations
-            : [];
-
-        const existingConversation =
-          conversations.find(
-            (
-              conversation
-            ) =>
-              conversation.contextType ===
-                "general" &&
-              conversation.otherParty
-                ?.id ===
-                storefront.sellerId
-          );
-
-        if (
-          existingConversation
-        ) {
-          if (window.innerWidth >= 1024) {
-            window.dispatchEvent(new CustomEvent("campusmart:open-chat", {detail:{id: existingConversation.id}}));
-          } else {
-            router.push(`/messages/${existingConversation.id}`);
-          }
-
-          return;
-        }
-
-        /*
-         * No thread yet.
-         *
-         * Ask for the first real message before creating
-         * the conversation.
-         */
-
-        setMessageComposerOpen(
-          true
-        );
-      } catch (
-        messagingError
-      ) {
-        console.error(
-          "Open storefront messaging error:",
-          messagingError
-        );
-
-        setMessageError(
-          messagingError instanceof
-            Error
-            ? messagingError.message
-            : "Unable to open messaging."
-        );
-      } finally {
-        setOpeningMessages(
-          false
-        );
+        return;
       }
-    };
+
+      /*
+       * No thread yet.
+       *
+       * Ask for the first real message before creating
+       * the conversation.
+       */
+
+      setMessageComposerOpen(true);
+    } catch (messagingError) {
+      console.error("Open storefront messaging error:", messagingError);
+
+      setMessageError(
+        messagingError instanceof Error
+          ? messagingError.message
+          : "Unable to open messaging.",
+      );
+    } finally {
+      setOpeningMessages(false);
+    }
+  };
 
   /*
    * =====================================================
@@ -601,219 +353,143 @@ export default function Page() {
    * =====================================================
    */
 
-  const startSellerConversation =
-    async (
-      event:
-        FormEvent<HTMLFormElement>
-    ) => {
-      event.preventDefault();
+  const startSellerConversation = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-      if (
-        !user ||
-        !storefront ||
-        sendingMessage
-      ) {
-        return;
-      }
+    if (!user || !storefront || sendingMessage) {
+      return;
+    }
 
-      if (
-        user.id ===
-        storefront.sellerId
-      ) {
-        setMessageError(
-          "You cannot message your own storefront."
-        );
+    if (user.id === storefront.sellerId) {
+      setMessageError("You cannot message your own storefront.");
 
-        return;
-      }
+      return;
+    }
 
-      const body =
-        messageDraft.trim();
+    const body = messageDraft.trim();
 
-      if (
-        !body
-      ) {
-        setMessageError(
-          "Write a message to the seller first."
-        );
+    if (!body) {
+      setMessageError("Write a message to the seller first.");
 
-        return;
-      }
+      return;
+    }
 
-      if (
-        body.length >
-        MESSAGE_MAX_LENGTH
-      ) {
-        setMessageError(
-          `Messages can be up to ${MESSAGE_MAX_LENGTH} characters.`
-        );
+    if (body.length > MESSAGE_MAX_LENGTH) {
+      setMessageError(
+        `Messages can be up to ${MESSAGE_MAX_LENGTH} characters.`,
+      );
 
-        return;
-      }
+      return;
+    }
 
-      const token =
-        localStorage.getItem(
-          "campusmart-token"
-        );
+    const token = localStorage.getItem("campusmart-token");
 
-      if (
-        !token
-      ) {
-        setMessageError(
-          "Your session is unavailable. Sign in again to message this seller."
-        );
+    if (!token) {
+      setMessageError(
+        "Your session is unavailable. Sign in again to message this seller.",
+      );
 
-        return;
-      }
+      return;
+    }
 
-      try {
-        setSendingMessage(
-          true
-        );
+    try {
+      setSendingMessage(true);
 
-        setMessageError(
-          ""
-        );
+      setMessageError("");
 
-        const response =
-          await fetch(
-            `${API_URL}/api/messages/conversations`,
-            {
-              method:
-                "POST",
+      const response = await fetch(`${API_URL}/api/messages/conversations`, {
+        method: "POST",
 
-              headers: {
-                "Content-Type":
-                  "application/json",
+        headers: {
+          "Content-Type": "application/json",
 
-                Authorization:
-                  `Bearer ${token}`,
-              },
+          Authorization: `Bearer ${token}`,
+        },
 
-              body:
-                JSON.stringify({
-                  contextType:
-                    "general",
+        body: JSON.stringify({
+          contextType: "general",
 
-                  vendorId:
-                    storefront.sellerId,
+          vendorId: storefront.sellerId,
 
-                  body,
-                }),
-            }
-          );
+          body,
+        }),
+      });
 
-        const data =
-          await response.json();
+      const data = await response.json();
 
-        if (
-          !response.ok ||
-          !data.success
-        ) {
-          if (
-            data.code ===
-            "MESSAGING_TEMPORARILY_RESTRICTED"
-          ) {
-            throw new Error(
-              data.message ||
-                "Messaging is temporarily restricted. You can still read your existing conversations."
-            );
-          }
-
-          if (
-            data.code ===
-              "OFF_PLATFORM_ATTEMPT_BLOCKED" ||
-            data.moderation
-              ?.action ===
-              "blocked"
-          ) {
-            throw new Error(
-              data.message ||
-                "That message was not sent because it appears to move the conversation off CampusMart."
-            );
-          }
-
+      if (!response.ok || !data.success) {
+        if (data.code === "MESSAGING_TEMPORARILY_RESTRICTED") {
           throw new Error(
             data.message ||
-              "Unable to send your message."
+              "Messaging is temporarily restricted. You can still read your existing conversations.",
           );
         }
 
-        const conversationId =
-          data.conversation
-            ?.id;
-
         if (
-          !conversationId
+          data.code === "OFF_PLATFORM_ATTEMPT_BLOCKED" ||
+          data.moderation?.action === "blocked"
         ) {
           throw new Error(
-            "The conversation was created, but CampusMart could not open it."
+            data.message ||
+              "That message was not sent because it appears to move the conversation off CampusMart.",
           );
         }
 
-        if (
-          data.moderation
-            ?.action ===
-          "redacted"
-        ) {
-          window.dispatchEvent(
-            new CustomEvent(
-              "campusmart-toast",
-              {
-                detail: {
-                  message:
-                    "Message sent. Contact details were hidden to keep the conversation on CampusMart.",
-                },
-              }
-            )
-          );
-        } else {
-          window.dispatchEvent(
-            new CustomEvent(
-              "campusmart-toast",
-              {
-                detail: {
-                  message:
-                    "Message sent",
-                },
-              }
-            )
-          );
-        }
+        throw new Error(data.message || "Unable to send your message.");
+      }
 
-        setMessageDraft(
-          ""
-        );
+      const conversationId = data.conversation?.id;
 
-        setMessageComposerOpen(
-          false
-        );
-
-        if (window.innerWidth >= 1024) {
-            window.dispatchEvent(new CustomEvent("campusmart:open-chat", {detail:{id: conversationId}}));
-          } else {
-            router.push(`/messages/${conversationId}`);
-          }
-      } catch (
-        messagingError
-      ) {
-        console.error(
-          "Start storefront conversation error:",
-          messagingError
-        );
-
-        setMessageError(
-          messagingError instanceof
-            Error
-            ? messagingError.message
-            : "Unable to send your message."
-        );
-      } finally {
-        setSendingMessage(
-          false
+      if (!conversationId) {
+        throw new Error(
+          "The conversation was created, but CampusMart could not open it.",
         );
       }
-    };
+
+      if (data.moderation?.action === "redacted") {
+        window.dispatchEvent(
+          new CustomEvent("campusmart-toast", {
+            detail: {
+              message:
+                "Message sent. Contact details were hidden to keep the conversation on CampusMart.",
+            },
+          }),
+        );
+      } else {
+        window.dispatchEvent(
+          new CustomEvent("campusmart-toast", {
+            detail: {
+              message: "Message sent",
+            },
+          }),
+        );
+      }
+
+      setMessageDraft("");
+
+      setMessageComposerOpen(false);
+
+      if (window.innerWidth >= 1024) {
+        window.dispatchEvent(
+          new CustomEvent("campusmart:open-chat", {
+            detail: { id: conversationId },
+          }),
+        );
+      } else {
+        router.push(`/messages/${conversationId}`);
+      }
+    } catch (messagingError) {
+      console.error("Start storefront conversation error:", messagingError);
+
+      setMessageError(
+        messagingError instanceof Error
+          ? messagingError.message
+          : "Unable to send your message.",
+      );
+    } finally {
+      setSendingMessage(false);
+    }
+  };
 
   /*
    * =====================================================
@@ -821,9 +497,7 @@ export default function Page() {
    * =====================================================
    */
 
-  if (
-    loading
-  ) {
+  if (loading) {
     return (
       <PageShell
         title="Seller storefront"
@@ -833,22 +507,9 @@ export default function Page() {
           <section className="site-card h-72 bg-slate-100" />
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              1,
-              2,
-              3,
-            ].map(
-              (
-                item
-              ) => (
-                <div
-                  key={
-                    item
-                  }
-                  className="site-card h-[360px] bg-slate-100"
-                />
-              )
-            )}
+            {[1, 2, 3].map((item) => (
+              <div key={item} className="site-card h-[360px] bg-slate-100" />
+            ))}
           </div>
         </div>
       </PageShell>
@@ -861,10 +522,7 @@ export default function Page() {
    * =====================================================
    */
 
-  if (
-    error ||
-    !storefront
-  ) {
+  if (error || !storefront) {
     return (
       <PageShell
         title="Seller storefront"
@@ -880,9 +538,7 @@ export default function Page() {
           </h1>
 
           <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-slate-600">
-            This seller storefront is
-            unavailable or is not
-            currently active on
+            This seller storefront is unavailable or is not currently active on
             CampusMart.
           </p>
 
@@ -903,237 +559,79 @@ export default function Page() {
    * =====================================================
    */
 
-  const university =
-    storefront.university;
+  const university = storefront.university;
 
-  const universityLabel =
-    university
-      ? university.shortName ||
-        university.name
-      : "";
+  const universityLabel = university
+    ? university.shortName || university.name
+    : "";
 
-  const locationLabel =
-    university
-      ? [
-          university.city,
-          university.state,
-        ]
-          .filter(
-            Boolean
-          )
-          .join(
-            ", "
-          )
-      : "";
+  const locationLabel = university
+    ? [university.city, university.state].filter(Boolean).join(", ")
+    : "";
 
-  const memberSince =
-    formatMemberSince(
-      storefront.memberSince
-    );
+  const memberSince = formatMemberSince(storefront.memberSince);
 
-  const initials =
-    sellerInitials(
-      storefront.businessName
-    );
+  const initials = sellerInitials(storefront.businessName);
 
-  const ownStorefront =
-    Boolean(
-      user &&
-      user.id ===
-        storefront.sellerId
-    );
+  const ownStorefront = Boolean(user && user.id === storefront.sellerId);
 
+  const cover = products.find((p) => p.images?.length)?.images[0];
   return (
-    <PageShell
-      title={
-        storefront.businessName
-      }
-      description={`Shop from ${storefront.businessName} on CampusMart.`}
-    >
-      {/*
-       * =================================================
-       * STOREFRONT HEADER
-       * =================================================
-       */}
-
-      <section className="site-card overflow-hidden">
-        <div className="bg-slate-950 px-5 py-8 sm:px-8 sm:py-10">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border border-white/10 bg-white text-2xl font-black text-slate-950 shadow-xl">
-                {
-                  initials
-                }
-              </div>
-
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
-                    {
-                      storefront.businessName
-                    }
-                  </h1>
-
-                  {storefront.badges
-                    .vendorVerified ? (
-                    <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-3 py-1 text-xs font-bold text-blue-200">
-                      Verified vendor
-                    </span>
-                  ) : null}
-
-                  {(storefront.badges.recognition || []).map(kind => <span key={kind}
-                    className="rounded-full border border-amber-300/30 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-100">
-                      {kind === "top_seller" ? "★ Top Seller" : kind === "campus_favourite" ? "♥ Campus Favourite" : "✦ Rising Star"}
-                    </span>)}
-
-                  {storefront.badges
-                    .studentVerified ? (
-                    <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs font-bold text-emerald-200">
-                      Verified student
-                    </span>
-                  ) : null}
-                </div>
-
-                <p className="mt-2 text-sm text-slate-300">
-                  Run by{" "}
-                  <span className="font-semibold text-white">
-                    {
-                      storefront.ownerName
-                    }
-                  </span>
-                </p>
-
-                <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-300">
-                  {universityLabel ? (
-                    <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
-                      University:{" "}
-                      {
-                        universityLabel
-                      }
-                    </span>
-                  ) : null}
-
-                  {locationLabel ? (
-                    <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
-                      {
-                        locationLabel
-                      }
-                    </span>
-                  ) : null}
-
-                  {memberSince ? (
-                    <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5">
-                      Member since{" "}
-                      {
-                        memberSince
-                      }
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            {/*
-             * =============================================
-             * MESSAGE SELLER
-             * =============================================
-             */}
-
-            <div className="shrink-0">
-              <button
-                type="button"
-                disabled={
-                  openingMessages ||
-                  ownStorefront
-                }
-                onClick={() =>
-                  void handleMessageSeller()
-                }
-                className="inline-flex min-h-12 w-full items-center justify-center rounded-[10px] bg-accent-400 px-6 py-3 text-sm font-black text-black transition hover:bg-accent-500 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-400 sm:w-auto"
-              >
-                {ownStorefront
-                  ? "Your storefront"
-                  : openingMessages
-                    ? "Opening messages..."
-                    : "Message seller"}
-              </button>
-
-              {!ownStorefront && storefront ? (
-                <Link href={`/report?targetType=user&targetId=${encodeURIComponent(storefront.sellerId)}`} className="mt-3 block text-xs text-slate-300 underline underline-offset-2 hover:text-white">
-                  Report this seller
-                </Link>
-              ) : null}
-
-              {!ownStorefront ? (
-                <p className="mt-2 max-w-52 text-xs leading-5 text-slate-400">
-                  Ask a general question
-                  about this shop.
-                </p>
-              ) : null}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid gap-6 px-5 py-6 sm:px-8 lg:grid-cols-[1fr_auto] lg:items-start">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-              About this shop
-            </p>
-
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-700">
-              {
-                storefront.description
-              }
-            </p>
-          </div>
-
-          <div className="grid min-w-[180px] grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-slate-50 p-4 text-center">
-              <p className="text-2xl font-black text-slate-950">
-                {
-                  storefront.listingCount
-                }
-              </p>
-
-              <p className="mt-1 text-xs font-semibold text-slate-500">
-                Active{" "}
-                {storefront.listingCount ===
-                1
-                  ? "listing"
-                  : "listings"}
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-slate-50 p-4 text-center">
-              <p className="text-2xl font-black text-slate-950">
-                {storefront.badges
-                  .studentVerified
-                  ? "✓"
-                  : "—"}
-              </p>
-
-              <p className="mt-1 text-xs font-semibold text-slate-500">
-                Student status
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/*
-       * =================================================
-       * GENERAL MESSAGE COMPOSER
-       * =================================================
-       */}
-
-      {messageComposerOpen &&
-      !ownStorefront ? (
+    <main className="cm-sheet cm-store">
+      <div className="cm-cover">
+        {cover && <img src={cover} alt="" />}
+        <Link
+          href="/marketplace"
+          className="cm-round"
+          aria-label="Back to Shop"
+        >
+          <Icon name="back" />
+        </Link>
+        <Share />
+      </div>
+      <div className="cm-avatar">
+        {storefront.shopLogo ? (
+          <img src={storefront.shopLogo} alt="" />
+        ) : (
+          initials
+        )}
+      </div>
+      <h1>{storefront.businessName}</h1>
+      <div className="cm-meta">
+        <Place code={university?.shortName} campus={universityLabel} />
+        {storefront.badges.vendorVerified
+          ? "Verified vendor"
+          : storefront.badges.studentVerified
+            ? "Verified student"
+            : ""}
+        {storefront.badges.recognition?.map((b) => (
+          <b key={b}>{b.replace(/_/g, " ")}</b>
+        ))}
+      </div>
+      <button className="cm-meta" onClick={() => show("Reviews")}>
+        <Icon name="star" size={15} />
+        {storefront.rating?.toFixed(1) || "No ratings yet"} ·{" "}
+        {storefront.reviewCount || 0}{" "}
+        {storefront.reviewCount === 1 ? "review" : "reviews"} ·{" "}
+        {products.length} {products.length === 1 ? "listing" : "listings"}
+      </button>
+      <p className="line-clamp-2">{storefront.description}</p>
+      {ownStorefront ? (
+        <Link href="/vendor/dashboard" className="cm-cta">
+          Manage shop
+        </Link>
+      ) : (
+        <button
+          className="cm-cta"
+          disabled={openingMessages}
+          onClick={() => void handleMessageSeller()}
+        >
+          {openingMessages ? "Opening…" : "Message seller"}
+        </button>
+      )}
+      {messageComposerOpen && !ownStorefront ? (
         <section className="site-card mt-5 p-5 sm:p-6">
-          <form
-            onSubmit={
-              startSellerConversation
-            }
-          >
+          <form onSubmit={startSellerConversation}>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-500">
@@ -1141,36 +639,23 @@ export default function Page() {
                 </p>
 
                 <h2 className="mt-2 text-xl font-black text-slate-950">
-                  Message{" "}
-                  {
-                    storefront.businessName
-                  }
+                  Message {storefront.businessName}
                 </h2>
 
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                  Ask about the shop,
-                  availability, products
-                  or campus pickup. For a
-                  question about one
-                  specific product, you
-                  can also message from
-                  that listing.
+                  Ask about the shop, availability, products or campus pickup.
+                  For a question about one specific product, you can also
+                  message from that listing.
                 </p>
               </div>
 
               <button
                 type="button"
-                disabled={
-                  sendingMessage
-                }
+                disabled={sendingMessage}
                 onClick={() => {
-                  setMessageComposerOpen(
-                    false
-                  );
+                  setMessageComposerOpen(false);
 
-                  setMessageError(
-                    ""
-                  );
+                  setMessageError("");
                 }}
                 aria-label="Close message composer"
                 className="shrink-0 rounded-full px-2 py-1 text-lg font-bold text-slate-400 transition hover:bg-slate-100 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
@@ -1180,51 +665,28 @@ export default function Page() {
             </div>
 
             <textarea
-              value={
-                messageDraft
-              }
-              onChange={(
-                event
-              ) => {
-                setMessageDraft(
-                  event.target.value
-                );
+              value={messageDraft}
+              onChange={(event) => {
+                setMessageDraft(event.target.value);
 
-                if (
-                  messageError
-                ) {
-                  setMessageError(
-                    ""
-                  );
+                if (messageError) {
+                  setMessageError("");
                 }
               }}
-              rows={
-                4
-              }
-              maxLength={
-                MESSAGE_MAX_LENGTH
-              }
-              disabled={
-                sendingMessage
-              }
+              rows={4}
+              maxLength={MESSAGE_MAX_LENGTH}
+              disabled={sendingMessage}
               placeholder={`Hi, I have a question about ${storefront.businessName}...`}
               className="mt-5 w-full resize-y rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-2 focus:ring-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
             />
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-slate-400">
-                {
-                  messageDraft.length
-                }
-                /
-                {
-                  MESSAGE_MAX_LENGTH
-                }
+                {messageDraft.length}/{MESSAGE_MAX_LENGTH}
               </p>
 
               <p className="text-[11px] text-slate-400">
-                Contact details may be
-                hidden by CampusMart.
+                Contact details may be hidden by CampusMart.
               </p>
             </div>
 
@@ -1233,39 +695,26 @@ export default function Page() {
                 role="alert"
                 className="mt-4 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold leading-5 text-red-700"
               >
-                {
-                  messageError
-                }
+                {messageError}
               </div>
             ) : null}
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               <button
                 type="submit"
-                disabled={
-                  sendingMessage ||
-                  !messageDraft.trim()
-                }
+                disabled={sendingMessage || !messageDraft.trim()}
                 className="inline-flex items-center justify-center rounded-[10px] bg-slate-950 px-6 py-3 text-sm font-black text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {sendingMessage
-                  ? "Sending..."
-                  : "Send message"}
+                {sendingMessage ? "Sending..." : "Send message"}
               </button>
 
               <button
                 type="button"
-                disabled={
-                  sendingMessage
-                }
+                disabled={sendingMessage}
                 onClick={() => {
-                  setMessageComposerOpen(
-                    false
-                  );
+                  setMessageComposerOpen(false);
 
-                  setMessageError(
-                    ""
-                  );
+                  setMessageError("");
                 }}
                 className="inline-flex items-center justify-center rounded-[10px] border border-slate-200 bg-white px-6 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -1276,127 +725,86 @@ export default function Page() {
         </section>
       ) : null}
 
-      {messageError &&
-      !messageComposerOpen ? (
+      {messageError && !messageComposerOpen ? (
         <div
           role="alert"
           className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
         >
-          {
-            messageError
-          }
+          {messageError}
         </div>
       ) : null}
 
-      {/*
-       * =================================================
-       * LISTINGS
-       * =================================================
-       */}
-
-      <section className="mt-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-slate-500">
-              Shop listings
-            </p>
-
-            <h2 className="mt-2 text-2xl font-black text-slate-950">
-              Available now
-            </h2>
-          </div>
-
-          <Link
-            href="/marketplace"
-            className="text-sm font-bold text-slate-700 transition hover:text-black"
-          >
-            Browse all CampusMart →
-          </Link>
+      <nav className="cm-tabs">
+        {[
+          "Products",
+          "Reviews",
+          ...(storefront.description?.trim() ? ["About"] : []),
+        ].map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => show(t)}>
+            {t}
+          </button>
+        ))}
+      </nav>
+      {tab === "Products" ? (
+        <div className="cm-two">
+          {products.map((p) => (
+            <ProductCard
+              key={p.id}
+              product={{
+                ...p,
+                seller: storefront.businessName,
+                vendorId: storefront.sellerId,
+                campusCode: university?.shortName,
+                sellerCampus: universityLabel,
+              }}
+            />
+          ))}
+          {!products.length && <p>No active listings.</p>}
         </div>
-
-        {products.length >
-        0 ? (
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map(
-              (
-                product
-              ) => (
-                <Link
-                  key={
-                    product.id
-                  }
-                  href={`/marketplace/products/${product.id}`}
-                  className="site-card group overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg"
-                >
-                  {product.images
-                    .length >
-                  0 ? (
-                    <img
-                      src={
-                        product
-                          .images[0]
-                      }
-                      alt={
-                        product.title
-                      }
-                      className="h-52 w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <div className="flex h-52 items-center justify-center bg-slate-950 px-6 text-center text-sm font-bold text-white">
-                      CampusMart
-                      listing
-                    </div>
-                  )}
-
-                  <div className="p-5">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
-                      {
-                        product.category
-                      }
-                    </p>
-
-                    <h3 className="mt-2 line-clamp-1 text-lg font-bold text-slate-950">
-                      {
-                        product.title
-                      }
-                    </h3>
-
-                    <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-600">
-                      {
-                        product.description
-                      }
-                    </p>
-
-                    <div className="mt-5 flex items-center justify-between gap-3">
-                      <p className="text-lg font-black text-slate-950">
-                        {formatNaira(
-                          product.price
-                        )}
-                      </p>
-
-                      <span className="text-sm font-bold text-slate-500 transition group-hover:text-black">
-                        View →
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              )
-            )}
-          </div>
-        ) : (
-          <div className="site-card mt-6 p-8 text-center">
-            <h3 className="text-xl font-bold text-slate-950">
-              No active listings
-            </h3>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              This seller does not
-              currently have any
-              products available.
-            </p>
-          </div>
-        )}
-      </section>
-    </PageShell>
+      ) : tab === "Reviews" ? (
+        <section>
+          {storefront.reviews?.length ? (
+            <>
+              {storefront.reviewCount! > 30 && <small>Latest 30 reviews</small>}
+              {storefront.reviews.map((r) => (
+                <article className="cm-panel" key={r.id}>
+                  <b>
+                    {r.buyer.name} · {r.rating}/5
+                  </b>
+                  <p>{r.comment}</p>
+                  <Link
+                    className="underline"
+                    href={"/marketplace/products/" + r.product.id}
+                  >
+                    {r.product.title}
+                  </Link>
+                </article>
+              ))}
+            </>
+          ) : (
+            <p>No reviews yet.</p>
+          )}
+        </section>
+      ) : (
+        <section className="cm-panel">
+          <p>{storefront.description}</p>
+          <p>
+            {university?.name} · {locationLabel}
+          </p>
+          <small>Member since {memberSince}</small>
+        </section>
+      )}
+      {!ownStorefront && (
+        <Link
+          className="cm-back"
+          href={
+            "/report?targetType=user&targetId=" +
+            encodeURIComponent(storefront.sellerId)
+          }
+        >
+          Report this seller
+        </Link>
+      )}
+    </main>
   );
 }

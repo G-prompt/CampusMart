@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 import { useState, useRef } from "react";
 const api =
   (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000") +
@@ -141,7 +142,7 @@ export default function WalletLookup() {
           <b>{u.name}</b>
           <span>
             {u.reference
-              ? u.status + " · " + fmt(u.amount || 0) + " · " + u.reference
+              ? u.status + " · " + fmt(u.amount || 0) + " · " + "…" + u.reference.slice(-8)
               : u.email}{" "}
             · View history →
           </span>
@@ -153,7 +154,7 @@ export default function WalletLookup() {
             Back to matches
           </button>
           <h3 className="mt-4 font-bold">
-            {detail.user.name} · {detail.user.email}<small className="block break-all font-normal">User ID · {selected}</small>
+            {detail.user.name} · {detail.user.email}<small className="block break-all font-normal">User · <ShortRef value={selected}/></small>
           </h3>
           <p>
             Live wallet {fmt(detail.user.wallet?.balance ?? 0)} · Net entries{" "}
@@ -192,7 +193,7 @@ export default function WalletLookup() {
                     </b>{" "}
                     · {new Date(r.createdAt).toLocaleString("en-NG")}
                     <br />
-                    {r.reference || r.orderId}
+                    <ShortRef value={r.reference || r.orderId}/>
                   </div>
                   <span>
                     {fmt(r.amount ?? r.amountNaira ?? 0)}{" "}

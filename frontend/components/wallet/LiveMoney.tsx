@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 import { useState, useEffect, useRef } from "react";
 import { loadPopup } from "./PaystackSandboxPanel";
 const fmt = (n: number) =>
@@ -161,7 +162,7 @@ export function Requests({
             <strong>
               {i.kind} · {i.status}
             </strong>
-            <small>{i.reference}</small>
+            <small><ShortRef value={i.reference}/></small>
             {!hidden && (
               <small>
                 {fmt(i.amount)} · Fee {fmt(i.feeKobo / 100)}

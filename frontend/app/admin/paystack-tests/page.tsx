@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 
 import WalletLookup from "@/components/admin/WalletLookup";
 import { useCallback, useEffect, useState } from "react";
@@ -120,14 +121,14 @@ export default function PaystackTests() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {!loading && tab === "payments" && items.map(item => <tr key={item.id} className="align-top hover:bg-slate-50/80">
-                <td className="p-4"><p className="font-bold text-slate-900">{item.user.name}</p><p className="text-xs text-slate-500">{item.user.email}</p><p className="mt-2 break-all font-mono text-[11px] text-slate-500">{item.reference}</p></td>
+                <td className="p-4"><p className="font-bold text-slate-900">{item.user.name}</p><p className="text-xs text-slate-500">{item.user.email}</p><p className="mt-2 break-all font-mono text-[11px] text-slate-500"><ShortRef value={item.reference}/></p></td>
                 <td className="p-4 font-bold text-slate-900">{money(item.amountNaira)}</td>
                 <td className="p-4"><Status value={item.status} />{item.providerStatus && <p className="mt-2 text-xs text-slate-500">Provider: {item.providerStatus}</p>}</td>
                 <td className="p-4 whitespace-nowrap text-xs text-slate-600">{when(item.createdAt)}</td>
                 <td className="p-4"><button disabled={running !== null || item.status === "verified_paid"} onClick={() => void reconcile(item.reference)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40">{running === item.reference ? "Checking…" : "Reconcile"}</button></td>
               </tr>)}
               {!loading && tab === "events" && events.map(item => <tr key={item.id} className="align-top hover:bg-slate-50/80">
-                <td className="p-4 font-semibold">{item.eventType}</td><td className="p-4 max-w-60 break-all font-mono text-xs text-slate-600">{item.reference || "—"}</td>
+                <td className="p-4 font-semibold">{item.eventType}</td><td className="p-4 max-w-60 break-all font-mono text-xs text-slate-600">{item.reference?<ShortRef value={item.reference}/>:"—"}</td>
                 <td className="p-4"><Status value={item.status} /></td><td className="p-4 whitespace-nowrap text-xs">{when(item.receivedAt)}</td>
                 <td className="p-4 max-w-64 text-xs text-slate-600">{item.detail || "Not yet processed"}</td>
               </tr>)}

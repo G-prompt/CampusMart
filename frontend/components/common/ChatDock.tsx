@@ -27,6 +27,11 @@ function ChatWindow({id, currentUserId, onClose}: {id:string;currentUserId:strin
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [minimised, setMinimised] = useState(false);
+  useEffect(()=>{
+    const restore=(event:Event)=>{if((event as CustomEvent).detail?.id===id)setMinimised(false)}
+    window.addEventListener("campusmart:open-chat",restore)
+    return ()=>window.removeEventListener("campusmart:open-chat",restore)
+  },[id])
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const newestId = useRef("");
 
@@ -125,6 +130,6 @@ export default function ChatDock() {
   useEffect(()=>{if(!user) setIds([]);},[user]);
   if (!user || !ids.length) return null;
   return <div className="cmx-chat-tray" aria-label="Open CampusMart conversations">
-    {ids.map(id=><ChatWindow key={id} id={id} currentUserId={user.id} onClose={()=>setIds(prev=>prev.filter(x=>x!==id))}/>)}
+    {ids.map(id=><ChatWindow key={user.id+":"+id} id={id} currentUserId={user.id} onClose={()=>setIds(prev=>prev.filter(x=>x!==id))}/>)}
   </div>;
 }

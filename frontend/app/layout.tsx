@@ -1,4 +1,5 @@
 import "@/styles/globals.css";
+import "@/styles/shop.css";
 
 import RouteShell from "@/components/common/RouteShell";
 import { CampusMartConfirmProvider } from "@/components/common/CampusMartConfirm";

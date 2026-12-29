@@ -1,69 +1,31 @@
 "use client";
 
-import {
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 
-import {
-  useRouter,
-  useSearchParams,
-} from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
-import AutoScrollProducts from "@/components/common/AutoScrollProducts";
+import {
+  Icon,
+  CategoryBar,
+  ShopAds,
+  options,
+} from "@/components/common/ShopTools";
+import { isServiceCategory } from "@/lib/products";
 import ProductCard from "@/components/common/ProductCard";
 
-import {
-  FilterIcon,
-} from "@/components/common/icons";
+import { FilterIcon } from "@/components/common/icons";
 
-import {
-  useAuth,
-} from "@/components/common/AuthContext";
+import { useAuth } from "@/components/common/AuthContext";
 
-import {
-  categories,
-  type Product,
-} from "@/lib/products";
+import { categories, type Product } from "@/lib/products";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-const PAGE_SIZE =
-  15;
+const PAGE_SIZE = 15;
 
-const MAIN_CATEGORIES = [
-  {
-    label: "All",
-    value: "All",
-  },
-
-  {
-    label: "Clothes",
-    value: "Clothes & Accessories",
-  },
-
-  {
-    label: "Shoes & Bags",
-    value: "Shoes & Bags",
-  },
-
-  {
-    label: "Tech",
-    value: "Technology",
-  },
-];
-
-const RELATED_TERMS: Record<
-  string,
-  string[]
-> = {
+const RELATED_TERMS: Record<string, string[]> = {
   iphone: [
     "phone",
     "smartphone",
@@ -101,287 +63,125 @@ const RELATED_TERMS: Record<
     "adapter",
   ],
 
-  computer: [
-    "laptop",
-    "keyboard",
-    "mouse",
-    "monitor",
-    "charger",
-    "ssd",
-  ],
+  computer: ["laptop", "keyboard", "mouse", "monitor", "charger", "ssd"],
 
-  shoe: [
-    "shoes",
-    "sneaker",
-    "trainers",
-    "bag",
-    "clothes",
-    "fashion",
-  ],
+  shoe: ["shoes", "sneaker", "trainers", "bag", "clothes", "fashion"],
 
-  shoes: [
-    "shoe",
-    "sneaker",
-    "trainers",
-    "bag",
-    "clothes",
-    "fashion",
-  ],
+  shoes: ["shoe", "sneaker", "trainers", "bag", "clothes", "fashion"],
 
-  book: [
-    "books",
-    "notes",
-    "revision",
-    "textbook",
-    "academic",
-    "stationery",
-  ],
+  book: ["books", "notes", "revision", "textbook", "academic", "stationery"],
 
-  books: [
-    "book",
-    "notes",
-    "revision",
-    "textbook",
-    "academic",
-    "stationery",
-  ],
+  books: ["book", "notes", "revision", "textbook", "academic", "stationery"],
 
-  food: [
-    "drink",
-    "snack",
-    "meal",
-    "breakfast",
-    "lunch",
-    "dinner",
-  ],
+  food: ["drink", "snack", "meal", "breakfast", "lunch", "dinner"],
 };
 
-type MarketplaceProduct =
-  Product & {
-    vendorId?: string;
+type MarketplaceProduct = Product & {
+  shopName?: string;
+  vendorId?: string;
 
-    sellerCampus?:
-      | string
-      | null;
+  sellerCampus?: string | null;
 
-    sellerUniversityId?:
-      | string
-      | null;
+  sellerUniversityId?: string | null;
 
-    demandScore?: number;
-  };
+  demandScore?: number;
+};
 
-function normalise(
-  value: string
-) {
+function normalise(value: string) {
   return value
     .toLowerCase()
-    .replace(
-      /&/g,
-      " "
-    )
-    .replace(
-      /[^a-z0-9]+/g,
-      " "
-    )
+    .replace(/&/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
 
-function tokens(
-  value: string
-) {
-  return normalise(
-    value
-  )
-    .split(
-      /\s+/
-    )
-    .filter(
-      (
-        token
-      ) =>
-        token.length >
-        1
-    );
+function tokens(value: string) {
+  return normalise(value)
+    .split(/\s+/)
+    .filter((token) => token.length > 1);
 }
 
-function expandedTerms(
-  query: string
-) {
-  const base =
-    tokens(
-      query
-    );
+function expandedTerms(query: string) {
+  const base = tokens(query);
 
-  const expanded =
-    new Set<string>(
-      base
-    );
+  const expanded = new Set<string>(base);
 
-  for (
-    const token of
-    base
-  ) {
-    for (
-      const related of
-      RELATED_TERMS[
-        token
-      ] ?? []
-    ) {
-      expanded.add(
-        related
-      );
+  for (const token of base) {
+    for (const related of RELATED_TERMS[token] ?? []) {
+      expanded.add(related);
     }
   }
 
-  return Array.from(
-    expanded
-  );
+  return Array.from(expanded);
 }
 
-function searchScore(
-  product:
-    MarketplaceProduct,
-  query: string
-) {
-  const cleanedQuery =
-    normalise(
-      query
-    );
+function searchScore(product: MarketplaceProduct, query: string) {
+  const cleanedQuery = normalise(query);
 
-  if (
-    !cleanedQuery
-  ) {
+  if (!cleanedQuery) {
     return 0;
   }
 
-  const title =
-    normalise(
-      product.title
-    );
+  const title = normalise(product.title);
 
-  const category =
-    normalise(
-      product.category
-    );
+  const category = normalise(product.category);
 
-  const description =
-    normalise(
-      product.description
-    );
+  const description = normalise(product.description);
 
-  const seller =
-    normalise(
-      product.seller
-    );
+  const seller = normalise(
+    [product.seller, product.shopName].filter(Boolean).join(" "),
+  );
 
-  let score =
-    0;
+  let score = 0;
 
-  if (
-    title.includes(
-      cleanedQuery
-    )
-  ) {
+  if (title.includes(cleanedQuery)) {
     score += 100;
   }
 
-  if (
-    category.includes(
-      cleanedQuery
-    )
-  ) {
+  if (category.includes(cleanedQuery)) {
     score += 55;
   }
 
-  if (
-    description.includes(
-      cleanedQuery
-    )
-  ) {
+  if (description.includes(cleanedQuery)) {
     score += 30;
   }
 
-  const directTerms =
-    tokens(
-      query
-    );
+  const directTerms = tokens(query);
 
-  const allTerms =
-    expandedTerms(
-      query
-    );
+  const allTerms = expandedTerms(query);
 
-  for (
-    const term of
-    directTerms
-  ) {
-    if (
-      title.includes(
-        term
-      )
-    ) {
+  for (const term of directTerms) {
+    if (title.includes(term)) {
       score += 22;
     }
 
-    if (
-      category.includes(
-        term
-      )
-    ) {
+    if (category.includes(term)) {
       score += 14;
     }
 
-    if (
-      description.includes(
-        term
-      )
-    ) {
+    if (description.includes(term)) {
       score += 8;
     }
 
-    if (
-      seller.includes(
-        term
-      )
-    ) {
+    if (seller.includes(term)) {
       score += 3;
     }
   }
 
-  for (
-    const term of
-    allTerms
-  ) {
-    if (
-      directTerms.includes(
-        term
-      )
-    ) {
+  for (const term of allTerms) {
+    if (directTerms.includes(term)) {
       continue;
     }
 
-    if (
-      title.includes(
-        term
-      )
-    ) {
+    if (title.includes(term)) {
       score += 7;
     }
 
-    if (
-      category.includes(
-        term
-      )
-    ) {
+    if (category.includes(term)) {
       score += 5;
     }
 
-    if (
-      description.includes(
-        term
-      )
-    ) {
+    if (description.includes(term)) {
       score += 2;
     }
   }
@@ -390,334 +190,137 @@ function searchScore(
 }
 
 function MarketplaceContent() {
-  const router =
-    useRouter();
+  const router = useRouter();
 
-  const searchParams =
-    useSearchParams();
+  const searchParams = useSearchParams();
 
-  const {
-    user,
-  } =
-    useAuth();
+  const { user } = useAuth();
 
-  const userUniversityId =
-    user?.universityId
-      ?.trim() || "";
+  const userUniversityId = user?.universityId?.trim() || "";
 
-  const userCampus =
-    user?.campus
-      ?.trim() || "";
+  const userCampus = user?.campus?.trim() || "";
 
   const universityLabel =
-    user?.university
-      ?.shortName ||
-    user?.university
-      ?.name ||
-    userCampus ||
-    "";
+    user?.university?.shortName || user?.university?.name || userCampus || "";
 
-  const [
-    activeCategory,
-    setActiveCategory,
-  ] =
-    useState(
-      "All"
-    );
+  const [sortBy, setSortBy] = useState("newest");
 
-  const [
-    sortBy,
-    setSortBy,
-  ] =
-    useState(
-      "newest"
-    );
+  const [maxPrice, setMaxPrice] = useState("all");
 
-  const [
-    maxPrice,
-    setMaxPrice,
-  ] =
-    useState(
-      "all"
-    );
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const [
-    filtersOpen,
-    setFiltersOpen,
-  ] =
-    useState(
-      false
-    );
+  const [products, setProducts] = useState<MarketplaceProduct[]>([]);
 
-  const [
-    moreCategoriesOpen,
-    setMoreCategoriesOpen,
-  ] =
-    useState(
-      false
-    );
-
-  const [
-    products,
-    setProducts,
-  ] =
-    useState<
-      MarketplaceProduct[]
-    >(
-      []
-    );
-
-  const [
-    loading,
-    setLoading,
-  ] =
-    useState(
-      true
-    );
+  const [loading, setLoading] = useState(true);
 
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [
-    error,
-    setError,
-  ] =
-    useState(
-      ""
-    );
+  const [error, setError] = useState("");
 
-  const [
-    currentPage,
-    setCurrentPage,
-  ] =
-    useState(
-      1
-    );
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const [
-    recentSearches,
-    setRecentSearches,
-  ] =
-    useState<
-      string[]
-    >(
-      []
-    );
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
 
-  const filterCloseRef =
-    useRef<HTMLButtonElement>(
-      null
-    );
+  const filterCloseRef = useRef<HTMLButtonElement>(null);
 
-  const marketRef =
-    useRef<HTMLElement>(
-      null
-    );
+  const marketRef = useRef<HTMLElement>(null);
 
-  const searchQuery =
-    (
-      searchParams.get(
-        "q"
-      ) ?? ""
-    ).trim();
+  const searchQuery = (searchParams.get("q") ?? "").trim();
 
   useEffect(() => {
-    const requestedCategory =
-      searchParams.get(
-        "category"
-      ) ?? "All";
+    setSortBy(searchParams.get("sort") ?? "newest");
 
-    setActiveCategory(
-      categories.includes(
-        requestedCategory
-      )
-        ? requestedCategory
-        : "All"
-    );
-
-    setSortBy(
-      searchParams.get(
-        "sort"
-      ) ?? "newest"
-    );
-
-    setMaxPrice(
-      searchParams.get(
-        "maxPrice"
-      ) ?? "all"
-    );
-  }, [
-    searchParams,
-  ]);
+    setMaxPrice(searchParams.get("maxPrice") ?? "all");
+  }, [searchParams]);
 
   useEffect(() => {
     try {
-      const stored =
-        JSON.parse(
-          localStorage.getItem(
-            "campusmart-search-history"
-          ) ?? "[]"
-        );
+      const stored = JSON.parse(
+        localStorage.getItem("campusmart-search-history") ?? "[]",
+      );
 
       setRecentSearches(
-        Array.isArray(
-          stored
-        )
-          ? stored
-              .filter(
-                (
-                  value
-                ) =>
-                  typeof value ===
-                  "string"
-              )
-              .slice(
-                0,
-                8
-              )
-          : []
+        Array.isArray(stored)
+          ? stored.filter((value) => typeof value === "string").slice(0, 8)
+          : [],
       );
     } catch {
-      setRecentSearches(
-        []
-      );
+      setRecentSearches([]);
     }
   }, []);
 
   useEffect(() => {
-    if (
-      !searchQuery
-    ) {
+    if (!searchQuery) {
       return;
     }
 
-    setRecentSearches(
-      (
-        previous
-      ) => {
-        const next =
-          [
-            searchQuery,
+    setRecentSearches((previous) => {
+      const next = [
+        searchQuery,
 
-            ...previous.filter(
-              (
-                item
-              ) =>
-                normalise(
-                  item
-                ) !==
-                normalise(
-                  searchQuery
-                )
-            ),
-          ].slice(
-            0,
-            8
-          );
+        ...previous.filter(
+          (item) => normalise(item) !== normalise(searchQuery),
+        ),
+      ].slice(0, 8);
 
-        localStorage.setItem(
-          "campusmart-search-history",
-          JSON.stringify(
-            next
-          )
-        );
+      localStorage.setItem("campusmart-search-history", JSON.stringify(next));
 
-        return next;
-      }
-    );
-  }, [
-    searchQuery,
-  ]);
+      return next;
+    });
+  }, [searchQuery]);
 
   useEffect(() => {
-    const controller =
-      new AbortController();
+    const controller = new AbortController();
     let cancelled = false;
     const timeout = window.setTimeout(() => controller.abort(), 12000);
 
-    const loadProducts =
-      async () => {
-        try {
-          setLoading(
-            true
-          );
+    const loadProducts = async () => {
+      try {
+        setLoading(true);
 
-          setError(
-            ""
-          );
+        setError("");
 
-          const params =
-            new URLSearchParams();
+        const params = new URLSearchParams();
 
-          if (
-            userUniversityId
-          ) {
-            params.set(
-              "universityId",
-              userUniversityId
-            );
-          } else if (
-            userCampus
-          ) {
-            params.set(
-              "campus",
-              userCampus
-            );
-          }
-
-          const response =
-            await fetch(
-              `${API_URL}/api/products${
-                params.toString()
-                  ? `?${params.toString()}`
-                  : ""
-              }`,
-              {
-                signal:
-                  controller.signal,
-
-                cache:
-                  "no-store",
-              }
-            );
-
-          const data =
-            await response.json();
-
-          if (
-            !response.ok ||
-            !data.success
-          ) {
-            throw new Error(
-              data.message ||
-                "Unable to load marketplace listings."
-            );
-          }
-
-          setProducts(
-            Array.isArray(
-              data.products
-            )
-              ? data.products
-              : []
-          );
-        } catch (
-          loadError
-        ) {
-          if (cancelled) return;
-
-          console.error(
-            "Marketplace products error:",
-            loadError
-          );
-
-          setError(
-            "Shop could not load the listings. Check that the backend is running, then try again."
-          );
-        } finally {
-          window.clearTimeout(timeout);
-          if (!cancelled) setLoading(false);
+        if (userUniversityId) {
+          params.set("universityId", userUniversityId);
+        } else if (userCampus) {
+          params.set("campus", userCampus);
         }
-      };
+
+        const response = await fetch(
+          `${API_URL}/api/products${
+            params.toString() ? `?${params.toString()}` : ""
+          }`,
+          {
+            signal: controller.signal,
+
+            cache: "no-store",
+          },
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          throw new Error(
+            data.message || "Unable to load marketplace listings.",
+          );
+        }
+
+        setProducts(Array.isArray(data.products) ? data.products : []);
+      } catch (loadError) {
+        if (cancelled) return;
+
+        console.error("Marketplace products error:", loadError);
+
+        setError(
+          "Shop could not load the listings. Check that the backend is running, then try again.",
+        );
+      } finally {
+        window.clearTimeout(timeout);
+        if (!cancelled) setLoading(false);
+      }
+    };
 
     void loadProducts();
 
@@ -726,1108 +329,244 @@ function MarketplaceContent() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [
-    userUniversityId,
-    userCampus,
-    reloadKey,
-  ]);
+  }, [userUniversityId, userCampus, reloadKey]);
 
   useEffect(() => {
-    if (
-      !filtersOpen
-    ) {
+    if (!filtersOpen) {
       return;
     }
 
-    const closeOnEscape =
-      (
-        event:
-          KeyboardEvent
-      ) => {
-        if (
-          event.key ===
-          "Escape"
-        ) {
-          setFiltersOpen(
-            false
-          );
-        }
-      };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setFiltersOpen(false);
+      }
+    };
 
-    document.body.style.overflow =
-      "hidden";
+    document.body.style.overflow = "hidden";
 
-    window.addEventListener(
-      "keydown",
-      closeOnEscape
-    );
+    window.addEventListener("keydown", closeOnEscape);
 
-    filterCloseRef.current
-      ?.focus();
+    filterCloseRef.current?.focus();
 
     return () => {
-      document.body.style.overflow =
-        "";
+      document.body.style.overflow = "";
 
-      window.removeEventListener(
-        "keydown",
-        closeOnEscape
-      );
+      window.removeEventListener("keydown", closeOnEscape);
     };
-  }, [
-    filtersOpen,
-  ]);
+  }, [filtersOpen]);
 
-  const replaceParams =
-    (
-      updates: Record<
-        string,
-        string | null
-      >
-    ) => {
-      const params =
-        new URLSearchParams(
-          searchParams.toString()
-        );
+  const replaceParams = (updates: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
 
-      Object.entries(
-        updates
-      ).forEach(
-        (
-          [
-            key,
-            value,
-          ]
-        ) => {
-          if (
-            !value
-          ) {
-            params.delete(
-              key
-            );
-          } else {
-            params.set(
-              key,
-              value
-            );
-          }
-        }
-      );
-
-      router.replace(
-        `/marketplace${
-          params.toString()
-            ? `?${params.toString()}`
-            : ""
-        }`,
-        {
-          scroll:
-            false,
-        }
-      );
-    };
-
-  const selectCategory =
-    (
-      category: string
-    ) => {
-      setActiveCategory(
-        category
-      );
-
-      setCurrentPage(
-        1
-      );
-
-      setMoreCategoriesOpen(
-        false
-      );
-
-      replaceParams({
-        category:
-          category ===
-          "All"
-            ? null
-            : category,
-      });
-    };
-
-  const resetFilters =
-    () => {
-      setSortBy(
-        "newest"
-      );
-
-      setMaxPrice(
-        "all"
-      );
-
-      setCurrentPage(
-        1
-      );
-
-      replaceParams({
-        sort:
-          null,
-
-        maxPrice:
-          null,
-      });
-    };
-
-  const eligibleProducts =
-    useMemo(
-      () =>
-        products.filter(
-          (
-            product
-          ) =>
-            maxPrice ===
-              "all" ||
-            product.price <=
-              Number(
-                maxPrice
-              )
-        ),
-      [
-        products,
-        maxPrice,
-      ]
-    );
-
-  const isLocalProduct =
-    (
-      product:
-        MarketplaceProduct
-    ) => {
-      if (
-        userUniversityId &&
-        product.sellerUniversityId
-      ) {
-        return (
-          userUniversityId ===
-          product.sellerUniversityId
-        );
+    Object.entries(updates).forEach(([key, value]) => {
+      if (!value) {
+        params.delete(key);
+      } else {
+        params.set(key, value);
       }
+    });
 
-      if (
-        userCampus &&
-        product.sellerCampus
-      ) {
-        return (
-          normalise(
-            userCampus
-          ) ===
-          normalise(
-            product.sellerCampus
-          )
-        );
-      }
-
-      return false;
-    };
-
-  const normalSort =
-    (
-      first:
-        MarketplaceProduct,
-      second:
-        MarketplaceProduct
-    ) => {
-      if (
-        sortBy ===
-        "price-low"
-      ) {
-        return (
-          first.price -
-          second.price
-        );
-      }
-
-      if (
-        sortBy ===
-        "price-high"
-      ) {
-        return (
-          second.price -
-          first.price
-        );
-      }
-
-      if (
-        sortBy ===
-        "rating"
-      ) {
-        return (
-          second.rating -
-          first.rating
-        );
-      }
-
-      return (
-        second.id -
-        first.id
-      );
-    };
-
-  const selectedCategoryCount =
-    activeCategory ===
-    "All"
-      ? eligibleProducts.length
-      : eligibleProducts.filter(
-          (
-            product
-          ) =>
-            product.category ===
-            activeCategory
-        ).length;
-
-  const searchMatchCount =
-    searchQuery
-      ? eligibleProducts.filter(
-          (
-            product
-          ) =>
-            searchScore(
-              product,
-              searchQuery
-            ) >
-            0
-        ).length
-      : 0;
-
-  const rankedProducts =
-    useMemo(
-      () =>
-        [
-          ...eligibleProducts,
-        ].sort(
-          (
-            first,
-            second
-          ) => {
-            const firstSearch =
-              searchScore(
-                first,
-                searchQuery
-              );
-
-            const secondSearch =
-              searchScore(
-                second,
-                searchQuery
-              );
-
-            const firstCategory =
-              activeCategory ===
-                "All" ||
-              first.category ===
-                activeCategory;
-
-            const secondCategory =
-              activeCategory ===
-                "All" ||
-              second.category ===
-                activeCategory;
-
-            const firstRelevant =
-              searchQuery
-                ? firstSearch >
-                  0
-                : firstCategory;
-
-            const secondRelevant =
-              searchQuery
-                ? secondSearch >
-                  0
-                : secondCategory;
-
-            if (
-              firstRelevant !==
-              secondRelevant
-            ) {
-              return firstRelevant
-                ? -1
-                : 1;
-            }
-
-            const firstLocal =
-              isLocalProduct(
-                first
-              );
-
-            const secondLocal =
-              isLocalProduct(
-                second
-              );
-
-            if (
-              firstLocal !==
-              secondLocal
-            ) {
-              return firstLocal
-                ? -1
-                : 1;
-            }
-
-            if (
-              firstSearch !==
-              secondSearch
-            ) {
-              return (
-                secondSearch -
-                firstSearch
-              );
-            }
-
-            if (
-              firstCategory !==
-              secondCategory
-            ) {
-              return firstCategory
-                ? -1
-                : 1;
-            }
-
-            return normalSort(
-              first,
-              second
-            );
-          }
-        ),
-      [
-        eligibleProducts,
-        activeCategory,
-        searchQuery,
-        sortBy,
-        userUniversityId,
-        userCampus,
-      ]
-    );
-
-  const studentBudgetProducts =
-    useMemo(
-      () =>
-        [...products]
-          .filter((product) => product.price <= 10000)
-          .sort((first, second) => {
-            const firstLocal = isLocalProduct(first);
-            const secondLocal = isLocalProduct(second);
-
-            if (firstLocal !== secondLocal) {
-              return firstLocal ? -1 : 1;
-            }
-
-            return first.price - second.price;
-          })
-          .slice(0, 10),
-      [
-        products,
-        userUniversityId,
-        userCampus,
-      ]
-    );
-
-  const recommendationSeed =
-    searchQuery ||
-    recentSearches[0] ||
-    "";
-
-  const youMayLike =
-    useMemo(
-      () => {
-        if (
-          !recommendationSeed
-        ) {
-          return [];
-        }
-
-        const exactQuery =
-          normalise(
-            searchQuery
-          );
-
-        return [
-          ...eligibleProducts,
-        ]
-          .map(
-            (
-              product
-            ) => ({
-              product,
-
-              score:
-                searchScore(
-                  product,
-                  recommendationSeed
-                ),
-            })
-          )
-          .filter(
-            (
-              item
-            ) => {
-              if (
-                item.score <=
-                0
-              ) {
-                return false;
-              }
-
-              if (
-                exactQuery &&
-                normalise(
-                  item.product.title
-                ).includes(
-                  exactQuery
-                )
-              ) {
-                return false;
-              }
-
-              return true;
-            }
-          )
-          .sort(
-            (
-              first,
-              second
-            ) => {
-              const firstLocal =
-                isLocalProduct(
-                  first.product
-                );
-
-              const secondLocal =
-                isLocalProduct(
-                  second.product
-                );
-
-              if (
-                firstLocal !==
-                secondLocal
-              ) {
-                return firstLocal
-                  ? -1
-                  : 1;
-              }
-
-              return (
-                second.score -
-                first.score
-              );
-            }
-          )
-          .slice(
-            0,
-            15
-          )
-          .map(
-            (
-              item
-            ) =>
-              item.product
-          );
+    router.replace(
+      `/marketplace${params.toString() ? `?${params.toString()}` : ""}`,
+      {
+        scroll: false,
       },
-      [
-        eligibleProducts,
-        recommendationSeed,
-        searchQuery,
-        userUniversityId,
-        userCampus,
-      ]
     );
+  };
 
-  useEffect(() => {
-    setCurrentPage(
-      1
-    );
-  }, [
-    activeCategory,
-    maxPrice,
-    sortBy,
-    searchQuery,
-  ]);
+  const resetFilters = () => {
+    setSortBy("newest");
 
-  const totalPages =
-    Math.max(
-      1,
-      Math.ceil(
-        rankedProducts.length /
-          PAGE_SIZE
-      )
-    );
+    setMaxPrice("all");
 
-  useEffect(() => {
-    if (
-      currentPage >
-      totalPages
-    ) {
-      setCurrentPage(
-        totalPages
-      );
+    setCurrentPage(1);
+
+    replaceParams({
+      sort: null,
+
+      maxPrice: null,
+    });
+  };
+
+  const eligibleProducts = useMemo(
+    () =>
+      products.filter(
+        (product) => maxPrice === "all" || product.price <= Number(maxPrice),
+      ),
+    [products, maxPrice],
+  );
+
+  const isLocalProduct = (product: MarketplaceProduct) => {
+    if (userUniversityId && product.sellerUniversityId) {
+      return userUniversityId === product.sellerUniversityId;
     }
-  }, [
-    currentPage,
-    totalPages,
-  ]);
 
-  const pageProducts =
-    rankedProducts.slice(
-      (
-        currentPage -
-        1
-      ) *
-        PAGE_SIZE,
+    if (userCampus && product.sellerCampus) {
+      return normalise(userCampus) === normalise(product.sellerCampus);
+    }
 
-      currentPage *
-        PAGE_SIZE
-    );
+    return false;
+  };
 
-  const changePage =
-    (
-      nextPage: number
-    ) => {
-      setCurrentPage(
-        nextPage
-      );
+  const normalSort = (
+    first: MarketplaceProduct,
+    second: MarketplaceProduct,
+  ) => {
+    if (sortBy === "price-low") {
+      return first.price - second.price;
+    }
 
-      window.requestAnimationFrame(
-        () => {
-          marketRef.current
-            ?.scrollIntoView({
-              behavior:
-                "smooth",
+    if (sortBy === "price-high") {
+      return second.price - first.price;
+    }
 
-              block:
-                "start",
-            });
-        }
-      );
-    };
+    if (sortBy === "rating") {
+      return second.rating - first.rating;
+    }
 
-  const mainCategoryValues =
-    MAIN_CATEGORIES.map(
-      (
-        item
-      ) =>
-        item.value
-    );
+    return second.id - first.id;
+  };
 
-  const moreCategories =
-    categories.filter(
-      (
-        category
-      ) =>
-        !mainCategoryValues.includes(
-          category
-        )
-    );
+  const selected = (searchParams.get("category") || "")
+    .split("|")
+    .filter((s) => options.includes(s) && s !== "All");
+  const rankedProducts = eligibleProducts
+    .filter(
+      (p) =>
+        !selected.length ||
+        selected.some(
+          (c) =>
+            c === p.category ||
+            (c === "Services" && isServiceCategory(p.category)),
+        ),
+    )
+    .map((p) => ({ p, score: searchQuery ? searchScore(p, searchQuery) : 1 }))
+    .filter((x) => x.score > 0)
+    .sort(
+      (a, b) =>
+        Number(isLocalProduct(b.p)) - Number(isLocalProduct(a.p)) ||
+        b.score - a.score ||
+        normalSort(a.p, b.p),
+    )
+    .map((x) => x.p);
+  useEffect(() => setCurrentPage(1), [searchParams]);
+  const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
 
-  const categoryHasNoListings =
-    !searchQuery &&
-    activeCategory !==
-      "All" &&
-    selectedCategoryCount ===
-      0;
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
-  const searchHasNoMatches =
-    Boolean(
-      searchQuery
-    ) &&
-    searchMatchCount ===
-      0;
+  const pageProducts = rankedProducts.slice(
+    (currentPage - 1) * PAGE_SIZE,
 
-  let mainHeading =
-    "Explore the marketplace";
+    currentPage * PAGE_SIZE,
+  );
 
-  let mainDescription =
-    universityLabel
-      ? `Showing nearby listings from ${universityLabel} first, then expanding across CampusMart.`
-      : "Explore available listings from CampusMart sellers.";
+  const changePage = (nextPage: number) => {
+    setCurrentPage(nextPage);
 
-  if (
-    searchQuery
-  ) {
-    mainHeading =
-      searchHasNoMatches
-        ? `No exact matches for “${searchQuery}”`
-        : `Results for “${searchQuery}”`;
+    window.requestAnimationFrame(() => {
+      marketRef.current?.scrollIntoView({
+        behavior: "smooth",
 
-    mainDescription =
-      searchHasNoMatches
-        ? "We couldn't find an exact match, so here are other things you may like."
-        : universityLabel
-          ? `Relevant listings from ${universityLabel} are prioritised first.`
-          : "The closest matches are shown first.";
-  } else if (
-    activeCategory !==
-    "All"
-  ) {
-    mainHeading =
-      categoryHasNoListings
-        ? `No ${activeCategory} yet`
-        : activeCategory;
-
-    mainDescription =
-      categoryHasNoListings
-        ? maxPrice ===
-          "all"
-          ? "Nothing has been listed in this category yet. You may like these instead."
-          : "Nothing in this category matches your current filters. You may like these instead."
-        : `Showing ${activeCategory} first, then continuing with other marketplace finds.`;
-  }
+        block: "start",
+      });
+    });
+  };
 
   return (
-    <main className="main-container pb-28 pt-4 sm:pt-5 lg:pb-32">
-      <section className="sticky top-[70px] z-30 -mx-2 py-3 sm:top-[78px] sm:-mx-3">
-        <div className="mx-auto flex w-fit max-w-full items-center justify-center rounded-[24px] border border-white/80 bg-[#FBF6ED]/90 p-1.5 shadow-[0_14px_45px_rgba(74,23,36,0.15)] backdrop-blur-2xl">
-          {MAIN_CATEGORIES.map(
-            (
-              item
-            ) => (
-              <button
-                key={
-                  item.value
-                }
-                type="button"
-                onClick={() =>
-                  selectCategory(
-                    item.value
-                  )
-                }
-                className={`whitespace-nowrap rounded-[17px] px-2.5 py-2 text-[10px] font-black transition min-[390px]:px-3 min-[390px]:text-[11px] sm:px-4 sm:text-sm ${
-                  activeCategory ===
-                  item.value
-                    ? "bg-[#4A1724] text-white shadow-sm"
-                    : "text-[#755861] hover:bg-[#F0E2D6] hover:text-[#4A1724]"
-                }`}
-              >
-                {
-                  item.label
-                }
-              </button>
-            )
-          )}
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() =>
-                setMoreCategoriesOpen(
-                  (
-                    open
-                  ) =>
-                    !open
-                )
-              }
-              className={`whitespace-nowrap rounded-[17px] px-2.5 py-2 text-[10px] font-black transition min-[390px]:px-3 min-[390px]:text-[11px] sm:px-4 sm:text-sm ${
-                moreCategories.includes(
-                  activeCategory
-                )
-                  ? "bg-[#4A1724] text-white shadow-sm"
-                  : "text-[#755861] hover:bg-[#F0E2D6] hover:text-[#4A1724]"
-              }`}
-            >
-              More{" "}
-
-              <span
-                className={`inline-block transition-transform ${
-                  moreCategoriesOpen
-                    ? "rotate-180"
-                    : ""
-                }`}
-              >
-                ⌄
-              </span>
-            </button>
-
-            {moreCategoriesOpen ? (
-              <div className="absolute right-0 top-[calc(100%+0.65rem)] w-[270px] overflow-hidden rounded-2xl border border-[#E5D8CC] bg-[#FBF6ED]/95 p-2 shadow-2xl backdrop-blur-2xl sm:left-1/2 sm:right-auto sm:-translate-x-1/2">
-                <div className="max-h-[390px] overflow-y-auto">
-                  {moreCategories.map(
-                    (
-                      category
-                    ) => (
-                      <button
-                        key={
-                          category
-                        }
-                        type="button"
-                        onClick={() =>
-                          selectCategory(
-                            category
-                          )
-                        }
-                        className={`block w-full rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition ${
-                          activeCategory ===
-                          category
-                            ? "bg-[#4A1724] text-white"
-                            : "text-slate-700 hover:bg-[#F0E2D6]"
-                        }`}
-                      >
-                        {
-                          category
-                        }
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      <div className="cm20-marketplace-safety mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs sm:text-sm">
-        <p>Meet safely at a public campus pickup point when collecting an order.</p>
-        <Link href="/help" className="font-bold underline underline-offset-4">Safety tips</Link>
-      </div>
-
-      {!loading &&
-      !error &&
-      !searchQuery &&
-      activeCategory === "All" &&
-      studentBudgetProducts.length > 0 ? (
-        <section className="mt-8">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#8A6670]">
-                Student budget
-              </p>
-              <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-                Finds under ₦10,000
-              </h2>
-              <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500 sm:text-sm">
-                Current listings at or below ₦10,000—not marked-down prices.
-                Campus matches are shown first when your university is set.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setMaxPrice("10000");
-                replaceParams({ maxPrice: "10000" });
-                window.requestAnimationFrame(() => {
-                  marketRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                  });
-                });
-              }}
-              className="inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-xs font-black text-slate-800 transition hover:border-slate-400"
-            >
-              See all under ₦10,000
-            </button>
-          </div>
-          <div className="mt-4">
-            <AutoScrollProducts products={studentBudgetProducts} />
-          </div>
-        </section>
-      ) : null}
-
-      <section
-        ref={
-          marketRef
-        }
-        className="scroll-mt-[150px] pt-10"
-      >
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-4">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#8A6670]">
-              CampusMart
-            </p>
-
-            <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
-              {
-                mainHeading
-              }
+    <main className="cm-shop main-container">
+      {!searchQuery && <ShopAds />}
+      <CategoryBar
+        chosen={selected}
+        change={(list) => replaceParams({ category: list.join("|") || null })}
+      />
+      <section ref={marketRef} className="cm-results">
+        <header className="cm-head">
+          <div>
+            <h1>
+              {searchQuery
+                ? "Results for “" + searchQuery + "”"
+                : selected.length
+                  ? "Your picks"
+                  : "Shop"}
             </h1>
-
-            <p className="mt-2 text-xs leading-5 text-slate-500 sm:text-sm">
-              {
-                mainDescription
-              }
-            </p>
+            <small>
+              {loading
+                ? "Finding listings…"
+                : rankedProducts.length + " listings"}
+              {universityLabel && " · " + universityLabel + " first"}
+            </small>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setFiltersOpen(
-                  true
-                )
-              }
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-black text-slate-700 shadow-sm md:hidden"
-            >
-              <FilterIcon />
-
-              Filter
-            </button>
-
-            <div className="hidden items-center gap-2 md:flex">
-              <label className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
-                Price{" "}
-
-                <select
-                  value={
-                    maxPrice
-                  }
-                  onChange={(
-                    event
-                  ) => {
-                    setMaxPrice(
-                      event.target.value
-                    );
-
-                    replaceParams({
-                      maxPrice:
-                        event.target.value ===
-                        "all"
-                          ? null
-                          : event.target.value,
-                    });
-                  }}
-                  className="bg-transparent font-black text-black outline-none"
-                >
-                  <option value="all">
-                    Any
-                  </option>
-
-                  <option value="10000">
-                    Under ₦10k
-                  </option>
-
-                  <option value="20000">
-                    Under ₦20k
-                  </option>
-
-                  <option value="30000">
-                    Under ₦30k
-                  </option>
-                </select>
-              </label>
-
-              <label className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600">
-                Sort{" "}
-
-                <select
-                  value={
-                    sortBy
-                  }
-                  onChange={(
-                    event
-                  ) => {
-                    setSortBy(
-                      event.target.value
-                    );
-
-                    replaceParams({
-                      sort:
-                        event.target.value ===
-                        "newest"
-                          ? null
-                          : event.target.value,
-                    });
-                  }}
-                  className="bg-transparent font-black text-black outline-none"
-                >
-                  <option value="newest">
-                    Newest
-                  </option>
-
-                  <option value="rating">
-                    Top rated
-                  </option>
-
-                  <option value="price-low">
-                    Price low
-                  </option>
-
-                  <option value="price-high">
-                    Price high
-                  </option>
-                </select>
-              </label>
-            </div>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="mt-5 grid grid-cols-2 gap-2.5 min-[520px]:grid-cols-3 lg:grid-cols-5 lg:gap-3">
-            {Array.from({
-              length:
-                PAGE_SIZE,
-            }).map(
-              (
-                _,
-                index
-              ) => (
-                <div
-                  key={
-                    index
-                  }
-                  className="aspect-[0.72] animate-pulse rounded-xl bg-slate-100"
-                />
-              )
-            )}
-          </div>
-        ) : null}
-
+          <button
+            className="cm-round"
+            aria-label="Filter and sort"
+            onClick={() => setFiltersOpen(true)}
+          >
+            <FilterIcon />
+          </button>
+        </header>
         {error ? (
-          <div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 px-5 py-5 text-center text-sm text-red-800">
-            <p className="font-semibold">{error}</p>
-            <button type="button" onClick={() => setReloadKey(value => value + 1)} className="mt-3 rounded-lg border border-red-300 px-4 py-2 font-bold hover:bg-red-100">Retry loading Shop</button>
+          <button onClick={() => setReloadKey((k) => k + 1)}>
+            {error} · Retry
+          </button>
+        ) : loading ? (
+          <div className="animate-pulse h-48 rounded-xl bg-slate-200" />
+        ) : pageProducts.length ? (
+          <div className={searchQuery ? "cm-list" : "cm-three"}>
+            {pageProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
           </div>
-        ) : null}
-
-        {!loading &&
-        !error ? (
-          <>
-            <div className="mt-5 grid grid-cols-2 gap-2.5 min-[520px]:grid-cols-3 lg:grid-cols-5 lg:gap-3">
-              {pageProducts.map(
-                (
-                  product
-                ) => (
-                  <ProductCard
-                    key={
-                      product.id
-                    }
-                    product={
-                      product
-                    }
-                    compact
-                  />
-                )
-              )}
-            </div>
-
-            {pageProducts.length ===
-            0 ? (
-              <div className="mt-8 rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-                <p className="font-bold text-slate-900">
-                  Nothing available right now.
-                </p>
-              </div>
-            ) : null}
-
-            {rankedProducts.length >
-            PAGE_SIZE ? (
-              <div className="mt-8 grid grid-cols-3 items-center border-t border-slate-200 pt-5">
-                <div>
-                  {currentPage >
-                  1 ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        changePage(
-                          currentPage -
-                            1
-                        )
-                      }
-                      className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-black text-slate-700 transition hover:border-slate-400"
-                    >
-                      ← Previous
-                    </button>
-                  ) : null}
-                </div>
-
-                <p className="text-center text-xs font-bold text-slate-400">
-                  {
-                    currentPage
-                  }
-                  {" / "}
-                  {
-                    totalPages
-                  }
-                </p>
-
-                <div className="text-right">
-                  {currentPage <
-                  totalPages ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        changePage(
-                          currentPage +
-                            1
-                        )
-                      }
-                      className="rounded-full bg-[#4A1724] px-4 py-2 text-sm font-black text-white transition hover:bg-[#351019]"
-                    >
-                      Next →
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-          </>
-        ) : null}
+        ) : (
+          <p className="py-8">
+            No matches.{" "}
+            <Link className="underline" href="/marketplace">
+              Browse all listings
+            </Link>
+          </p>
+        )}
+        {totalPages > 1 && (
+          <div className="cm-pages">
+            <button
+              className="cm-round"
+              aria-label="Previous page"
+              disabled={currentPage === 1}
+              onClick={() => changePage(currentPage - 1)}
+            >
+              <Icon name="back" />
+            </button>
+            {currentPage} / {totalPages}
+            <button
+              className="cm-round"
+              aria-label="Next page"
+              disabled={currentPage === totalPages}
+              onClick={() => changePage(currentPage + 1)}
+            >
+              <Icon name="next" />
+            </button>
+          </div>
+        )}
       </section>
-
-      {!loading &&
-      !error &&
-      youMayLike.length >
-        0 &&
-      !categoryHasNoListings &&
-      !searchHasNoMatches ? (
-        <section className="mt-12 border-t border-slate-200 pt-8">
-          <p className="text-[11px] font-black uppercase tracking-[0.18em] text-[#8A6670]">
-            For you
-          </p>
-
-          <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">
-            You may like
-          </h2>
-
-          <p className="mt-1 text-xs text-slate-500">
-            Related to what you&apos;ve been looking for.
-          </p>
-
-          <div className="mt-4">
-            <AutoScrollProducts
-              products={
-                youMayLike
-              }
-            />
-          </div>
-        </section>
-      ) : null}
-
       {filtersOpen ? (
-        <div
-          className="fixed inset-0 z-[80] md:hidden"
-          role="dialog"
-          aria-modal="true"
-        >
+        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true">
           <button
             type="button"
-            onClick={() =>
-              setFiltersOpen(
-                false
-              )
-            }
+            onClick={() => setFiltersOpen(false)}
             className="absolute inset-0 bg-slate-950/35 backdrop-blur-[2px]"
             aria-label="Close filters"
           />
 
-          <section className="absolute inset-x-3 bottom-3 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-2xl backdrop-blur-2xl">
+          <section className="absolute inset-x-3 mx-auto max-w-lg bottom-3 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-2xl backdrop-blur-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black">
-                Filters
-              </h2>
+              <h2 className="text-lg font-black">Filters</h2>
 
               <button
-                ref={
-                  filterCloseRef
-                }
+                ref={filterCloseRef}
                 type="button"
-                onClick={() =>
-                  setFiltersOpen(
-                    false
-                  )
-                }
+                onClick={() => setFiltersOpen(false)}
                 className="text-sm font-black text-slate-500"
               >
                 Done
@@ -1837,94 +576,60 @@ function MarketplaceContent() {
             <div className="mt-5 space-y-3">
               <label className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">
                 Maximum price
-
                 <select
-                  value={
-                    maxPrice
-                  }
-                  onChange={(
-                    event
-                  ) => {
-                    setMaxPrice(
-                      event.target.value
-                    );
+                  value={maxPrice}
+                  onChange={(event) => {
+                    setMaxPrice(event.target.value);
 
                     replaceParams({
                       maxPrice:
-                        event.target.value ===
-                        "all"
+                        event.target.value === "all"
                           ? null
                           : event.target.value,
                     });
                   }}
                   className="bg-transparent font-black outline-none"
                 >
-                  <option value="all">
-                    Any
-                  </option>
+                  <option value="all">Any</option>
 
-                  <option value="10000">
-                    ₦10k
-                  </option>
+                  <option value="10000">₦10k</option>
 
-                  <option value="20000">
-                    ₦20k
-                  </option>
+                  <option value="20000">₦20k</option>
 
-                  <option value="30000">
-                    ₦30k
-                  </option>
+                  <option value="30000">₦30k</option>
                 </select>
               </label>
 
               <label className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">
                 Sort
-
                 <select
-                  value={
-                    sortBy
-                  }
-                  onChange={(
-                    event
-                  ) => {
-                    setSortBy(
-                      event.target.value
-                    );
+                  value={sortBy}
+                  onChange={(event) => {
+                    setSortBy(event.target.value);
 
                     replaceParams({
                       sort:
-                        event.target.value ===
-                        "newest"
+                        event.target.value === "newest"
                           ? null
                           : event.target.value,
                     });
                   }}
                   className="bg-transparent font-black outline-none"
                 >
-                  <option value="newest">
-                    Newest
-                  </option>
+                  <option value="newest">Newest</option>
 
-                  <option value="rating">
-                    Top rated
-                  </option>
+                  <option value="rating">Top rated</option>
 
-                  <option value="price-low">
-                    Price low
-                  </option>
+                  <option value="price-low">Price low</option>
 
-                  <option value="price-high">
-                    Price high
-                  </option>
+                  <option value="price-high">Price high</option>
                 </select>
               </label>
             </div>
 
             <button
               type="button"
-              onClick={
-                resetFilters
-              }
+              onClick={resetFilters}
               className="mt-4 text-sm font-black text-slate-500 underline underline-offset-4"
             >
               Reset

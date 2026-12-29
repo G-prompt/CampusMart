@@ -1,3 +1,4 @@
+import {mailEnabled,sendQueued} from "../services/sellerMail";
 import {allowedCart,debitTest,tester} from "../services/testOrders";
 import {
   Response,
@@ -421,10 +422,13 @@ export const createOrder =
         ? "seller_points"
         : req.body.pickupMode;
 
-      if (pickupMode !== "seller_points" && pickupMode !== "shared_campus") {
+      if (pickupMode !== "seller_points" && pickupMode !== "shared_campus" && pickupMode !== "waybill") {
         return res.status(400).json({ success: false, code: "INVALID_PICKUP_MODE", message: "Choose a valid pickup method." });
       }
 
+      if(pickupMode==="waybill" && (req.body?.waybillAcknowledged!==true || requestedPickupSelections.length || cleanLegacyPickup)){
+        return res.status(400).json({success:false,message:"Confirm that you will arrange waybill and its cost separately with each seller."});
+      }
       const sharedCampusLocation = cleanOptionalText(req.body?.campusMeetupLocation)
         ?.replace(/\s+/g, " ") ?? null;
 
@@ -758,6 +762,7 @@ export const createOrder =
                 (
                   vendorId
                 ) => {
+                  if(pickupMode==="waybill")return {vendorId,pickupPointId:null as string|null,type:PickupPointType.custom,label:"Waybill requested",detail:"Agree delivery and price in Messages. Waybill is outside CampusMart checkout."};
                   if (pickupMode === "shared_campus" && sharedCampusLocation) {
                     // Snapshot the same requested location separately
                     // for each vendor, preserving multi-vendor isolation.
@@ -1132,6 +1137,7 @@ export const createOrder =
               });
             }
 
+            if(mailEnabled(sandbox)) await tx.sellerMail.createMany({data:vendorIds.map(sellerId=>({sellerId,orderId:createdOrder.id,sandbox})),skipDuplicates:true});
             return tx.order.findUniqueOrThrow({
               where: {
                 id:
@@ -1150,6 +1156,7 @@ export const createOrder =
             });
           }
         );
+      sendQueued();
 
       return res
         .status(201)

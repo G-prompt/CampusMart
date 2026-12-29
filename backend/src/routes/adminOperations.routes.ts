@@ -1,3 +1,4 @@
+import {accounts} from "../controllers/financeAccounts";
 import { Router } from "express";
 import { AdminRole } from "../generated/prisma/client";
 import { requireAdmin, requireAdminRole } from "../middleware/adminAuth.middleware";
@@ -12,6 +13,7 @@ router.use(requireAdmin, requireAdminRole(AdminRole.super_admin));
 router.get("/summary", getOperationsSummary);
 router.get("/orders", listAdminOrders);
 router.get("/orders/:orderId", getAdminOrder);
+router.get("/finance/accounts",accounts);
 router.get("/finance/summary", getAdminFinanceSummary);
 router.get("/finance/ledger", listAdminLedger);
 router.get("/finance/holds", listAdminHolds);

@@ -257,6 +257,9 @@ export default function AccountPanel({
   const [emailUpdates, setEmailUpdates] = useState(true);
   const [orderAlerts, setOrderAlerts] = useState(true);
 
+  const [photo,setPhoto]=useState<File|null>(null);
+  const [preview,showPhoto]=useState("");
+  useEffect(()=>{if(!photo){showPhoto("");return}const url=URL.createObjectURL(photo);showPhoto(url);return ()=>URL.revokeObjectURL(url)},[photo]);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -487,7 +490,7 @@ export default function AccountPanel({
       `+234${phoneDigits}`
     );
 
-    if (!normalizedPhone) {
+    if (phoneDigits && !normalizedPhone) {
       setPhoneError(
         "Enter a valid Nigerian mobile number: 10 digits after +234."
       );
@@ -508,18 +511,18 @@ export default function AccountPanel({
     setSaving(true);
 
     try {
+      const form=new FormData(event.currentTarget);
+      if(!studentVerified)form.set("name",cleanName);
+      if(normalizedPhone)form.set("phone",normalizedPhone);
+      if(photo)form.set("avatar",photo);
       const response = await fetch(
         `${API_URL}/api/auth/profile`,
         {
           method: "PATCH",
           headers: {
             Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            name: cleanName,
-            phone: normalizedPhone,
-          }),
+          body:form,
         }
       );
 
@@ -537,7 +540,7 @@ export default function AccountPanel({
         );
       }
 
-      setBackendUser(data.user as BackendUser);
+      setBackendUser(data.user as BackendUser);setPhoto(null);
 
       localStorage.setItem(
         PREFS_KEY,
@@ -771,6 +774,7 @@ export default function AccountPanel({
   const studentVerified =
     studentVerificationStatus === "verified";
 
+  const shopLocked=vendorVerificationStatus==="verified"||Boolean(backendUser?.vendorProfile?.verified??user.vendorVerified);
   const universityListed = Boolean(
     backendUser?.universityId ?? user.universityId
   );
@@ -1252,7 +1256,7 @@ export default function AccountPanel({
               Full name
 
               <input
-                value={name}
+                value={name} readOnly={studentVerified}
                 required
                 maxLength={120}
                 onChange={(event) => {
@@ -1276,29 +1280,11 @@ export default function AccountPanel({
             </label>
 
             <div className="text-sm font-semibold text-slate-700">
-              <p>Upload profile picture</p>
-
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                disabled
-                aria-label="Profile picture upload unavailable"
-                className="mt-2 block w-full cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-500 opacity-60"
-              />
+              <p>Profile photo</p>
+              {(preview||user.avatarUrl)&&<img src={preview||user.avatarUrl} className="my-2 h-20 w-20 rounded-full object-cover" alt="Profile preview"/>}
+              <input type="file" aria-label="Choose profile photo" accept="image/png,image/jpeg,image/webp" className="block w-full my-2 text-xs" onChange={e=>{const f=e.target.files?.[0];setSaved(false);setSaveError("");if(f&&f.size>5242880){setPhoto(null);e.target.value="";setSaveError("Choose a photo up to 5 MB.");return}setPhoto(f||null)}}/>
+              <small>JPG, PNG or WebP · 5 MB max. Save changes to update.</small>
             </div>
-
-            <label className="text-sm font-semibold text-slate-700">
-              Profile picture URL
-
-              <input
-                type="url"
-                value={user.avatarUrl ?? ""}
-                readOnly
-                className="mt-2 w-full cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-slate-500"
-                placeholder="Not configured"
-              />
-            </label>
-
             <label className="text-sm font-semibold text-slate-700">
               University
 
@@ -1354,7 +1340,6 @@ export default function AccountPanel({
                   }}
                   placeholder="8031234567"
                   maxLength={15}
-                  required
                   aria-invalid={Boolean(phoneError)}
                   aria-describedby="profile-phone-help"
                   className="cm20-editable min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none"
@@ -1376,8 +1361,7 @@ export default function AccountPanel({
           </div>
 
           <p className="text-xs text-slate-500">
-            Profile picture changes are not yet supported
-            by this account save endpoint.
+            {studentVerified?"Your verified name is locked. You can still change your photo and phone.":"You can edit your name until student verification."}
           </p>
 
           {/* ============================================
@@ -1397,9 +1381,7 @@ export default function AccountPanel({
                 </p>
 
                 <p className="mt-2 text-xs font-semibold text-amber-800">
-                  Shop details are currently read-only
-                  on this page. They are not changed by
-                  Save changes.
+                  {shopLocked?"Verified shop details are locked.":"You can edit these details until seller verification."}
                 </p>
               </div>
 
@@ -1407,9 +1389,8 @@ export default function AccountPanel({
                 Shop or business name
 
                 <input
-                  value={currentBusinessName}
-                  readOnly
-                  className="mt-2 w-full cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
+                  key={currentBusinessName} defaultValue={currentBusinessName} name="businessName" disabled={shopLocked} required
+                  className="mt-2 w-full disabled:cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
 
@@ -1418,9 +1399,8 @@ export default function AccountPanel({
 
                 <textarea
                   rows={3}
-                  value={currentBusinessDescription}
-                  readOnly
-                  className="mt-2 w-full cursor-not-allowed resize-y rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
+                  key={currentBusinessDescription} defaultValue={currentBusinessDescription} name="businessDescription" disabled={shopLocked} required
+                  className="mt-2 w-full disabled:cursor-not-allowed resize-y rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
 
@@ -1428,9 +1408,8 @@ export default function AccountPanel({
                 Usual campus pickup point
 
                 <input
-                  value={currentPickupLocation}
-                  readOnly
-                  className="mt-2 w-full cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
+                  key={currentPickupLocation} defaultValue={currentPickupLocation} name="pickupLocation" disabled={shopLocked} required
+                  className="mt-2 w-full disabled:cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
             </div>
@@ -1518,7 +1497,7 @@ export default function AccountPanel({
             <button
               type="submit"
               disabled={saving || accountLoading}
-              className="rounded-[10px] bg-accent-400 px-5 py-3 text-sm font-bold text-black disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-[10px] bg-accent-400 px-5 py-3 text-sm font-bold text-black disabled:disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving
                 ? "Saving..."
@@ -1532,7 +1511,7 @@ export default function AccountPanel({
                 role="status"
                 className="text-sm font-semibold text-emerald-700"
               >
-                Name and phone saved.
+                Profile saved.
               </span>
             ) : null}
           </div>
@@ -1624,7 +1603,7 @@ export default function AccountPanel({
           <button
             type="submit"
             disabled={passwordSaving}
-            className="w-fit rounded-[10px] border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-fit rounded-[10px] border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50 disabled:disabled:cursor-not-allowed disabled:opacity-50"
           >
             {passwordSaving
               ? "Updating password..."

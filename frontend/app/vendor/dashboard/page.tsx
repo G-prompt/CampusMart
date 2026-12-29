@@ -1062,6 +1062,7 @@ export default function Page() {
               }
             </Link>
           )}
+          <Link href="/vendor/settings" className="rounded-[10px] border border-slate-200 px-4 py-2.5 text-sm font-bold">Shop logo</Link>
 
           <Link
             href="/marketplace"

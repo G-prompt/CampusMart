@@ -1,3 +1,4 @@
+import {moduleFor} from "../services/adminGrants";
 import {
   NextFunction,
   Request,
@@ -24,6 +25,7 @@ type AdminTokenPayload =
 export interface AuthenticatedAdminRequest
   extends Request {
   admin?: {
+    scoped?:boolean;grants?:string[];
     id: string;
     name: string;
     email: string;
@@ -113,7 +115,7 @@ export const requireAdmin =
             id: true,
             name: true,
             email: true,
-            role: true,
+            role: true,scoped:true,grants:true,
             active: true,
           },
         });
@@ -133,7 +135,11 @@ export const requireAdmin =
         });
       }
 
-      req.admin = {
+      if(admin.scoped&&admin.role!=="super_admin"){
+ const feature=moduleFor(req);
+ if(!feature||feature!=="me"&&!admin.grants.includes(feature))return res.status(403).json({success:false,message:"Access denied."})
+ }
+ req.admin = {scoped:admin.scoped,grants:admin.grants,
         id:
           admin.id,
 
@@ -211,6 +217,7 @@ export const requireAdminRole =
       return;
     }
 
+    if(req.admin.scoped && moduleFor(req) && req.admin.grants?.includes(moduleFor(req)!))return next();
     if (
       !allowedRoles.includes(
         req.admin.role

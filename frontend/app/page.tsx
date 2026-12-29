@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import ProductCard from "@/components/common/ProductCard";
+import {ShopAds} from "@/components/common/ShopTools";
+import AdUnit from "@/components/common/AdUnit";
+import {SponsoredShops,ProductGrid} from "@/components/common/HomeShelves";
 import PersonalisedShelf from "@/components/common/PersonalisedShelf";
 import type { Product } from "@/lib/products";
 
@@ -77,20 +79,11 @@ function SectionHeading({ eyebrow, title, description, href, linkText }: {
   );
 }
 
-function ProductGrid({ products }: { products: Product[] }) {
-  return (
-    <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
-      {products.map(product => <ProductCard key={product.id} product={product} compact={false} />)}
-    </div>
-  );
-}
-
 export default async function HomePage() {
   const listings = await getAvailableListings();
   const trending = [...listings]
     .filter(product => Number(product.demandScore ?? 0) > 0)
-    .sort((a, b) => Number(b.demandScore ?? 0) - Number(a.demandScore ?? 0) || b.id - a.id)
-    .slice(0, 8);
+    .sort((a, b) => Number(b.demandScore ?? 0) - Number(a.demandScore ?? 0) || b.id - a.id);
   const prelaunchPicks = listings.slice(8, 16).length ? listings.slice(8, 16) : listings.slice(0, 8);
   const hasDemandData = trending.length > 0;
 
@@ -142,45 +135,12 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* The approved grid replaces the old horizontal Just In carousel. */}
-      {/* Pre-launch visual layout only. No actual paid placements or monetisation claims. */}
-      {SHOW_PRELAUNCH_VISUALS && (
-        <section className="cm20-sponsored-preview py-12 sm:py-16" aria-label="CampusMart Sponsored preview">
-          <div className="main-container">
-            <div className="cm20-sponsored-inner rounded-[26px] p-5 sm:p-8">
-              <span className="cm20-eyebrow">Preview · sponsored placements not live</span>
-              <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h2 className="cm20-section-title">CampusMart Sponsored</h2>
-                  <p className="cm20-muted mt-2 max-w-xl text-sm">Here's where verified, Admin-approved promoted listings will appear. The cards below are category previews, not paid advertisements.</p>
-                </div>
-              </div>
-              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {[
-                  { title: "Campus fashion", image: "fashion", category: "Clothes & Accessories" },
-                  { title: "Everyday tech", image: "technology", category: "Technology" },
-                  { title: "Hostel essentials", image: "hostel", category: "Home & Hostel Essentials" },
-                ].map(item => (
-                  <Link key={item.image} href={`/marketplace?category=${encodeURIComponent(item.category)}`} className="cm20-sponsored-demo group overflow-hidden rounded-2xl">
-                    <span className="relative block aspect-[8/5] overflow-hidden">
-                      <Image src={`/campusmart-prelaunch/categories/${item.image}.webp`} alt="" fill sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 380px" className="object-cover transition-transform group-hover:scale-105" />
-                    </span>
-                    <span className="block px-4 pb-4 pt-3">
-                      <span className="text-sm font-extrabold">{item.title}</span>
-                      <span className="cm20-muted mt-1 block text-xs">Illustrative category preview · explore listings</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
+      <div className="main-container"><ShopAds/></div>
+      <SponsoredShops/>
       <section className="cm20-surface py-12 sm:py-16 lg:py-20">
         <div className="main-container">
           <SectionHeading eyebrow="Fresh on campus" title="Just landed" description="New finds from students and campus sellers." href="/marketplace" linkText="View marketplace" />
-          {listings.length ? <ProductGrid products={listings.slice(0, 8)} /> : (
+          {listings.length ? <ProductGrid products={listings} /> : (
             <div className="cm20-empty mt-7 rounded-2xl border border-dashed p-10 text-center">
               <h3 className="text-lg font-extrabold">The good stuff is coming.</h3>
               <p className="cm20-muted mt-2 text-sm">There aren't any available listings yet.</p>
@@ -188,6 +148,7 @@ export default async function HomePage() {
           )}
         </div>
       </section>
+      <AdUnit/>
 
       {/* The same confirmed/completed-order demand signal used by the marketplace. */}
       <section className="cm20-merch-section py-12 sm:py-16 lg:py-20">
@@ -196,7 +157,7 @@ export default async function HomePage() {
             eyebrow={hasDemandData ? "Based on campus demand" : "Pre-launch discovery"}
             title={hasDemandData ? "Trending on Campus" : "Campus picks"}
             description={hasDemandData
-              ? "Popular finds based on confirmed and completed order activity, not paid placement."
+              ? "Popular finds ranked by confirmed and completed paid orders, with your campus first."
               : "Explore more real CampusMart listings while organic trending data builds up."}
             href="/marketplace" linkText="Explore more"
           />

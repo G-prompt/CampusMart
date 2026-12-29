@@ -1,3 +1,4 @@
+import {sendQueued} from "./services/sellerMail";
 import { checkMode } from "./services/mode";
 import "dotenv/config";
 
@@ -8,6 +9,7 @@ const PORT = process.env.PORT || 5000;
 checkMode()
   .then(() =>
     app.listen(PORT, () => {
+      setInterval(sendQueued,60000).unref();
       console.log(`CampusMart backend running on http://localhost:${PORT}`);
     }),
   )

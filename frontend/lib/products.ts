@@ -1,4 +1,5 @@
 export type Product = {
+  shopName?: string; campusCode?:string|null;
   id: number;
   slug: string;
   title: string;

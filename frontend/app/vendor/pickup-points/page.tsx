@@ -62,6 +62,7 @@ type PickupTypeOption = {
     string;
 };
 
+import {campusSpots} from "@/lib/campusSpots";
 const pickupTypes:
   PickupTypeOption[] = [
     {
@@ -976,6 +977,7 @@ export default function Page() {
                 )}
               </div>
 
+              {type==="campus"&&<div className="mt-4"><strong>Campus suggestions</strong><p className="text-xs">Pick a landmark you can meet at, or enter your own. Confirm the exact spot in Messages.</p>{campusSpots(user?.university?.shortName,user?.campus).map(s=><button key={s} type="button" onClick={()=>setLabel(s)} className="mt-2 mr-2 rounded-xl border px-3 py-2 text-xs">{s}</button>)}</div>}
               <label className="mt-5 block text-sm font-bold text-slate-800">
                 {
                   currentType.label

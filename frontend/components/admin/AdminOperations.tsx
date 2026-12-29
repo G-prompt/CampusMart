@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -39,7 +40,7 @@ function useAdminQuery<T>(path: string) {
   return { data, loading, error, reload };
 }
 const PageHeading = ({ title, subtitle, onRefresh }: { title: string; subtitle: string; onRefresh: () => void }) => <div className="flex flex-wrap items-start justify-between gap-3">
-  <div><p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">Super Admin · Read-only records</p>
+  <div><p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">Admin · Read-only records</p>
     <h1 className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">{title}</h1><p className="mt-1 text-xs text-slate-600">{subtitle}</p></div>
   <button type="button" onClick={onRefresh} className={field}>Refresh</button>
 </div>;
@@ -89,7 +90,7 @@ function OrderInspect({ orderId }: { orderId: string }) {
     <h3 className="text-sm font-black">Seller-specific fulfilment and holds</h3>
     <SellerProgress order={data.order} sellerNames={names}/>
     <h3 className="text-sm font-black">Recorded ledger events for this order</h3>
-    {data.entries.length ? <div className="space-y-1">{data.entries.map(entry => <p key={entry.id} className="break-all text-xs text-slate-600">{when(entry.createdAt)} · {pretty(entry.kind)} · {money(entry.amount)} · {entry.reference}</p>)}</div> : <p className="text-xs text-slate-500">No ledger entries recorded for this order.</p>}
+    {data.entries.length ? <div className="space-y-1">{data.entries.map(entry => <p key={entry.id} className="break-all text-xs text-slate-600">{when(entry.createdAt)} · {pretty(entry.kind)} · {money(entry.amount)} · <ShortRef value={entry.reference}/></p>)}</div> : <p className="text-xs text-slate-500">No ledger entries recorded for this order.</p>}
     <p className="text-[11px] text-slate-500">Seller handoff codes, contact information, private pickup locations and verification evidence are not disclosed.</p>
   </div>}</div>;
 }
@@ -151,10 +152,11 @@ export function AdminFinance() {
   const [searchDraft, setSearchDraft] = useState("");
   const [search, setSearch] = useState("");
   const [holdStatus, setHoldStatus] = useState("");
+  const matches=useAdminQuery<{success:boolean;sandbox:boolean;accounts:{id:string;name:string;email:string;deposits:number;withdrawals:number;earned:number;available:number;pending:number}[]}>(base+"/finance/accounts?search="+encodeURIComponent(search))
   const summary = useAdminQuery<FinanceSummary>(`${base}/finance/summary`);
   const entries = useAdminQuery<LedgerResult>(`${base}/finance/ledger?page=${page}${kind ? `&kind=${kind}` : ""}${search ? `&search=${encodeURIComponent(search)}` : ""}`);
   const holds = useAdminQuery<HoldsResult>(`${base}/finance/holds?page=${page}${holdStatus ? `&status=${holdStatus}` : ""}`);
-  const reload = () => { summary.reload(); entries.reload(); holds.reload(); };
+  const reload = () => { matches.reload(); summary.reload(); entries.reload(); holds.reload(); };
   useEffect(() => {
     const initial = new URLSearchParams(window.location.search).get("search") || "";
     setSearch(initial); setSearchDraft(initial);
@@ -183,9 +185,17 @@ export function AdminFinance() {
       {tab === "ledger" ? <select aria-label="Ledger kind" value={kind} className={field} onChange={e => { setKind(e.target.value);setPage(1); }}><option value="">All entry kinds</option>{["checkout_debit","seller_refund","service_fee_refund","seller_settlement","deposit","withdrawal_reserved","withdrawal_return"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select> :
       <select aria-label="Hold status" value={holdStatus} className={field} onChange={e => {setHoldStatus(e.target.value);setPage(1);}}><option value="">All hold statuses</option>{["held","refunded","settled"].map(s => <option key={s} value={s}>{pretty(s)}</option>)}</select>}
       </div>
+      {tab==="ledger"&&search&&<div className="bg-slate-50 p-3 space-y-2">
+        <Message loading={matches.loading} error={matches.error}/>
+        {matches.data&&<h2 className="text-xs font-bold">{matches.data.sandbox?"Test":"Live"} accounts · {matches.data.accounts.length===20?"Showing first 20. Narrow your search.":matches.data.accounts.length+" found"}</h2>}
+        {matches.data?.accounts.map(a=><article key={a.id} className="rounded-xl border bg-white p-4">
+          <button type="button" className="font-bold underline" onClick={()=>{setSearchDraft(a.email);setSearch(a.email);setPage(1)}}>{a.name}</button> <span className="text-xs text-slate-600">{a.email}</span>
+          <dl className="grid grid-cols-2 gap-3 mt-3 lg:grid-cols-5">{[["Net earnings",a.earned],["Deposited",a.deposits],["Withdrawn",a.withdrawals],["Held sales (gross)",a.pending],["Available",a.available]].map(([label,value])=><div key={label}><dt className="text-xs text-slate-500">{label}</dt><dd className="font-bold">{money(Number(value))}</dd></div>)}</dl>
+        </article>)}
+      </div>}
       <Message loading={current.loading} error={current.error}/>
       {tab === "ledger" && entries.data && !entries.loading && <div className="divide-y">{entries.data.entries.map(entry => <div className="flex flex-wrap justify-between gap-2 p-3 text-xs" key={entry.id}>
-        <div className="min-w-0"><p className="font-bold">{pretty(entry.kind)} · {entry.user.name}</p><p className="mt-1 text-slate-500">{entry.user.email}</p><p className="mt-1 break-all text-slate-500">{entry.reference} · {when(entry.createdAt)}</p>{entry.orderId && <Link className="mt-1 block text-amber-800 underline" href={`/admin/orders?search=${encodeURIComponent(entry.orderId)}`}>Order {entry.orderId.slice(0, 8)} →</Link>}</div><strong>{money(entry.amount)}</strong></div>)}{!entries.data.entries.length && <p className="p-5 text-xs text-slate-500">No matching ledger entries.</p>}</div>}
+        <div className="min-w-0"><p className="font-bold">{pretty(entry.kind)} · {entry.user.name}</p><p className="mt-1 text-slate-500">{entry.user.email}</p><p className="mt-1 break-all text-slate-500"><ShortRef value={entry.reference}/> · {when(entry.createdAt)}</p>{entry.orderId && <Link className="mt-1 block text-amber-800 underline" href={`/admin/orders?search=${encodeURIComponent(entry.orderId)}`}>Order {entry.orderId.slice(0, 8)} →</Link>}</div><strong>{money(entry.amount)}</strong></div>)}{!entries.data.entries.length && <p className="p-5 text-xs text-slate-500">No matching ledger entries.</p>}</div>}
       {tab === "holds" && holds.data && !holds.loading && <div className="divide-y">{holds.data.holds.map(hold => <div className="flex flex-wrap justify-between gap-2 p-3 text-xs" key={hold.id}>
         <div className="min-w-0"><p className="font-bold">{sellerNames[hold.vendorId] || `Seller ${hold.vendorId.slice(0, 8)}`} · {pretty(hold.status)}</p><p className="mt-1 text-slate-500">Order: {pretty(hold.order.status)} · Payment: {pretty(hold.order.paymentStatus)} · {when(hold.createdAt)}</p>
           <Link className="mt-1 block break-all text-amber-800 underline" href={`/admin/orders?search=${encodeURIComponent(hold.orderId)}`}>Review order {hold.orderId.slice(0, 8)} →</Link></div><strong>{money(hold.amount)}</strong></div>)}{!holds.data.holds.length && <p className="p-5 text-xs text-slate-500">No matching seller holds.</p>}</div>}
@@ -194,7 +204,7 @@ export function AdminFinance() {
   </main></AdminShell>;
 }
 
-type Summary = { success: boolean; asOf: string; metrics: Record<string, number>; recentOrders: { id: string; status: string; paymentStatus: string; total: number; createdAt: string; buyer: { name: string } }[]; caveat: string };
+type Summary = { grants?:string[]|null; success: boolean; asOf: string; metrics: Record<string, number>; recentOrders: { id: string; status: string; paymentStatus: string; total: number; createdAt: string; buyer: { name: string } }[]; caveat: string };
 const tiles: { key: string; label: string; route: string }[] = [
   { key: "orders", label: "All orders", route: "/admin/orders" },
   { key: "pendingOrders", label: "Pending orders", route: "/admin/orders?status=pending" },
@@ -219,7 +229,7 @@ export function AdminOperationsSummary({ embedded = false }: { embedded?: boolea
     </div>}
     <Message loading={loading} error={error}/>
     {data && <><p className="text-[11px] text-slate-500">As of {when(data.asOf)} · {data.caveat}</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{tiles.map(tile => <Link key={tile.key} href={tile.route} className="rounded-xl border bg-white p-4 shadow-sm transition hover:border-amber-400"><p className="text-xs text-slate-500">{tile.label}</p><p className="mt-2 text-2xl font-black text-slate-950">{data.metrics[tile.key]?.toLocaleString() ?? "—"}</p></Link>)}</div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{tiles.filter(tile=>!data.grants||data.grants.includes(tile.route.split("?")[0].slice(7))).map(tile => <Link key={tile.key} href={tile.route} className="rounded-xl border bg-white p-4 shadow-sm transition hover:border-amber-400"><p className="text-xs text-slate-500">{tile.label}</p><p className="mt-2 text-2xl font-black text-slate-950">{data.metrics[tile.key]?.toLocaleString() ?? "—"}</p></Link>)}</div>
       <section className="rounded-xl border bg-white p-4"><h2 className="text-sm font-black">Recent orders</h2><div className="mt-2 divide-y">{data.recentOrders.map(order => <Link className="flex flex-wrap justify-between gap-2 py-3 text-xs hover:bg-slate-50" key={order.id} href={`/admin/orders?search=${encodeURIComponent(order.id)}`}><span><strong className="block">{order.buyer.name}</strong><span className="text-slate-500">{when(order.createdAt)} · {pretty(order.status)} · {pretty(order.paymentStatus)}</span></span><span className="font-bold">{money(order.total)} →</span></Link>)}{!data.recentOrders.length && <p className="py-3 text-xs text-slate-500">No orders recorded.</p>}</div></section>
     </>}
   </section>;

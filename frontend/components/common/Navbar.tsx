@@ -1573,6 +1573,8 @@ export default function Navbar() {
       href:
         string
     ) => {
+      if(href==="/cart"&&pathname==="/checkout")return true
+      if(href==="/marketplace"&&(pathname==="/"||pathname.startsWith("/seller/")||pathname.startsWith("/marketplace/")&&pathname!=="/marketplace/favourites"))return true
       if (
         href ===
         "/marketplace/favourites"

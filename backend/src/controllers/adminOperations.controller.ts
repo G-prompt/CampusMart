@@ -1,3 +1,4 @@
+import {mode} from "../services/mode";
 import type { Response } from "express";
 import type { AuthenticatedAdminRequest } from "../middleware/adminAuth.middleware";
 import { prisma } from "../lib/prisma";
@@ -127,7 +128,7 @@ export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res:
         items: { some: { status: OrderStatus.pending } } } }),
     ]);
     const [activeHolds, openCases, verificationQueue] = await Promise.all([
-      prisma.liveHold.count({ where: { status: WalletHoldStatus.held } }),
+      mode()==="sandbox"?prisma.testOrderHold.count({where:{status:"held"}}):prisma.liveHold.count({ where: { status: WalletHoldStatus.held } }),
       prisma.marketplaceCase.count({ where: { status: { in: [MarketplaceCaseStatus.open, MarketplaceCaseStatus.investigating] } } }),
       prisma.verificationAppeal.count({ where: { status: { in: [VerificationAppealStatus.pending, VerificationAppealStatus.under_review] } } }),
     ]);
@@ -136,7 +137,8 @@ export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res:
       prisma.user.count({ where: { accountSuspendedAt: { not: null } } }),
       prisma.vendorProfile.count({ where: { accessStatus: VendorAccessStatus.pending_review } }),
     ]);
-    const recentOrders = await prisma.order.findMany({
+    const grants=_req.admin?.scoped?_req.admin.grants:null;
+    const recentOrders = grants&&!grants.includes("orders")?[]:await prisma.order.findMany({
       take: 5, orderBy: { createdAt: "desc" }, select: {
         id: true, status: true, paymentStatus: true, total: true,
         createdAt: true, buyer: { select: { name: true } },
@@ -146,7 +148,7 @@ export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res:
       metrics: { orders, pendingOrders, confirmedOrders, paidOrders,
         overdueSellerHandoffs: overdueHandoffs, ordersWithOverdueConfirmation: awaitingConfirmation,
         activeHolds, openCases, verificationQueue, flaggedAccounts,
-        suspendedAccounts, pendingSellers }, recentOrders,
+        suspendedAccounts, pendingSellers }, recentOrders, grants,
       caveat: "Counts may include development/test records. Paid indicates an internal order status, not external payment-provider settlement. Overdue confirmations count orders, not sellers." });
   } catch (error) { return failure(res, error, "summary"); }
 }
@@ -154,6 +156,22 @@ export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res:
 /** Aggregate integer NGN bookkeeping separately by entry kind and hold status. */
 export async function getAdminFinanceSummary(_req: AuthenticatedAdminRequest, res: Response) {
   try {
+    if(mode()==="sandbox"){
+      const [kinds,holds,walletRecords,fees,funds,paid]=await prisma.$transaction([
+        prisma.testOrderEntry.groupBy({by:["kind"],_count:{_all:true},_sum:{amount:true,fee:true}}),
+        prisma.testOrderHold.groupBy({by:["status"],_count:{_all:true},_sum:{amount:true}}),
+        prisma.user.count(),
+        prisma.order.aggregate({where:{sandbox:true,testHolds:{some:{status:"settled"},none:{status:"held"}}},_sum:{fee:true}}),
+        prisma.paystackSandboxIntent.aggregate({where:{status:"verified_paid"},_sum:{amountNaira:true}}),
+        prisma.sandboxPayout.aggregate({where:{status:{in:["pending","review","success"]}},_sum:{amount:true,fee:true}})
+      ],{isolationLevel:"RepeatableRead"})
+      return res.json({success:true,walletRecords,buyerFees:fees._sum.fee??0,commissions:kinds.find(k=>k.kind==="seller_settlement")?._sum.fee??0,
+        recordedWalletBalanceTotal:(funds._sum.amountNaira||0)-(paid._sum.amount||0)-(paid._sum.fee||0)+kinds.reduce((s,r)=>s+(r._sum.amount||0),0),
+        ledgerEntries:kinds.reduce((s,r)=>s+r._count._all,0),
+        entryGroups:kinds.map(r=>({kind:r.kind,count:r._count._all,totalAmount:r._sum.amount||0})),
+        holdGroups:holds.map(r=>({status:r.status,count:r._count._all,totalAmount:r._sum.amount||0})),
+        caveat:"Sandbox · Test funds only. Balances include verified deposits and exclude reserved withdrawals. The ledger below lists order activity."})
+    }
     const [kinds, holds, wallets, entriesCount, fees, settlements] = await Promise.all([
       prisma.liveEntry.groupBy({ by: ["kind"], _count: { _all: true }, _sum: { amount: true } }),
       prisma.liveHold.groupBy({ by: ["status"], _count: { _all: true }, _sum: { amount: true } }),
@@ -179,6 +197,8 @@ export async function listAdminLedger(req: AuthenticatedAdminRequest, res: Respo
   const search = queryString(req.query.search, 90);
   if (page === null || kind === null || orderId === null || search === null ||
     (orderId && !/^[0-9a-f-]{36}$/i.test(orderId))) return invalid(res);
+  if(mode()==="sandbox"&&kind&&!Object.values(WalletEntryKind).includes(kind as WalletEntryKind))
+    return res.json({success:true,entries:[],pagination:{page,pageSize:PAGE_SIZE,total:0,pages:0}})
   const where: Prisma.LiveEntryWhereInput = {
     ...(kind ? { kind: kind as WalletEntryKind } : {}), ...(orderId ? { orderId } : {}),
     ...(search ? { OR: [
@@ -189,9 +209,10 @@ export async function listAdminLedger(req: AuthenticatedAdminRequest, res: Respo
     ] } : {}),
   };
   try {
+    const ledger=mode()==="sandbox"?prisma.testOrderEntry as unknown as typeof prisma.liveEntry:prisma.liveEntry;
     const [total, entries] = await Promise.all([
-      prisma.liveEntry.count({ where }),
-      prisma.liveEntry.findMany({ where, select: {
+      ledger.count({ where }),
+      ledger.findMany({ where, select: {
         id: true, reference: true, kind: true, amount: true,
         orderId: true, vendorId: true, createdAt: true,
         user: { select: { id: true, name: true, email: true } },
@@ -209,9 +230,10 @@ export async function listAdminHolds(req: AuthenticatedAdminRequest, res: Respon
   if (page === null || status === null) return invalid(res);
   const where: Prisma.LiveHoldWhereInput = status ? { status: status as WalletHoldStatus } : {};
   try {
+    const hold=mode()==="sandbox"?prisma.testOrderHold as unknown as typeof prisma.liveHold:prisma.liveHold;
     const [total, holds] = await Promise.all([
-      prisma.liveHold.count({ where }),
-      prisma.liveHold.findMany({ where, select: {
+      hold.count({ where }),
+      hold.findMany({ where, select: {
         id: true, orderId: true, vendorId: true, amount: true,
         status: true, createdAt: true, updatedAt: true,
         order: { select: { status: true, paymentStatus: true } },

@@ -1,3 +1,5 @@
+import staff from "./routes/staff.routes";
+import {ads,publicAds} from "./routes/sponsored.routes";
 import liveRouter,{webhook} from "./routes/liveMoney.routes";
 import {tester} from "./services/testOrders";
 import type {AuthenticatedRequest} from "./middleware/auth.middleware";
@@ -145,6 +147,9 @@ app.use(
 
 app.use("/api/admin/audit", adminAuditRoutes);
 app.use("/api/admin/analytics", adminAnalyticsRoutes);
+app.use("/api/admin/staff",staff);
+app.use("/api/admin/sponsored",ads);
+app.use("/api/sponsored",publicAds);
 app.use("/api/admin/accounts", adminAccountsRoutes);
 app.use("/api/admin/operations", adminOperationsRoutes);
 app.use("/api/admin/seller-recognition", adminSellerRecognitionRoutes);

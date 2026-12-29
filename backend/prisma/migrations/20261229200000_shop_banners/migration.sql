@@ -1,0 +1,7 @@
+CREATE TABLE "ShopBanner" (
+ "slot" INTEGER PRIMARY KEY CHECK ("slot" BETWEEN 1 AND 6),
+ "image" TEXT NOT NULL,
+ "label" TEXT NOT NULL,
+ "href" TEXT NOT NULL
+);
+ALTER TABLE "ShopBanner" ENABLE ROW LEVEL SECURITY;

@@ -85,9 +85,11 @@ router.get(
  * ACCOUNT PROFILE
  */
 
+import { productImageUpload } from "../middleware/upload.middleware";
 router.patch(
   "/profile",
   requireAuth,
+  (req,res,next)=>productImageUpload.single("avatar")(req,res,e=>{if(e)res.status(400).json({message:"Use a photo up to 5 MB."});else next()}),
   updateAccountProfile
 );
 

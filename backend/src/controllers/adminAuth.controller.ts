@@ -66,7 +66,7 @@ export const adminLogin =
             email: true,
             passwordHash:
               true,
-            role: true,
+            role: true,scoped:true,grants:true,
             active: true,
             createdAt:
               true,
@@ -226,7 +226,7 @@ export const getCurrentAdmin =
             id: true,
             name: true,
             email: true,
-            role: true,
+            role: true,scoped:true,grants:true,
             active: true,
             createdAt:
               true,

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell, {
-  type AdminProfile,
+  type AdminProfile, pages,
   adminRoleLabel,
 } from "@/components/admin/AdminShell";
 import { AnalyticsPreview } from "@/components/admin/AdminAnalytics";
@@ -91,7 +91,7 @@ export default function AdminDashboardPage() {
           <h2 className="mt-1 text-xl font-black sm:text-2xl">Welcome back{admin ? `, ${admin.name.split(" ")[0]}` : ""}.</h2>
           <p className="mt-1 text-xs text-slate-500">See what needs attention and act quickly.</p>
         </div>
-        {admin && <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold">{adminRoleLabel(admin.role)}</span>}
+        {admin && <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold">{admin.scoped?"Staff":adminRoleLabel(admin.role)}</span>}
       </header>
       {error && <p role="alert" className="rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700">{error}</p>}
 
@@ -116,7 +116,8 @@ export default function AdminDashboardPage() {
             {superAdmin && <Link className={quickLink} href="/admin/finance">Review financial records <span aria-hidden="true">→</span></Link>}
             {superAdmin && <Link className={quickLink} href="/admin/analytics">Analytics & Reports <span aria-hidden="true">→</span></Link>}
             {superAdmin && <Link className={quickLink} href="/admin/audit">Audit & Records <span aria-hidden="true">→</span></Link>}
-            {!verificationAccess && !universityAccess && !superAdmin && <p className="text-xs text-slate-500">Your available tools will appear here when enabled by the platform.</p>}
+            {admin?.scoped&&pages.filter(p=>admin.grants?.includes(p.href.slice(7))).map(p=><Link key={p.href} href={p.href} className={quickLink}>{p.label}</Link>)}
+            {!admin?.scoped && !verificationAccess && !universityAccess && !superAdmin && <p className="text-xs text-slate-500">Your available tools will appear here when enabled by the platform.</p>}
           </div>
         </section>
         <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">

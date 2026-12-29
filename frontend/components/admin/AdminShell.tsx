@@ -19,6 +19,7 @@ export type AdminRole =
   | "technical_admin";
 
 export type AdminProfile = {
+  scoped?:boolean; grants?:string[];
   id: string;
   name: string;
   email: string;
@@ -40,7 +41,7 @@ export function adminRoleLabel(role: AdminRole): string {
   return labels[role] || "Admin";
 }
 
-const pages: {
+export const pages: {
   label: string;
   hint: string;
   href: string;
@@ -52,6 +53,8 @@ const pages: {
   { label: "Orders", hint: "Seller fulfilment", href: "/admin/orders", roles: ["super_admin"] },
   { label: "Financial Records", hint: "Ledger & holds", href: "/admin/finance", roles: ["super_admin"] },
   { label: "Wallets & Paystack", hint: "Balances, transfers & webhooks", href: "/admin/paystack-tests", roles: ["super_admin"] },
+  { label: "Sponsored", hint:"Promote shops",href:"/admin/sponsored",roles:["super_admin"] },
+  { label: "Admin access",hint:"Staff & permissions",href:"/admin/staff",roles:["super_admin"] },
   { label: "Operations", hint: "Alerts & queues", href: "/admin/operations", roles: ["super_admin"] },
   {
     label: "Verification",
@@ -190,7 +193,7 @@ export default function AdminShell({
   if (!admin) return null;
 
   const permitted = pages.filter(
-    (page) => !page.roles || page.roles.includes(admin.role)
+    (page) => !page.roles || admin.role==="super_admin" || (admin.scoped ? admin.grants?.includes(page.href.slice(7)) : page.roles.includes(admin.role))
   );
 
   const signOut = () => {
@@ -257,7 +260,7 @@ export default function AdminShell({
       <div className="shrink-0 border-t border-white/10 p-4">
         <p className="truncate text-sm font-semibold">{admin.name}</p>
         <p className="truncate text-xs text-slate-400">
-          {adminRoleLabel(admin.role)}
+          {admin.scoped?"Staff":adminRoleLabel(admin.role)}
         </p>
         <button
           type="button"
@@ -302,7 +305,7 @@ export default function AdminShell({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="hidden text-xs text-slate-500 sm:block">
-                {adminRoleLabel(admin.role)}
+                {admin.scoped?"Staff":adminRoleLabel(admin.role)}
               </span>
               <span className="grid size-9 place-items-center rounded-full bg-slate-950 text-sm font-bold text-amber-300">
                 {admin.name.slice(0, 1).toUpperCase()}
@@ -312,7 +315,7 @@ export default function AdminShell({
 
           {/* This is the only region that scrolls the Admin page. */}
           <div id="admin-page-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {children}
+            {admin.scoped && !permitted.some(p=>(pathname==="/admin/notifications"&&p.href==="/admin/operations") || p.href===pathname || (p.href!=="/admin"&&pathname.startsWith(p.href+"/"))) ? <p className="p-6">This section is outside your assigned permissions.</p> : children}
           </div>
         </section>
       </div>

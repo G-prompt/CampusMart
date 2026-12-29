@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
+import {Icon} from "@/components/common/ShopTools";
 import PageShell from "@/components/common/PageShell";
 import { useCart } from "@/components/common/CartContext";
 import { useAuth } from "@/components/common/AuthContext";
@@ -13,9 +14,11 @@ import { displayPhone } from "@/lib/phone";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-type PickupMode = "shared_campus" | "seller_points";
+import {campusSpots} from "@/lib/campusSpots";
+type PickupMode = "waybill" | "shared_campus" | "seller_points";
 
 type ProductMetadata = {
+  shopName?:string;
   id: number;
   vendorId?: string;
   seller: string;
@@ -135,6 +138,7 @@ export default function Page() {
   const [campusMeetupLocation, setCampusMeetupLocation] =
     useState("");
 
+  const [waybillOk,confirmWaybill]=useState(false);
   const pickupModeChosen = useRef(false);
 
   /*
@@ -317,7 +321,7 @@ export default function Page() {
           ...item,
           vendorId: item.vendorId || metadata?.vendorId || "",
           seller:
-            item.seller ||
+            metadata?.shopName || item.seller ||
             metadata?.seller ||
             "CampusMart seller",
           image: item.image || metadata?.images?.[0],
@@ -392,7 +396,7 @@ export default function Page() {
 
   useEffect(() => {
     pickupModeChosen.current = false;
-    setPickupMode("seller_points");
+    setPickupMode("seller_points");confirmWaybill(false);
     checkoutKey.current = null;
   }, [sellerKey]);
 
@@ -555,7 +559,7 @@ export default function Page() {
   const pickupReady =
     !pickupLoading &&
     !pickupError &&
-    (pickupMode === "shared_campus"
+    (pickupMode === "waybill" ? waybillOk : pickupMode === "shared_campus"
       ? sameUniversity && campusLocationValid
       : sellerPickupReady);
 
@@ -643,7 +647,7 @@ export default function Page() {
           checkoutKey: checkoutKey.current,sandbox,live,expectedTotal:total,
           secondaryPhone: secondaryPhone.trim() || null,
           pickupMode,
-          ...(pickupMode === "shared_campus"
+          ...(pickupMode === "waybill"? {waybillAcknowledged:waybillOk}:pickupMode === "shared_campus"
             ? {
                 campusMeetupLocation: campusLocation,
               }
@@ -809,11 +813,9 @@ export default function Page() {
    */
 
   return (
-    <PageShell
-      title="Checkout"
-      description="Review your items, pickup arrangements and payment."
-    >
-      <div className="mx-auto max-w-3xl space-y-4">
+    <main className="cm-sheet cm-order">
+      <header className="cm-head"><Link className="cm-round" href="/cart" aria-label="Back to cart"><Icon name="back"/></Link><h1 className="cm-grow">Checkout</h1></header>
+      <div className="cm-checkout mx-auto max-w-3xl space-y-4">
         <section className="min-w-0 space-y-4">
 
           {/*
@@ -832,9 +834,7 @@ export default function Page() {
                   Items in your order
                 </h2>
 
-                <p className="mt-0.5 text-[11px] text-slate-500">
-                  Review each product before placing your order.
-                </p>
+                
               </div>
 
               <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
@@ -966,7 +966,7 @@ export default function Page() {
                   })}
                 </div>
 
-                <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5">
+                <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-5">
                   <div>
                     <p className="text-xs font-black text-slate-800">
                       Items subtotal
@@ -997,18 +997,9 @@ export default function Page() {
           <div className="site-card p-4 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
-                  Pickup arrangements
-                </p>
-
-                <h2 className="mt-1 text-base font-black">
-                  Where should you meet?
-                </h2>
-
-                <p className="mt-1 text-xs leading-5 text-slate-500">
-                  Choose how you would like to collect your items.
-                </p>
-              </div>
+                <h2 className="inline-flex gap-2 items-center"><Icon name="pin"/>Pickup</h2>
+                <Link className="block text-xs font-bold underline" href="/messages">Discuss pickup in Messages</Link>
+</div>
 
               <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
                 {sellerGroups.length}{" "}
@@ -1055,6 +1046,7 @@ export default function Page() {
               >
                 Seller pickup points
               </button>
+              <button type="button" className={"col-span-2 rounded-xl border p-3 text-xs font-bold "+(pickupMode==="waybill"?"border-[#4A1724] bg-[#FBF6ED] text-[#4A1724]":"border-slate-200")} aria-pressed={pickupMode==="waybill"} onClick={()=>{pickupModeChosen.current=true;setPickupMode("waybill");confirmWaybill(false)}}>Request waybill</button>
             </div>
 
             {!pickupLoading &&
@@ -1070,6 +1062,10 @@ export default function Page() {
               <p className="mt-4 text-xs text-slate-500">
                 Checking sellers&apos; pickup arrangements…
               </p>
+            ) : pickupMode==="waybill"?(
+              <div className="mt-3 space-y-3 text-sm"><p>CampusMart does not provide delivery yet. Agree on the carrier and price with each seller in Messages before ordering. Waybill fees are separate from your order total and refund.</p>
+              {sellerGroups.map(g=><Link key={g.vendorId} href={"/seller/"+g.vendorId} className="block underline">Contact {g.seller}</Link>)}
+              <label className="flex gap-2"><input type="checkbox" checked={waybillOk} onChange={e=>confirmWaybill(e.target.checked)}/>I understand that CampusMart does not collect the waybill fee. I’ll confirm handoff only after receiving the items.</label></div>
             ) : pickupMode === "shared_campus" ? (
               <div className="mt-4 space-y-3">
                 <div>
@@ -1080,6 +1076,7 @@ export default function Page() {
                     Where on campus?
                   </label>
 
+                  <div className="my-2 flex flex-wrap gap-2">{campusSpots(user?.university?.shortName,user?.campus).map(s=><button type="button" key={s} aria-pressed={campusMeetupLocation===s} onClick={()=>setCampusMeetupLocation(s)} className="rounded-xl border p-2 text-xs aria-pressed:font-bold">{s}</button>)}</div>
                   <input
                     id="campus-meetup"
                     type="text"
@@ -1122,7 +1119,7 @@ export default function Page() {
                         </p>
 
                         <p className="mt-1 text-[11px] text-slate-500">
-                          Seller: {group.seller}
+                          Seller: <Link className="inline-flex items-center gap-1" href={"/seller/"+group.vendorId}><Icon name="bag" size={14}/>{group.seller}</Link>
                         </p>
                       </div>
                     ))}
@@ -1160,7 +1157,7 @@ export default function Page() {
                         <p className="mt-1.5 break-words text-xs text-slate-600">
                           From{" "}
                           <span className="font-bold text-[#4A1724]">
-                            {group.seller}
+                            <Link className="inline-flex items-center gap-1" href={"/seller/"+group.vendorId}><Icon name="bag" size={14}/>{group.seller}</Link>
                           </span>
                         </p>
                       </div>
@@ -1429,6 +1426,6 @@ export default function Page() {
         </aside>
       </div>
 
-    </PageShell>
+    </main>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import {Icon} from "./ShopTools";
 
 import {
   useRouter,
@@ -58,7 +59,7 @@ export default function PageShell({
               className="text-accent-400 transition-transform group-hover:-translate-x-0.5"
               aria-hidden="true"
             >
-              ←
+              <Icon name="back"/>
             </span>
 
             <span>

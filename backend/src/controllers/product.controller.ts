@@ -1,3 +1,4 @@
+import {mode} from "../services/mode";
 
 import { Request, Response } from "express";
 import { OrderStatus } from "../generated/prisma/client";
@@ -35,6 +36,8 @@ type ProductResponseRecord = {
   isArchived: boolean;
   archivedAt: Date | null;
   vendor: {
+    university?: {shortName:string}|null;
+    vendorProfile?: {businessName:string}|null;
     name: string;
     campus?: string | null;
     universityId?: string | null;
@@ -52,12 +55,14 @@ const productResponse = (product: ProductResponseRecord) => ({
   price: product.price,
   rating: product.rating,
   seller: product.vendor.name,
+  shopName: product.vendor.vendorProfile?.businessName,
   description: product.description,
   images: product.images,
   portfolioUrl: product.portfolioUrl,
   sizes: product.sizes,
   colors: product.colors,
   vendorId: product.vendorId,
+  campusCode:product.vendor.university?.shortName,
   sellerCampus: product.vendor.campus ?? null,
   sellerUniversityId: product.vendor.universityId ?? null,
   demandScore: product._count?.orderItems ?? 0,
@@ -200,6 +205,7 @@ const createUniqueSlug = async (title: string) => {
 const vendorInclude = {
   vendor: {
     select: {
+      vendorProfile:{select:{businessName:true}},university:{select:{shortName:true}},
       name: true,
       campus: true,
       universityId: true,
@@ -284,40 +290,6 @@ export const getProducts = async (
 
     const campus = requestQueryValue(req, "campus");
 
-    let demandOrderIds: string[] | null = null;
-
-    if (universityId) {
-      const universityOrders = await prisma.order.findMany({
-        where: {
-          buyer: {
-            universityId,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-
-      demandOrderIds = universityOrders.map(
-        (order) => order.id
-      );
-    } else if (campus) {
-      const campusOrders = await prisma.order.findMany({
-        where: {
-          buyer: {
-            campus,
-          },
-        },
-        select: {
-          id: true,
-        },
-      });
-
-      demandOrderIds = campusOrders.map(
-        (order) => order.id
-      );
-    }
-
     const products = await prisma.product.findMany({
       where: {
         isArchived: false,
@@ -325,6 +297,7 @@ export const getProducts = async (
       include: {
         vendor: {
           select: {
+            university:{select:{shortName:true}},vendorProfile: {select:{businessName:true}},
             name: true,
             campus: true,
             universityId: true,
@@ -340,13 +313,11 @@ export const getProducts = async (
                     OrderStatus.completed,
                   ],
                 },
-                ...(demandOrderIds !== null
-                  ? {
-                      orderId: {
-                        in: demandOrderIds,
-                      },
-                    }
-                  : {}),
+                order: {
+                  paymentStatus: "paid",
+                  ...(mode()==="sandbox" ? {sandbox:true} : {live:true}),
+                  ...(universityId ? {buyer:{universityId}} : campus ? {buyer:{campus}} : {}),
+                },
               },
             },
           },

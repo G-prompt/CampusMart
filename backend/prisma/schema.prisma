@@ -281,6 +281,7 @@ model University {
 }
 
 model User {
+  avatarUrl String?
   testEntries TestOrderEntry[]
   id           String   @id @default(uuid())
   name         String
@@ -366,6 +367,8 @@ model User {
 }
 
 model Admin {
+  scoped Boolean @default(false)
+  grants String[] @default([])
   id String @id @default(uuid())
 
   name String
@@ -400,6 +403,10 @@ model Admin {
 }
 
 model VendorProfile {
+  shopLogo String?
+  adImage String?
+  promotedAt DateTime?
+  @@index([promotedAt])
   id String @id @default(uuid())
 
   userId String @unique
@@ -1253,4 +1260,25 @@ model MoneyRequest {
 model MoneyEnvironment {
  id Int @id
  mode String
+}
+
+model SellerMail {
+ id String @id @default(uuid())
+ orderId String
+ sellerId String
+ sandbox Boolean
+ attempts Int @default(0)
+ nextAt DateTime @default(now())
+ createdAt DateTime @default(now())
+ status String @default("queued")
+ providerId String?
+ @@unique([orderId,sellerId])
+ @@index([status,nextAt])
+}
+
+model ShopBanner {
+ slot Int @id
+ image String
+ label String
+ href String
 }

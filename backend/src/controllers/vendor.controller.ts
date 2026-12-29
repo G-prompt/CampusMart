@@ -231,6 +231,7 @@ export const getPublicVendorStorefront =
 
             vendorProfile: {
               select: {
+                shopLogo:true,
                 businessName:
                   true,
 
@@ -273,6 +274,7 @@ export const getPublicVendorStorefront =
                 description:
                   true,
 
+                sizes:true,colors:true,
                 images:
                   true,
 
@@ -390,12 +392,18 @@ export const getPublicVendorStorefront =
 
             images:
               product.images,
+            sizes:product.sizes,colors:product.colors,
 
             createdAt:
               product.createdAt,
           })
         );
 
+      const where={product:{vendorId:vendor.id,isArchived:false}}
+      const [reviews,summary]=await Promise.all([
+        prisma.productReview.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],take:30,select:{id:true,comment:true,rating:true,createdAt:true,buyer:{select:{name:true}},product:{select:{title:true,id:true}}}}),
+        prisma.productReview.aggregate({where,_avg:{rating:true},_count:true})
+      ])
       // Only actively granted recognition badges; no internal reasons or audit details.
       const recognition = await prisma.sellerBadgeAward.findMany({
         where: { vendorId: vendor.id, active: true },
@@ -409,6 +417,7 @@ export const getPublicVendorStorefront =
             true,
 
           storefront: {
+            shopLogo:vendor.vendorProfile.shopLogo,reviews,reviewCount:summary._count,rating:summary._avg.rating,
             sellerId:
               vendor.id,
 

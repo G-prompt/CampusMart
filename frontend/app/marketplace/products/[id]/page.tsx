@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import Image from "next/image";
+import {Icon,Place,Share} from "@/components/common/ShopTools"
 import Link from "next/link";
 
 import {
@@ -571,7 +572,7 @@ export default function ProductPage() {
 
   const sellerName =
     storefront?.businessName ||
-    product?.seller ||
+    product?.shopName || product?.seller ||
     "CampusMart seller";
 
   const sellerHref =
@@ -1267,13 +1268,13 @@ export default function ProductPage() {
   }
 
   return (
-    <main className="main-container pb-28 pt-4 sm:pt-6 lg:pb-32">
+    <main className="main-container cm-detail pb-28 pt-4 sm:pt-6 lg:pb-32">
       <nav className="mb-3">
         <Link
           href="/marketplace"
           className="inline-flex items-center gap-1.5 text-xs font-black text-slate-500 transition hover:text-black"
         >
-          ← Marketplace
+          <Icon name="back"/> Shop
         </Link>
       </nav>
 
@@ -1285,18 +1286,8 @@ export default function ProductPage() {
          */}
 
         <div className="min-w-0">
-          <div className="mb-2">
-            <p className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-700">
-              {isService ? "Work samples" : "Listing photos"}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {isService
-                ? "Photos shared by the seller"
-                : "Browse the seller’s photos"}
-            </p>
-          </div>
-
-          <div className="relative aspect-[4/3] max-h-[470px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+            <div className="relative aspect-[4/3] max-h-[470px] overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+            <div className="absolute left-3 top-3 z-10"><Share/></div>
             {currentImage ? (
               <Image
                 src={
@@ -1358,7 +1349,7 @@ export default function ProductPage() {
                   className="absolute left-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/80 text-xl font-black shadow-md backdrop-blur"
                   aria-label="Previous image"
                 >
-                  ‹
+                  <Icon name="back"/>
                 </button>
 
                 <button
@@ -1369,7 +1360,7 @@ export default function ProductPage() {
                   className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/70 bg-white/80 text-xl font-black shadow-md backdrop-blur"
                   aria-label="Next image"
                 >
-                  ›
+                  <Icon name="next"/>
                 </button>
 
                 <span className="absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-black/65 px-2.5 py-1 text-[9px] font-black text-white backdrop-blur">
@@ -1517,6 +1508,7 @@ export default function ProductPage() {
               )}
             </span>
 
+            <Place code={storefront?.university?.shortName||product.campusCode} campus={product.sellerCampus||storefront?.university?.name}/>
             {storefront?.badges
               .studentVerified ? (
               <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-black text-emerald-700 ring-1 ring-emerald-200">
@@ -1978,7 +1970,7 @@ export default function ProductPage() {
               href="/marketplace"
               className="text-[11px] font-black text-slate-500 transition hover:text-black"
             >
-              Shop all →
+              Shop all <Icon name="next" size={14}/>
             </Link>
           </div>
 

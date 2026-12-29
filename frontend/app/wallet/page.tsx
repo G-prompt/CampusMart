@@ -1,4 +1,5 @@
 "use client";
+import ShortRef from "@/components/common/ShortRef";
 
 import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import {Fund,Requests} from "@/components/wallet/LiveMoney";
@@ -185,7 +186,7 @@ export default function WalletPage() {
         <div className="cmw-filters">{(["all", "in", "out"] as const).map(filter => <button type="button" key={filter} className={filter === direction ? "selected" : ""} onClick={() => { setDirection(filter); setPage(1); }}>{filter === "all" ? "All activity" : filter === "in" ? "Money in" : "Money out"}</button>)}</div>
         {history && history.entries.length > 0 ? <div className="cmw-history">{history.entries.map(entry => <div className="cmw-entry" key={entry.id}>
           <div className="cmw-entry-symbol" aria-hidden="true">{entry.amount >= 0 ? "↙" : "↗"}</div>
-          <div className="cmw-entry-info"><strong>{names[entry.kind] || entry.kind.replace(/_/g, " ")}</strong><small>{date(entry.createdAt)} · {entry.reference}</small>{!!entry.fee&&<small>{entry.kind==="seller_settlement"?"Commission deducted":"Buyer fee included"} · {fmt(entry.fee)}</small>}{entry.orderId && <Link href={`/buyer/orders`}>Related order</Link>}{entry.kind === "development_funding" && <em>Test ledger entry — not a verified bank deposit</em>}</div>
+          <div className="cmw-entry-info"><strong>{names[entry.kind] || entry.kind.replace(/_/g, " ")}</strong><small>{date(entry.createdAt)} · <ShortRef value={entry.reference}/></small>{!!entry.fee&&<small>{entry.kind==="seller_settlement"?"Commission deducted":"Buyer fee included"} · {fmt(entry.fee)}</small>}{entry.orderId && <Link href={`/buyer/orders`}>Related order</Link>}{entry.kind === "development_funding" && <em>Test ledger entry — not a verified bank deposit</em>}</div>
           <strong className={entry.amount >= 0 ? "cmw-in" : "cmw-out"}>{entry.amount > 0 ? "+" : entry.amount < 0 ? "−" : ""}{fmt(Math.abs(entry.amount))}</strong>
         </div>)}</div> : <p className="cmw-empty">No recorded transactions for this filter.</p>}
         {history && history.pagination.pages > 1 && <div className="cmw-pages"><button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous</button><span>Page {page} of {history.pagination.pages}</span><button disabled={page >= history.pagination.pages} onClick={() => setPage(p => p + 1)}>Next</button></div>}
@@ -202,7 +203,7 @@ export default function WalletPage() {
           <button className="cmw-primary" disabled={savingPin || (security.lockedUntil !== null)} type="submit">{savingPin ? "Saving…" : security.configured ? "Change PIN" : "Create PIN"}</button>
           <p className="cmw-note">Forgotten PIN recovery will require an additional verified recovery process. It isn't enabled yet.</p>
           {pinMessage && <p role="status" className="cmw-note">{pinMessage}</p>}
-        </form> : <p className="cmw-note">PIN setup will become available when the backend is configured with a secure WALLET_PIN_PEPPER.</p>)}
+        </form> : <p className="cmw-note">Withdrawal PIN setup is temporarily unavailable. Please contact CampusMart support.</p>)}
       </section>
     </>}
   </main>
