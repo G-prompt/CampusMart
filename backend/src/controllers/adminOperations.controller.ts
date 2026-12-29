@@ -35,7 +35,7 @@ function failure(res: Response, error: unknown, area: string) {
 }
 
 const orderListSelect = {
-  id: true, status: true, paymentStatus: true, subtotal: true, fee: true,
+  id: true,sandbox:true, status: true, paymentStatus: true, subtotal: true, fee: true,
   total: true, createdAt: true, updatedAt: true,
   buyer: { select: { id: true, name: true } },
   items: {
@@ -49,6 +49,7 @@ const orderListSelect = {
     select: { vendorId: true, confirmedAt: true, deliveryDueAt: true,
       readyAt: true, verifiedAt: true },
   },
+  testHolds:{select:{vendorId:true,status:true,amount:true}},
   walletHolds: { select: { vendorId: true, status: true, amount: true } },
 } satisfies Prisma.OrderSelect;
 
@@ -74,7 +75,7 @@ export async function listAdminOrders(req: AuthenticatedAdminRequest, res: Respo
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     ]);
-    return res.json({ success: true, orders,
+    return res.json({ success: true, orders:orders.map(o=>o.sandbox?{...o,walletHolds:o.testHolds}:o),
       pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) } });
   } catch (error) { return failure(res, error, "orders"); }
 }
@@ -97,7 +98,8 @@ export async function getAdminOrder(req: AuthenticatedAdminRequest, res: Respons
       where: { id: { in: vendorIds } }, select: { id: true, name: true,
         vendorProfile: { select: { businessName: true } } },
     }) : [];
-    return res.json({ success: true, order, entries, sellers });
+    if(order.sandbox) return res.json({success:true,order:{...order,walletHolds:order.testHolds},entries:await prisma.testOrderEntry.findMany({where:{orderId},take:100}),sellers});
+ return res.json({ success: true, order, entries, sellers });
   } catch (error) { return failure(res, error, "order detail"); }
 }
 

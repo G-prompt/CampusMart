@@ -1,3 +1,4 @@
+import {finishTest} from "../services/testOrders";
 
 import type { Response } from "express";
 import {
@@ -550,6 +551,7 @@ export async function verifyVendorFulfillmentCode(
   try {
     const result = await prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "public"."Order" WHERE "id"=${orderId} FOR UPDATE`;
         const order = await tx.order.findUnique({
           where: {
             id: orderId,
@@ -737,7 +739,7 @@ export async function verifyVendorFulfillmentCode(
           },
         });
 
-        if (order.paymentStatus === PaymentStatus.paid) await settleVerifiedSeller(tx, orderId, vendorId);
+        if (order.paymentStatus === PaymentStatus.paid) { if(order.sandbox) await finishTest(tx,orderId,vendorId,"settled"); else await settleVerifiedSeller(tx, orderId, vendorId); }
 
         await tx.notification.create({
           data: {
@@ -931,7 +933,7 @@ export async function getOrderById(
           order: {
             id: order.id,
             status: order.status,
-            vendorStatus: status,
+            vendorStatus: status,sandbox:order.sandbox,
             paymentStatus: order.paymentStatus,
 
             ...sellerPickup(

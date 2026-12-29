@@ -1,3 +1,4 @@
+import {finishTest} from "../services/testOrders";
 
 import type { Response } from "express";
 import {
@@ -231,6 +232,7 @@ export async function updateVendorOrderStatusWithTiming(
   try {
     const result = await prisma.$transaction(
       async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "public"."Order" WHERE "id"=${orderId} FOR UPDATE`;
         const order = await tx.order.findUnique({
           where: {
             id: orderId,
@@ -366,9 +368,10 @@ export async function updateVendorOrderStatusWithTiming(
           });
 
         if (nextStatus === OrderStatus.cancelled && changed && order.paymentStatus === PaymentStatus.paid) {
+          if(order.sandbox) await finishTest(tx,orderId,vendorId,"refunded"); else {
           await refundCancelledSeller(tx, orderId, order.buyerId, vendorId);
           await refundOrderFeeIfFullyCancelled(tx, orderId, order.buyerId, order.fee,
-            allItems.every((item) => item.status === OrderStatus.cancelled));
+            allItems.every((item) => item.status === OrderStatus.cancelled)); }
         }
         const overallStatus = portionStatus(
           allItems.map((item) => item.status)

@@ -1,3 +1,4 @@
+import {allowedCart,debitTest,tester} from "../services/testOrders";
 import {
   Response,
 } from "express";
@@ -458,6 +459,8 @@ export const createOrder =
       const buyerId =
         req.user.id;
 
+      const sandbox=tester(buyerId);
+      if((req.body?.sandbox===true)!==sandbox) return res.status(409).json({success:false,message:"Wallet mode changed. Refresh checkout."});
       const buyerName =
         safeBuyerName(
           req.user.name
@@ -690,6 +693,7 @@ export const createOrder =
                 )
               );
 
+            if(!allowedCart(buyerId,vendorIds)) throw new OrderInputError("Test buyers can order only from designated test sellers. Check your wallet mode and cart.");
             const activePickupPoints =
               await tx.vendorPickupPoint.findMany({
                 where: {
@@ -972,7 +976,7 @@ export const createOrder =
 
                   preferredSlot: null,
                   secondaryPhone: safeSecondaryPhone,
-                  checkoutKey,
+                  checkoutKey,sandbox,
 
                   status:
                     OrderStatus.pending,
@@ -1016,6 +1020,11 @@ export const createOrder =
                 },
               });
 
+            if(sandbox){
+ const parts=vendorIds.map(vendorId=>({vendorId,amount:lineItems.filter(item=>item.vendorId===vendorId).reduce((a,i)=>a+i.lineTotal,0)}));
+ if(req.body?.expectedTotal!==total)throw new OrderInputError("Price changed. Refresh checkout.");
+ if(!await debitTest(tx,createdOrder.id,buyerId,total,fee,parts))throw new InsufficientFundsError();
+ }else{
             const debit = await tx.wallet.updateMany({
               where: { userId: buyerId, balance: { gte: total } },
               data: { balance: { decrement: total } },
@@ -1027,6 +1036,7 @@ export const createOrder =
               const amount = lineItems.filter((item) => item.vendorId === vendorId)
                 .reduce((sum, item) => sum + item.lineTotal, 0);
               await tx.walletHold.create({ data: { orderId: createdOrder.id, vendorId, amount } });
+            }
             }
             const fulfillmentRows =
               vendorIds.map(
@@ -1101,7 +1111,7 @@ export const createOrder =
                           NotificationType.order_received,
 
                         title:
-                          "New order",
+                          sandbox?"Test order · No real payment":"New order",
 
                         message:
                           `${buyerName} placed an order for ${quantity} ${

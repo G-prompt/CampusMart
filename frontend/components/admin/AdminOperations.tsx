@@ -58,7 +58,7 @@ type Paging = { page: number; pages: number; pageSize: number; total: number };
 type OrderItem = { id: string; vendorId: string; productTitle: string; quantity: number; lineTotal: number; status: string; selectedSize: string | null; selectedColor: string | null };
 type Fulfillment = { vendorId: string; confirmedAt: string | null; deliveryDueAt: string | null; readyAt: string | null; verifiedAt: string | null };
 type Hold = { vendorId: string; amount: number; status: string };
-type Order = { id: string; status: string; paymentStatus: string; subtotal: number; fee: number; total: number; createdAt: string; updatedAt: string; buyer: { id: string; name: string }; items: OrderItem[]; vendorFulfillments: Fulfillment[]; walletHolds: Hold[] };
+type Order = { sandbox?:boolean; id: string; status: string; paymentStatus: string; subtotal: number; fee: number; total: number; createdAt: string; updatedAt: string; buyer: { id: string; name: string }; items: OrderItem[]; vendorFulfillments: Fulfillment[]; walletHolds: Hold[] };
 type OrdersResult = { success: boolean; orders: Order[]; pagination: Paging };
 type OrderDetailResult = { success: boolean; order: Order; entries: { id: string; kind: string; amount: number; reference: string; createdAt: string }[]; sellers: { id: string; name: string; vendorProfile: { businessName: string } | null }[] };
 
@@ -130,7 +130,7 @@ export function AdminOrders() {
           <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-xs">
             <div className="min-w-0 flex-1"><p className="font-black text-slate-900">{order.buyer.name}</p>
               <p className="mt-1 break-all text-slate-500">{order.id}</p><p className="mt-1 text-slate-500">{when(order.createdAt)} · {order.items.length} item lines</p></div>
-            <div><strong className="block text-slate-950">{money(order.total)}</strong><span className="text-slate-600">Order: {pretty(order.status)}</span><span className="block text-slate-600">Payment: {pretty(order.paymentStatus)}</span></div>
+            <div><strong className="block text-slate-950">{order.sandbox?"TEST · ":""}{money(order.total)}</strong><span className="text-slate-600">Order: {pretty(order.status)}</span><span className="block text-slate-600">Payment: {pretty(order.paymentStatus)}</span></div>
             <button type="button" aria-expanded={expanded === order.id} onClick={() => setExpanded(expanded === order.id ? null : order.id)} className={field}>{expanded === order.id ? "Close" : "Inspect sellers"}</button>
           </div>{expanded === order.id && <OrderInspect orderId={order.id}/>}</article>)}</div>
         <Pagination current={data.pagination.page} pages={data.pagination.pages} total={data.pagination.total} onChange={value => {setPage(value);setExpanded(null);}}/>
@@ -212,6 +212,11 @@ export function AdminOperationsSummary({ embedded = false }: { embedded?: boolea
   const { data, loading, error, reload } = useAdminQuery<Summary>(`${base}/summary`);
   const contents = <section className="space-y-3">
     <PageHeading title={embedded ? "Operational attention" : "Operations command centre"} subtitle="Live queue sizes and exceptions, based on database records." onRefresh={reload}/>
+    {!embedded && <div className="flex justify-end">
+      <Link href="/admin/notifications" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:border-amber-400 focus-visible:outline-amber-500">
+        View in-app notification log <span aria-hidden="true">→</span>
+      </Link>
+    </div>}
     <Message loading={loading} error={error}/>
     {data && <><p className="text-[11px] text-slate-500">As of {when(data.asOf)} · {data.caveat}</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{tiles.map(tile => <Link key={tile.key} href={tile.route} className="rounded-xl border bg-white p-4 shadow-sm transition hover:border-amber-400"><p className="text-xs text-slate-500">{tile.label}</p><p className="mt-2 text-2xl font-black text-slate-950">{data.metrics[tile.key]?.toLocaleString() ?? "—"}</p></Link>)}</div>
@@ -224,9 +229,10 @@ export function AdminOperationsSummary({ embedded = false }: { embedded?: boolea
 type NotificationsResult = { success: boolean; total: number; unread: number; recent: { id: string; type: string; title: string; createdAt: string; readAt: string | null }[]; caveat: string };
 export function AdminNotifications() {
   const { data, loading, error, reload } = useAdminQuery<NotificationsResult>(`${base}/notifications`);
-  return <AdminShell title="Notifications"><main className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
-    <PageHeading title="Notification monitoring" subtitle="Review stored notifications and unread counts. This is not a mass-messaging console." onRefresh={reload}/><Message loading={loading} error={error}/>
-    {data && <><p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">{data.caveat}</p>
+  return <AdminShell title="Operations · Notification log"><main className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
+    <Link href="/admin/operations" className="inline-flex py-2 text-xs font-semibold text-slate-700 hover:underline">← Back to Operations</Link>
+    <PageHeading title="In-app notification log" subtitle="Review recent account alerts and see how many are still unread." onRefresh={reload}/><Message loading={loading} error={error}/>
+    {data && <><p className="text-xs text-slate-500">Read status applies only to in-app alerts. This log cannot confirm email or push delivery.</p>
       <div className="grid grid-cols-2 gap-3"><div className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">Total recorded</p><p className="text-2xl font-black">{data.total.toLocaleString()}</p></div><div className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">Unread</p><p className="text-2xl font-black">{data.unread.toLocaleString()}</p></div></div>
       <div className="divide-y rounded-xl border bg-white">{data.recent.map(row => <div key={row.id} className="flex flex-wrap justify-between gap-2 p-4 text-xs"><div><strong>{row.title}</strong><p className="mt-1 text-slate-500">{pretty(row.type)} · {when(row.createdAt)}</p></div><span>{row.readAt ? "Read" : "Unread"}</span></div>)}{!data.recent.length && <p className="p-4 text-xs text-slate-500">No notifications recorded.</p>}</div>
     </>}

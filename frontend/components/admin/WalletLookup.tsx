@@ -28,7 +28,7 @@ type Detail = {
   ledger: number;
   balance: number;
   more: boolean;
-  entries: RecordRow[];
+  testEntries?:RecordRow[]; testHolds?:RecordRow[]; entries: RecordRow[];
   payouts: RecordRow[];
   funding: RecordRow[];
   holds: RecordRow[];
@@ -153,7 +153,7 @@ export default function WalletLookup() {
             Back to matches
           </button>
           <h3 className="mt-4 font-bold">
-            {detail.user.name} · {detail.user.email}
+            {detail.user.name} · {detail.user.email}<small className="block break-all font-normal">User ID · {selected}</small>
           </h3>
           <p>
             Wallet {fmt(detail.user.wallet?.balance ?? 0)} · Net entries{" "}
@@ -169,7 +169,7 @@ export default function WalletLookup() {
             [
               ["Wallet entries", detail.entries],
               ["Seller holds", detail.holds],
-              ["Test deposits", detail.funding],
+              ["Test orders",detail.testEntries||[]],["Test seller holds",detail.testHolds||[]],["Test deposits", detail.funding],
               ["Test withdrawals", detail.payouts],
             ] as const
           ).map(([title, rows]) => (

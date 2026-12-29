@@ -53,7 +53,6 @@ const pages: {
   { label: "Financial Records", hint: "Ledger & holds", href: "/admin/finance", roles: ["super_admin"] },
   { label: "Wallets & Paystack", hint: "Balances, transfers & webhooks", href: "/admin/paystack-tests", roles: ["super_admin"] },
   { label: "Operations", hint: "Alerts & queues", href: "/admin/operations", roles: ["super_admin"] },
-  { label: "Notifications", hint: "Delivery records", href: "/admin/notifications", roles: ["super_admin"] },
   {
     label: "Verification",
     hint: "Student cases",
@@ -216,7 +215,8 @@ export default function AdminShell({
 
       <nav
         aria-label="Admin navigation"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+        tabIndex={0}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 px-3 py-4"
       >
         <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
           Workspace
@@ -226,7 +226,8 @@ export default function AdminShell({
             const selected =
               page.href === "/admin"
                 ? pathname === "/admin"
-                : pathname.startsWith(page.href);
+                : pathname.startsWith(page.href) ||
+                  (page.href === "/admin/operations" && pathname === "/admin/notifications");
             return (
               <Link
                 key={page.href}

@@ -151,7 +151,7 @@ export default function Page() {
   const [walletUnavailable, setWalletUnavailable] =
     useState(false);
 
-  const [topUpInfoOpen, setTopUpInfoOpen] = useState(false);
+  const [sandbox,setSandbox]=useState(false);
 
   const [placingOrder, setPlacingOrder] = useState(false);
 
@@ -210,7 +210,7 @@ export default function Page() {
         }
 
         if (active) {
-          setWalletBalance(data.balance);
+          setWalletBalance(data.balance);setSandbox(data.sandbox===true);
           setWalletUnavailable(false);
         }
       } catch {
@@ -640,7 +640,7 @@ export default function Page() {
             selectedSize: item.selectedSize ?? null,
             selectedColor: item.selectedColor ?? null,
           })),
-          checkoutKey: checkoutKey.current,
+          checkoutKey: checkoutKey.current,sandbox,expectedTotal:total,
           secondaryPhone: secondaryPhone.trim() || null,
           pickupMode,
           ...(pickupMode === "shared_campus"
@@ -677,13 +677,14 @@ export default function Page() {
         paymentStatus: data.order.paymentStatus,
       });
 
+      window.dispatchEvent(new Event("campusmart:wallet-updated"));
       clearCart();
       checkoutKey.current = null;
 
       window.dispatchEvent(
         new CustomEvent("campusmart-toast", {
           detail: {
-            message: "Order paid and placed successfully",
+            message: sandbox?"Test order placed":"Order paid and placed successfully",
           },
         })
       );
@@ -706,7 +707,7 @@ export default function Page() {
     return (
       <PageShell
         title="Order received"
-        description="Paid with CampusMart Wallet. Your order is awaiting seller confirmation."
+        description={sandbox?"Sandbox order. No real payment or goods should change hands.":"Paid with CampusMart Wallet. Your order is awaiting seller confirmation."}
       >
         <section className="site-card mx-auto max-w-xl p-6 sm:p-8">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-xl font-black text-emerald-700">
@@ -1332,16 +1333,14 @@ export default function Page() {
                 />
 
                 <span className="min-w-0 flex-1 text-sm font-black">
-                  CampusMart Wallet
+                  {sandbox?"Sandbox · Test wallet":"CampusMart Wallet"}
                 </span>
 
-                <button
-                  type="button"
-                  onClick={() => setTopUpInfoOpen(true)}
+                <Link href="/wallet"
                   className="shrink-0 rounded-lg border border-[#4A1724] bg-white px-2.5 py-1.5 text-xs font-black text-[#4A1724] hover:bg-slate-50"
                 >
-                  + Top up
-                </button>
+                  {sandbox?"+ Test funds":"View wallet"}
+                </Link>
               </div>
 
               <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#4A1724]/10 pt-2">
@@ -1359,6 +1358,7 @@ export default function Page() {
               </div>
             </div>
 
+            {sandbox&&<p className="my-3 rounded-lg bg-amber-100 p-3 text-xs text-amber-950">Test sellers only. No real payment or delivery. The total includes a ₦100 test fee.</p>}
             {walletUnavailable ? (
               <p className="mt-2 text-xs text-red-700">
                 Wallet balance could not be verified.
@@ -1416,7 +1416,7 @@ export default function Page() {
             >
               {placingOrder
                 ? "Placing order…"
-                : "Pay from wallet & place order"}
+                : sandbox?"Place test order":"Pay from wallet & place order"}
             </button>
           )}
 
@@ -1429,52 +1429,6 @@ export default function Page() {
         </aside>
       </div>
 
-      {/*
-       * ==========================================
-       * WALLET TOP-UP INFORMATION MODAL
-       * ==========================================
-       */}
-
-      {topUpInfoOpen ? (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setTopUpInfoOpen(false);
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="topup-heading"
-            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl"
-          >
-            <h2
-              id="topup-heading"
-              className="text-lg font-black"
-            >
-              Top up your wallet
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Wallet top-ups aren&apos;t available yet.
-              We&apos;re integrating a verified payment provider
-              before accepting real funds. No money has been charged.
-            </p>
-
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setTopUpInfoOpen(false)}
-              className="mt-5 w-full rounded-lg bg-slate-950 px-4 py-3 text-sm font-black text-white"
-            >
-              Got it
-            </button>
-          </div>
-        </div>
-      ) : null}
     </PageShell>
   );
 }

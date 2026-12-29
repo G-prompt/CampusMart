@@ -1,3 +1,4 @@
+import {snapshot,tester} from "../services/testOrders";
 import type { Response } from "express";
 import bcrypt from "bcryptjs";
 import { createHmac } from "node:crypto";
@@ -34,17 +35,9 @@ function authRequired(res: Response) { return res.status(401).json({ success: fa
 export async function walletSummary(req: AuthenticatedRequest, res: Response) {
   const id = userId(req); if (!id) return authRequired(res);
   try {
-    const [wallet, pendingHolds] = await Promise.all([
-      prisma.wallet.findUnique({ where: { userId: id }, select: { balance: true } }),
-      prisma.walletHold.aggregate({ where: { vendorId: id, status: "held" }, _sum: { amount: true }, _count: { _all: true } }),
-    ]);
-    return res.json({
-      success: true, currency: "NGN", availableBalance: wallet?.balance ?? 0,
-      pendingSellerEarnings: pendingHolds._sum.amount ?? 0,
-      pendingSellerHolds: pendingHolds._count._all,
-      fundingEnabled: false, withdrawalsEnabled: false,
-      caveat: "Internal database balances only. Development funding is not proof of external money. Paystack test payments do not credit spendable funds; bank payouts are disabled.",
-    });
+    const view=await snapshot(id);
+    return res.json({success:true,currency:"NGN",...view,fundingEnabled:false,withdrawalsEnabled:false,
+    caveat:view.sandbox?"Test orders only. The 1% commission applies when the handoff is verified.":"Only marketplace earnings are included here."});
   } catch (e) { return serverError(res, "summary", e); }
 }
 
@@ -61,12 +54,8 @@ export async function walletHistory(req: AuthenticatedRequest, res: Response) {
   }
   try {
     const where = { userId: id, ...(direction === "in" ? { amount: { gt: 0 } } : direction === "out" ? { amount: { lt: 0 } } : {}) };
-    const [total, entries] = await Promise.all([
-      prisma.walletEntry.count({ where }),
-      prisma.walletEntry.findMany({ where, select: {
-        id: true, reference: true, kind: true, amount: true, orderId: true, createdAt: true,
-      }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: PAGE_SIZE, skip: (page - 1) * PAGE_SIZE }),
-    ]);
+    const args={where,select:{id:true,reference:true,kind:true,amount:true,orderId:true,createdAt:true},orderBy:[{createdAt:"desc" as const},{id:"desc" as const}],take:PAGE_SIZE,skip:(page-1)*PAGE_SIZE};
+ const [total,entries]=tester(id)?await Promise.all([prisma.testOrderEntry.count({where}),prisma.testOrderEntry.findMany({...args,select:{...args.select,fee:true}})]):await Promise.all([prisma.walletEntry.count({where}),prisma.walletEntry.findMany(args)]);
     return res.json({ success: true, entries,
       pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) },
       caveat: "Only recorded ledger activity is shown; no external bank transfers are enabled." });

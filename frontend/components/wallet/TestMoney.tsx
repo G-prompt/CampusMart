@@ -41,11 +41,11 @@ type Activity = {
   funding: Row[];
   payouts: Row[];
 };
-export function TestActivity({
+export function TestActivity({sandbox,
   hidden,
   revision,
 }: {
-  hidden: boolean;
+  sandbox:boolean;hidden: boolean;
   revision: number;
 }) {
   const [data, set] = useState<Activity>(),
@@ -76,12 +76,12 @@ export function TestActivity({
   return (
     <section className="cmw-panel">
       <div className="cmw-section-heading">
-        <h2>Paystack · Test balance</h2>
-        <strong>{hidden ? "₦••••" : data ? money(data.balance) : "…"}</strong>
+        <h2>{sandbox?"Test deposits and withdrawals":"Paystack · Test balance"}</h2>
+        {!sandbox&&<strong>{hidden ? "₦••••" : data ? money(data.balance) : "…"}</strong>}
       </div>
       <p className="cmw-note">
         Only verified test deposits count. Pending transfers reserve their
-        amount and fee. This balance cannot pay for orders.
+        amount and fee. {sandbox?"Test purchases and refunds appear in your order history below.":"Only designated test accounts can use this balance for test orders."}
       </p>
       {error && <p role="alert">{error}</p>}
       {data && (

@@ -18,10 +18,16 @@ export function totalKobo(n: number) {
     ? low
     : Math.min(base + 200000, Math.ceil(((base + 10000) * 1000) / 985));
 }
+// Serialize withdrawals and order debits on the same user row.
+export async function lockTestFunds(tx:Prisma.TransactionClient,id:string){
+ const locked = await tx.$queryRaw<{id:string}[]>`SELECT "id" FROM "public"."User" WHERE "id"=${id} FOR NO KEY UPDATE`;
+ if(locked.length!==1) throw Error("Test account lock unavailable");
+}
 export async function testBalance(
   tx: Prisma.TransactionClient,
   userId: string,
 ) {
+  const orders=await tx.testOrderEntry.aggregate({where:{userId},_sum:{amount:true}});
   const funds = await tx.paystackSandboxIntent.aggregate({
     where: { userId, status: "verified_paid" },
     _sum: { amountNaira: true },
@@ -31,7 +37,7 @@ export async function testBalance(
     _sum: { amount: true, fee: true },
   });
   return (
-    (funds._sum.amountNaira ?? 0) -
+    (orders._sum.amount??0)+(funds._sum.amountNaira ?? 0) -
     (paid._sum.amount ?? 0) -
     (paid._sum.fee ?? 0)
   );

@@ -5,7 +5,7 @@ import type { AuthenticatedRequest } from "../middleware/auth.middleware";
 import type { AuthenticatedAdminRequest } from "../middleware/adminAuth.middleware";
 import { paystackRequest } from "../integrations/paystackSandbox";
 import {
-  testBalance,
+  testBalance,lockTestFunds,
   checkTransfer,
   payoutsEnabled,
   payoutPattern,
@@ -220,6 +220,7 @@ export async function withdraw(req: AuthenticatedRequest, res: Response) {
   }
   const reserved = await prisma.$transaction(
     async (tx) => {
+      await lockTestFunds(tx,userId);
       await tx.$queryRaw`SELECT "userId" FROM "WalletSecurity" WHERE "userId"=${userId} FOR UPDATE`;
       const row = await tx.walletSecurity.findUniqueOrThrow({
         where: { userId },
@@ -294,6 +295,7 @@ export async function accounts(req: AuthenticatedAdminRequest, res: Response) {
         { id: q },
         { name: match },
         { email: match },
+        {testEntries:{some:{OR:[{reference:match},{orderId:q}]}}},
         { walletEntries: { some: { reference: match } } },
         { sandboxPayouts: { some: { reference: match } } },
         { paystackSandboxIntents: { some: { reference: match } } },
@@ -325,7 +327,9 @@ export async function inspect(req: AuthenticatedAdminRequest, res: Response) {
       });
       if (!user) return null;
       const args = { where: { userId }, skip, take: 21 };
-      const entries = await tx.walletEntry.findMany({
+      const testEntries=await tx.testOrderEntry.findMany({...args,orderBy:[{createdAt:"desc"},{id:"desc"}]});
+ const testHolds=await tx.testOrderHold.findMany({where:{vendorId:userId},skip,take:21,orderBy:[{createdAt:"desc"},{id:"desc"}]});
+ const entries = await tx.walletEntry.findMany({
         ...args,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         select: {
@@ -372,14 +376,14 @@ export async function inspect(req: AuthenticatedAdminRequest, res: Response) {
         },
       });
       return {
-        user,
+        user,testEntries:testEntries.slice(0,20),testHolds:testHolds.slice(0,20),
         balance: await testBalance(tx, userId),
         ledger: ledger._sum.amount ?? 0,
         entries: entries.slice(0, 20),
         payouts: payouts.slice(0, 20),
         holds: holds.slice(0, 20),
         funding: funding.slice(0, 20),
-        more: [entries, payouts, funding, holds].some((a) => a.length > 20),
+        more: [testEntries,testHolds,entries, payouts, funding, holds].some((a) => a.length > 20),
       };
     },
     { isolationLevel: "RepeatableRead" },

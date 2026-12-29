@@ -125,7 +125,7 @@ export default function PaystackSandboxPanel({refresh}:{refresh:()=>void}) {
       if (result === "verified_paid") {
         setVerifiedAmount(Number.isSafeInteger(data.amountNaira) ? Number(data.amountNaira) : null);
         setStep("verified");refresh();
-        setMessage("Paystack confirmed the test payment. No spendable wallet credit has been created.");
+        setMessage("Paystack confirmed the test payment. Only your test balance has changed.");
       } else if (result === "review_required") {
         setStep("review");
         setMessage("Payment details did not pass verification. No wallet credit. Please contact support before retrying.");
@@ -213,7 +213,7 @@ export default function PaystackSandboxPanel({refresh}:{refresh:()=>void}) {
     {step === "verified" ? <div className="cmw-payment-receipt" role="status">
       <div className="cmw-receipt-check" aria-hidden="true">✓</div>
       <h3>Test payment verified</h3>
-      <p>Your test balance includes this deposit. Your spendable balance is unchanged.</p>
+      <p>Your test balance includes this deposit. Designated test accounts can use it at sandbox checkout.</p>
       <div className="cmw-receipt-detail"><span>Test amount</span><strong>{verifiedAmount === null ? "Verified" : ngn(verifiedAmount)}</strong></div>
       <div className="cmw-receipt-detail"><span>Payment status</span><strong>Verified · Test</strong></div>
       <div className="cmw-receipt-detail"><span>Reference</span><code>{reference}</code></div>

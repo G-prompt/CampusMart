@@ -157,6 +157,7 @@ type VendorOrder = {
   vendorStatus:
     OrderStatus;
 
+  sandbox?:boolean;
   paymentStatus:
     PaymentStatus;
 
@@ -2059,7 +2060,7 @@ export default function Page() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="font-black">
-                              Order #
+                              {order.sandbox&&<span className="mr-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">TEST · No real delivery</span>}Order #
                               {shortOrderId(
                                 order.id
                               )}

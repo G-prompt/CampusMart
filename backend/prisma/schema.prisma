@@ -281,6 +281,7 @@ model University {
 }
 
 model User {
+  testEntries TestOrderEntry[]
   id           String   @id @default(uuid())
   name         String
   email        String   @unique
@@ -680,6 +681,9 @@ model ProductReview {
 }
 
 model Order {
+  sandbox Boolean @default(false)
+  testHolds TestOrderHold[]
+  testEntries TestOrderEntry[]
   id String @id @default(uuid())
 
   buyerId String
@@ -1157,3 +1161,34 @@ model SandboxPayout {
   @@index([userId,createdAt])
   @@index([status,createdAt])
 }
+
+model TestOrderEntry {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  reference String @unique
+  kind WalletEntryKind
+  amount Int
+  fee Int @default(0)
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  vendorId String?
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+  @@index([orderId])
+}
+
+model TestOrderHold {
+  id String @id @default(uuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  vendorId String
+  amount Int
+  status WalletHoldStatus @default(held)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([orderId, vendorId])
+  @@index([vendorId, status])
+}
+
+
