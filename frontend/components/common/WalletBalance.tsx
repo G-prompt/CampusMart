@@ -56,7 +56,7 @@ export default function WalletBalance({ variant = "profile" }: { variant?: "head
   };
   return (
     <div className={`cmx-balance-widget cmx-balance-${variant}`}>
-      <div className="cmx-balance-copy"><span>{sandbox?"NGN · Test":"NGN · Available"}</span><strong aria-live="polite">{text}</strong></div>
+      <div className="cmx-balance-copy">{variant==="profile" && <span>{sandbox?"Test":"Available"}</span>}<strong aria-live="polite">{variant==="header"&&sandbox&&<small>Test </small>}{text}</strong></div>
       <button type="button" onClick={toggle} aria-label={concealed ? "Show wallet balance" : "Hide wallet balance"} title={concealed ? "Show balance" : "Hide balance"} className="cmx-balance-eye" aria-pressed={!concealed}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" width="19" height="19"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>{concealed && <path d="M3 3 21 21" strokeWidth="2.2"/>}</svg>
       </button>

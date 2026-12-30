@@ -529,7 +529,7 @@ export default function Page() {
       ) : null}
 
       {!loading ? (
-        <div className="mt-6 inline-flex flex-wrap gap-1 rounded-full border border-[#30333A] bg-[#15171B] p-1 shadow-sm">
+        <div className="cm-list-filter">
           {(
             [
               ["all", `All ${listings.length}`],
@@ -542,7 +542,7 @@ export default function Page() {
               type="button"
               onClick={() => setFilter(value)}
               aria-pressed={filter === value}
-              className={`rounded-full px-4 py-2 text-xs font-black transition ${
+              className={`rounded-full px-2 py-2 text-xs font-black transition ${
                 filter === value
                   ? "bg-accent-400 text-black shadow-sm"
                   : "text-slate-400 hover:bg-white/5 hover:text-white"
@@ -555,7 +555,7 @@ export default function Page() {
       ) : null}
 
       {loading ? (
-        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        <div className="mt-4 grid items-start gap-3 lg:grid-cols-2">
           {Array.from({ length: 8 }).map((_, index) => (
             <div
               key={index}
@@ -565,7 +565,7 @@ export default function Page() {
         </div>
       ) : visibleListings.length > 0 ? (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+          <div className="mt-4 grid items-start gap-3 lg:grid-cols-2">
             {visibleListings.map((listing) => {
               const isArchived = listing.isArchived;
               const adminHidden = Boolean(
@@ -581,9 +581,9 @@ export default function Page() {
               return (
                 <article
                   key={listing.id}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                  className="cm-sku"
                 >
-                  <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+                  <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-100">
                     {listing.images.length > 0 ? (
                       <img
                         src={listing.images[0]}
@@ -600,31 +600,16 @@ export default function Page() {
                       </div>
                     )}
 
-                    <span
-                      className={`absolute left-2.5 top-2.5 rounded-full border px-2.5 py-1 text-[10px] font-black ${
-                        adminHidden
-                          ? "border-red-200 bg-red-50 text-red-700"
-                          : isArchived
-                            ? "border-slate-300 bg-white text-slate-600"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      }`}
-                    >
-                      {adminHidden
-                        ? "Hidden by CampusMart"
-                        : isArchived
-                          ? "Archived"
-                          : "Published"}
-                    </span>
                   </div>
-
-                  <div className="p-3.5">
-                    <p className="truncate text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
+                  <div className="min-w-0">
+                    <small className={adminHidden?"text-red-600":isArchived?"text-slate-500":"text-emerald-700"}>{adminHidden?"Hidden":isArchived?"Archived":"Published"}</small>
+                    <p className="truncate text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">
                       {isServiceCategory(listing.category)
                         ? `Service · ${listing.category}`
                         : listing.category}
                     </p>
 
-                    <h2 className="mt-1.5 line-clamp-2 min-h-10 text-sm font-black leading-5 text-slate-950">
+                    <h2 className="mt-1.5 line-clamp-2 text-sm font-black leading-5 text-slate-950">
                       {listing.title}
                     </h2>
 
@@ -641,7 +626,7 @@ export default function Page() {
                       </p>
                     ) : null}
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                    <div className="cm-manage">
                       {!isArchived && !adminHidden ? (
                         <Link
                           href={`/marketplace/products/${listing.id}`}
@@ -650,7 +635,7 @@ export default function Page() {
                           View
                         </Link>
                       ) : (
-                        <span />
+                        null
                       )}
 
                       {canSell ? (
@@ -669,27 +654,7 @@ export default function Page() {
                           Edit
                         </button>
                       )}
-                    </div>
-
-                    {adminHidden ? (
-                      <div className="mt-2 rounded-[9px] border border-red-200 bg-red-50 p-3">
-                        <p className="text-xs font-black text-red-800">
-                          Listing hidden by CampusMart
-                        </p>
-
-                        <p className="mt-1 text-[11px] leading-5 text-red-700">
-                          This listing is unavailable to buyers.
-                          Only CampusMart moderation can restore it.
-                        </p>
-
-                        <Link
-                          href="/support"
-                          className="mt-3 inline-flex w-full items-center justify-center rounded-[9px] border border-red-200 bg-white px-3 py-2 text-xs font-black text-red-800 transition hover:bg-red-100"
-                        >
-                          Contact support
-                        </Link>
-                      </div>
-                    ) : (
+                    {adminHidden ? <Link className="text-red-600" href="/support">Contact support</Link> : (
                       <button
                         type="button"
                         disabled={
@@ -701,7 +666,7 @@ export default function Page() {
                             ? void restoreListing(listing)
                             : void archiveListing(listing)
                         }
-                        className={`mt-2 w-full rounded-[9px] px-3 py-2 text-xs font-black transition disabled:opacity-40 ${
+                        className={`rounded-[9px] px-3 py-2 text-xs font-black transition disabled:opacity-40 ${
                           isArchived
                             ? "bg-accent-400 text-black"
                             : "bg-red-50 text-red-600 hover:bg-red-100"
@@ -714,6 +679,8 @@ export default function Page() {
                             : "Archive"}
                       </button>
                     )}
+                    </div>
+                    {adminHidden && <p className="cm-moderated">Only CampusMart can restore this listing.</p>}
                   </div>
                 </article>
               );

@@ -259,8 +259,10 @@ export default function Page() {
     structuredPickupCount >=
     MAX_PICKUP_POINTS;
 
+  const [formOpen,setFormOpen]=useState(false);
   const resetForm =
     () => {
+      setFormOpen(false);
       setEditingId(
         null
       );
@@ -455,6 +457,7 @@ export default function Page() {
         return;
       }
 
+      setFormOpen(true);
       setEditingId(
         point.id
       );
@@ -872,24 +875,18 @@ export default function Page() {
       title="Pickup points"
       description="Set the places you are comfortable meeting buyers. They will choose from these options during checkout."
     >
-      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+      <div className="cm-locations">
+        {!formOpen && !atLimit && <button className="cm-addpoint" onClick={()=>{resetForm();setFormOpen(true)}}>+ Add pickup point</button>}
+        {!formOpen && error && <p role="alert">{error}</p>}
         {/*
          * ===============================================
          * FORM
          * ===============================================
          */}
 
-        <section className="site-card h-fit p-5 sm:p-6">
+        {formOpen && <section className="site-card h-fit p-4">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
-                {
-                  editingId
-                    ? "Edit location"
-                    : "Add location"
-                }
-              </p>
-
               <h2 className="mt-1 text-xl font-black text-slate-950">
                 {
                   editingId
@@ -899,7 +896,7 @@ export default function Page() {
               </h2>
             </div>
 
-            {editingId ? (
+            {formOpen ? (
               <button
                 type="button"
                 onClick={
@@ -910,7 +907,7 @@ export default function Page() {
                 }
                 className="text-xs font-bold text-slate-500 hover:text-black"
               >
-                Cancel edit
+                Cancel
               </button>
             ) : null}
           </div>
@@ -930,54 +927,13 @@ export default function Page() {
                 Location type
               </legend>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {pickupTypes.map(
-                  (
-                    option
-                  ) => {
-                    const selected =
-                      type ===
-                      option.value;
-
-                    return (
-                      <button
-                        key={
-                          option.value
-                        }
-                        type="button"
-                        onClick={() => {
-                          setType(
-                            option.value
-                          );
-
-                          setError(
-                            ""
-                          );
-                        }}
-                        className={`rounded-xl border px-3 py-3 text-left transition ${
-                          selected
-                            ? "border-[#4A1724] bg-[#FBF6ED]"
-                            : "border-slate-200 bg-white hover:bg-slate-50"
-                        }`}
-                      >
-                        <span className="block text-sm font-black text-slate-900">
-                          {
-                            option.label
-                          }
-                        </span>
-
-                        <span className="mt-1 block text-[11px] leading-4 text-slate-500">
-                          {
-                            option.description
-                          }
-                        </span>
-                      </button>
-                    );
-                  }
-                )}
-              </div>
-
-              {type==="campus"&&<div className="mt-4"><strong>Campus suggestions</strong><p className="text-xs">Pick a landmark you can meet at, or enter your own. Confirm the exact spot in Messages.</p>{campusSpots(user?.university?.shortName,user?.campus).map(s=><button key={s} type="button" onClick={()=>setLabel(s)} className="mt-2 mr-2 rounded-xl border px-3 py-2 text-xs">{s}</button>)}</div>}
+              <select aria-label="Location type" className="cm-field" value={type} onChange={e=>{setType(e.target.value as PickupPointType);setError("")}}>
+                {pickupTypes.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              {type==="campus"&&<select className="cm-field" aria-label="Campus suggestions" value="" onChange={e=>{if(e.target.value)setLabel(e.target.value)}}>
+                <option value="">Use a suggested landmark (optional)</option>
+                {campusSpots(user?.university?.shortName,user?.campus).map(s=><option key={s} value={s}>{s}</option>)}
+              </select>}
               <label className="mt-5 block text-sm font-bold text-slate-800">
                 {
                   currentType.label
@@ -1092,7 +1048,7 @@ export default function Page() {
               </p>
             ) : null}
           </form>
-        </section>
+        </section>}
 
         {/*
          * ===============================================
@@ -1101,33 +1057,8 @@ export default function Page() {
          */}
 
         <section className="space-y-4">
-          <div className="site-card p-5 sm:p-6">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
-                  Buyer options
-                </p>
-
-                <h2 className="mt-1 text-xl font-black text-slate-950">
-                  Available pickup points
-                </h2>
-
-                <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">
-                  Buyers choose one of these locations for your part of their order.
-                </p>
-              </div>
-
-              <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-black text-slate-600">
-                {
-                  structuredPickupCount
-                }
-                /
-                {
-                  MAX_PICKUP_POINTS
-                }
-              </span>
-            </div>
-
+          <div>
+            <p className="text-sm">Buyers choose a meeting point at checkout. <strong>{structuredPickupCount}/{MAX_PICKUP_POINTS}</strong></p>
             {loading ? (
               <div className="mt-5 space-y-3">
                 {[
@@ -1168,9 +1099,9 @@ export default function Page() {
                       key={
                         point.id
                       }
-                      className="rounded-xl border border-slate-200 bg-white p-4"
+                      className="cm-place-row"
                     >
-                      <div className="flex items-start justify-between gap-4">
+                      <div className="grid gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="rounded-full bg-[#F0E2D6] px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.12em] text-[#6F2232]">
@@ -1202,7 +1133,7 @@ export default function Page() {
 
                           {point.isLegacy ? (
                             <p className="mt-3 text-xs leading-5 text-amber-700">
-                              This is your old seller pickup location. Add a new structured pickup point to start using the new checkout system.
+                              Add a pickup point to replace this default.
                             </p>
                           ) : null}
                         </div>
@@ -1253,45 +1184,7 @@ export default function Page() {
             )}
           </div>
 
-          {/*
-           * ===============================================
-           * DELIVERY
-           * ===============================================
-           */}
-
-          <div className="site-card p-5 sm:p-6">
-            <div className="flex items-start gap-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-lg">
-                🚚
-              </div>
-
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-black text-slate-950">
-                    Door delivery
-                  </h2>
-
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-[0.12em] text-slate-500">
-                    Coming soon
-                  </span>
-                </div>
-
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  Door delivery is not available yet. When CampusMart logistics goes live, buyers will be able to choose recognised hostel blocks and delivery destinations with the appropriate delivery fee.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-            <p className="text-sm font-black text-blue-950">
-              Existing orders stay safe
-            </p>
-
-            <p className="mt-1 text-xs leading-5 text-blue-800">
-              CampusMart saves a snapshot of the pickup point selected at checkout. Editing or removing a pickup point later will not change the location recorded on an existing order.
-            </p>
-          </div>
+          <p className="text-xs leading-5">Changes apply to future orders. Existing orders keep their original meeting point.</p>
         </section>
       </div>
     </PageShell>

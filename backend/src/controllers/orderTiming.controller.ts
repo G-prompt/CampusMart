@@ -1,3 +1,4 @@
+import {buyerMailEnabled,sendBuyerMail} from "../services/buyerOrderMail";
 import * as real from "../services/liveFunds";
 import {finishTest} from "../services/testOrders";
 
@@ -436,6 +437,9 @@ export async function updateVendorOrderStatusWithTiming(
           },
         });
 
+        if (changed && nextStatus===OrderStatus.confirmed && updatedOrder.paymentStatus===PaymentStatus.paid && buyerMailEnabled(updatedOrder.sandbox)){
+          await tx.buyerOrderMail.createMany({data:[{orderId,sellerId:vendorId,event:"confirmed"}],skipDuplicates:true});
+        }
         if (changed) {
           await tx.notification.create({
             data: {
@@ -563,6 +567,7 @@ export async function updateVendorOrderStatusWithTiming(
       }
     );
 
+    if(nextStatus===OrderStatus.confirmed) void sendBuyerMail();
     return res.status(200).json({
       success: true,
 

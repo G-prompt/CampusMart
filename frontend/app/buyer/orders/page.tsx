@@ -210,6 +210,7 @@ type VendorOrderGroup = {
 };
 
 type FulfillmentPortion = {
+  sellerPhone?:string|null;
   vendorId:
     string;
 
@@ -980,6 +981,10 @@ export default function Page() {
     loadOrders,
   ]);
 
+  const readyKeys=Object.entries(timings).filter(([,t])=>t.readyAt&&t.status==="confirmed").map(([key])=>key).sort().join("|");
+  useEffect(()=>{
+    for(const id of Object.keys(expandedOrders))if(expandedOrders[id])void loadFulfillmentCodes(id);
+  },[readyKeys]);
   const toggleOrder =
     (
       orderId:
@@ -1002,10 +1007,7 @@ export default function Page() {
       );
 
       if (
-        opening &&
-        !fulfillmentByOrder[
-          orderId
-        ]
+        opening
       ) {
         void loadFulfillmentCodes(
           orderId
@@ -1521,8 +1523,8 @@ export default function Page() {
                       <div className="flex items-start gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-black">
-                              {order.sandbox&&<span className="mr-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">TEST · No real delivery</span>}Order #
+                            {order.sandbox&&<small className="cm-test">Test · No real delivery</small>}
+                            <h2 className="font-black">Order #
                               {shortOrderId(
                                 order.id
                               )}
@@ -1699,6 +1701,8 @@ export default function Page() {
                                           )}
                                         </p>
 
+                                        {secureStatus==="confirmed"&&fulfillmentPortion?.sellerPhone&&
+                                          <div className="cm-call"><b>Call seller</b><a href={"tel:"+fulfillmentPortion.sellerPhone}>{fulfillmentPortion.sellerPhone}</a></div>}
                                         <div className="mt-2 text-xs">
                                           <OrderDeadline
                                             timing={timings[`${order.id}:${group.vendorId}`]}

@@ -9,7 +9,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useState,
+  useState,useRef,
 } from "react";
 
 import {
@@ -148,6 +148,7 @@ type OrderPickupPoint = {
 } | null;
 
 type VendorOrder = {
+  readyAt?: string | null;
   id:
     string;
 
@@ -746,6 +747,7 @@ export default function Page() {
       null
     );
 
+  const orderVersion=useRef(0);
   const loadOrders =
     useCallback(
       async (
@@ -772,6 +774,7 @@ export default function Page() {
           );
         }
 
+        const version=++orderVersion.current;
         const response =
           await fetch(
             `${API_URL}/api/orders/vendor`,
@@ -801,6 +804,7 @@ export default function Page() {
           );
         }
 
+        if(version!==orderVersion.current || signal?.aborted)return;
         setOrders(
           Array.isArray(
             data.orders
@@ -1412,8 +1416,10 @@ export default function Page() {
       const response=await fetch(`${API_URL}/api/orders/vendor/${orderId}/ready`, {method:"POST",headers:{Authorization:`Bearer ${token}`}});
       const data=await response.json();
       if(!response.ok || !data.success) throw Error(data.message || "Unable to mark ready.");
-      await Promise.all([loadOrders(),refreshTimings()]);
-      window.dispatchEvent(new CustomEvent("campusmart-toast",{detail:{message:"Buyer notified: ready for pickup"}}));
+      ++orderVersion.current;
+      setOrders(prev=>prev.map(o=>o.id===orderId?{...o,readyAt:data.readyAt,buyer:{...o.buyer,phone:data.phone??o.buyer.phone,secondaryPhone:data.secondaryPhone??o.buyer.secondaryPhone,phoneUnlocked:true,phoneAvailable:Boolean(data.phone||o.buyer.phone)}}:o));
+      void refreshTimings();
+      window.dispatchEvent(new CustomEvent("campusmart-toast",{detail:{message:"Marked ready for pickup"}}));
     } catch(error) {setError(error instanceof Error ? error.message : "Unable to mark ready.");}
     finally {setUpdatingOrderId(null);}
   };
@@ -1785,15 +1791,8 @@ export default function Page() {
       ) : null}
 
       <div className="flex items-center justify-between gap-3">
-        <p className="truncate text-sm text-slate-600">
-          Signed in as{" "}
-          <strong className="text-slate-950">
-            {
-              user.name
-            }
-          </strong>
-        </p>
-
+        <div><strong>{summary.orderCount} orders · {summary.itemCount} items</strong>
+          <p className="text-xs mt-1">Completed sales <b>{formatNaira(summary.revenue)}</b></p></div>
         <button
           type="button"
           disabled={
@@ -1809,58 +1808,6 @@ export default function Page() {
             : "Refresh"}
         </button>
       </div>
-
-      <section className="site-card mt-4 overflow-hidden">
-        <div className="grid grid-cols-4 divide-x divide-slate-200">
-          <div className="p-3 sm:p-4">
-            <p className="text-[9px] font-black uppercase text-slate-400">
-              Orders
-            </p>
-
-            <p className="mt-1 text-xl font-black">
-              {
-                summary.orderCount
-              }
-            </p>
-          </div>
-
-          <div className="p-3 sm:p-4">
-            <p className="text-[9px] font-black uppercase text-slate-400">
-              Awaiting
-            </p>
-
-            <p className="mt-1 text-xl font-black">
-              {
-                summary.pendingOrderCount
-              }
-            </p>
-          </div>
-
-          <div className="p-3 sm:p-4">
-            <p className="text-[9px] font-black uppercase text-slate-400">
-              Items
-            </p>
-
-            <p className="mt-1 text-xl font-black">
-              {
-                summary.itemCount
-              }
-            </p>
-          </div>
-
-          <div className="p-3 sm:p-4">
-            <p className="text-[9px] font-black uppercase text-slate-400">
-              Revenue
-            </p>
-
-            <p className="mt-1 truncate text-sm font-black sm:text-lg">
-              {formatNaira(
-                summary.revenue
-              )}
-            </p>
-          </div>
-        </div>
-      </section>
 
       {error ? (
         <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
@@ -1891,72 +1838,11 @@ export default function Page() {
       orders.length >
         0 ? (
         <>
-          <div className="mt-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="flex min-w-max gap-2">
-              {(
-                [
-                  [
-                    "all",
-                    "All",
-                  ],
-                  [
-                    "pending",
-                    "Awaiting",
-                  ],
-                  [
-                    "confirmed",
-                    "Confirmed",
-                  ],
-                  [
-                    "completed",
-                    "Completed",
-                  ],
-                  [
-                    "cancelled",
-                    "Cancelled",
-                  ],
-                ] as const
-              ).map(
-                (
-                  [
-                    value,
-                    label,
-                  ]
-                ) => (
-                  <button
-                    key={
-                      value
-                    }
-                    type="button"
-                    onClick={() =>
-                      setFilter(
-                        value
-                      )
-                    }
-                    className={`rounded-full border px-4 py-2 text-sm font-black ${
-                      filter ===
-                      value
-                        ? "border-slate-950 bg-slate-950 text-white"
-                        : "border-slate-200 bg-white text-slate-600"
-                    }`}
-                  >
-                    {
-                      label
-                    }
-
-                    <span className="ml-2 opacity-60">
-                      {
-                        statusCounts[
-                          value
-                        ]
-                      }
-                    </span>
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-
+          <label className="cm-filter">Order status
+            <select value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}>
+              {(["all","pending","confirmed","completed","cancelled"] as const).map(k=><option key={k} value={k}>{k==="all"?"All orders":statusLabel(k)} ({statusCounts[k]})</option>)}
+            </select>
+          </label>
           <section className="mt-4 space-y-3">
             {filteredOrders.map(
               (
@@ -2010,6 +1896,7 @@ export default function Page() {
                     order.id
                   ];
 
+                const ready=order.vendorStatus==="confirmed"&&order.paymentStatus==="paid"&&Boolean(order.readyAt||timings[`${order.id}:${user.id}`]?.readyAt);
                 const buyerPhoneAvailable =
                   order.buyer
                     .phoneUnlocked &&
@@ -2053,34 +1940,20 @@ export default function Page() {
                     key={
                       order.id
                     }
-                    className="site-card overflow-hidden"
+                    className="site-card cm-order overflow-hidden"
                   >
                     <div className="p-4">
                       <div className="flex items-start gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-black">
-                              {order.sandbox&&<span className="mr-2 rounded bg-amber-100 px-2 py-1 text-xs text-amber-950">TEST · No real delivery</span>}Order #
+                            {order.sandbox&&<small className="cm-test">Test · No real delivery</small>}
+                            <h2 className="font-black">Order #
                               {shortOrderId(
                                 order.id
                               )}
                             </h2>
 
-                            <StatusBadge
-                              status={
-                                order.vendorStatus
-                              }
-                            />
-
-                            <span
-                              className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-black ${paymentClasses(
-                                order.paymentStatus
-                              )}`}
-                            >
-                              {paymentLabel(
-                                order.paymentStatus
-                              )}
-                            </span>
+                            {ready?<span className="text-xs font-bold text-emerald-700">Ready for pickup</span>:<StatusBadge status={order.vendorStatus}/>}
                           </div>
 
                           <p className="mt-1 text-xs text-slate-500">
@@ -2093,12 +1966,13 @@ export default function Page() {
                             )}
                           </p>
 
+                          <p className="mt-2 text-sm font-bold">{order.items[0]?.productTitle}{order.items.length>1?" + "+(order.items.length-1)+" more":""}</p>
                           <div className="mt-2 flex items-start gap-1.5 text-xs">
                             <span className="shrink-0 font-black text-[#6E3847]">
                               Pickup:
                             </span>
 
-                            <span className="line-clamp-2 font-semibold text-slate-700">
+                            <span className="font-semibold text-slate-700">
                               {
                                 selectedPickup
                               }
@@ -2113,8 +1987,8 @@ export default function Page() {
                             )}
                           </p>
 
-                          <p className="mt-0.5 text-[10px] text-slate-400">
-                            {itemQuantity}{" "}
+                          <p className="mt-0.5 text-[11px] text-slate-500">
+                            {paymentLabel(order.paymentStatus)} · {itemQuantity}{" "}
                             {itemQuantity ===
                             1
                               ? "item"
@@ -2124,14 +1998,20 @@ export default function Page() {
                       </div>
 
                       <div className="mt-3">
-                        <OrderDeadline
+                        {(!ready||timings[`${order.id}:${user.id}`])&&<OrderDeadline
                           timing={timings[`${order.id}:${user.id}`]}
                           status={timings[`${order.id}:${user.id}`]?.status ?? order.vendorStatus}
                           now={now}
                           perspective="seller"
-                        />
+                        />}
                       </div>
 
+                      {ready&&<div aria-live="polite" className="cm-call">
+                        <b>Buyer contact</b>
+                        {buyerPhoneAvailable&&<a href={"tel:"+order.buyer.phone}>{displayPhone(order.buyer.phone)}</a>}
+                        {order.buyer.phoneUnlocked&&order.buyer.secondaryPhone&&<a href={"tel:"+order.buyer.secondaryPhone}>{displayPhone(order.buyer.secondaryPhone)} · Alternate</a>}
+                        {!buyerPhoneAvailable&&!order.buyer.secondaryPhone&&<span>No number available. Message the buyer in Details.</span>}
+                      </div>}
                       <div className="mt-3 flex flex-wrap gap-2">
                         {order.vendorStatus ===
                           "pending" &&
@@ -2156,14 +2036,11 @@ export default function Page() {
                         ) : null}
 
                         {order.vendorStatus === "confirmed" &&
-                          !timings[`${order.id}:${user.id}`]?.readyAt && order.paymentStatus === "paid" && canFulfilExistingOrders ? (
+                          !ready && order.paymentStatus === "paid" && canFulfilExistingOrders ? (
                           <button type="button" disabled={busy} onClick={() => void markReady(order.id)}
                             className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2.5 text-xs font-black text-emerald-800">
                             {busy ? "Updating..." : "Mark ready for pickup"}
                           </button>
-                        ) : null}
-                        {order.vendorStatus === "confirmed" && timings[`${order.id}:${user.id}`]?.readyAt ? (
-                          <span className="self-center text-xs font-black text-emerald-700">Ready for pickup</span>
                         ) : null}
                         {order.vendorStatus ===
                           "confirmed" &&
@@ -2271,70 +2148,9 @@ export default function Page() {
 
                     {expanded ? (
                       <div className="border-t border-slate-200">
-                        <div className="grid grid-cols-2 gap-px bg-slate-200">
-                          <div className="bg-slate-50 p-3">
-                            <p className="text-[9px] font-black uppercase text-slate-400">
-                              Buyer
-                            </p>
-
-                            <p className="mt-1 text-xs font-black sm:text-sm">
-                              {
-                                order.buyer.name
-                              }
-                            </p>
-                          </div>
-
-                          <div className="bg-slate-50 p-3">
-                            <p className="text-[9px] font-black uppercase text-slate-400">
-                              Payment
-                            </p>
-
-                            <p className="mt-1 text-xs font-black sm:text-sm">
-                              {paymentLabel(
-                                order.paymentStatus
-                              )}
-                            </p>
-                          </div>
-
-                          <div className="bg-slate-50 p-3 sm:col-span-2">
-                            <p className="text-[9px] font-black uppercase text-slate-400">
-                              Pickup
-                            </p>
-
-                            <p className="mt-1 text-xs font-black leading-5 sm:text-sm">
-                              {
-                                selectedPickup
-                              }
-                            </p>
-                          </div>
-
-                        </div>
-
-                        <div className="border-t border-slate-200 p-4">
+                        <div className="px-4 py-3">
                           <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                              <p className="text-xs font-black">
-                                Buyer communication
-                              </p>
-
-                              <p className="mt-1 text-[11px] text-slate-500">
-                                Use CampusMart messages for order coordination.
-                              </p>
-                            </div>
-
-                            <div className="flex gap-2">
-                              {buyerPhoneAvailable && order.buyer.secondaryPhone ? (
-                                <a href={`tel:${order.buyer.secondaryPhone}`} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-black">Call alternate</a>
-                              ) : null}
-                              {buyerPhoneAvailable ? (
-                                <a
-                                  href={`tel:${order.buyer.phone}`}
-                                  className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800"
-                                >
-                                  Call buyer
-                                </a>
-                              ) : null}
-
+                            <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
                                 disabled={
@@ -2354,12 +2170,6 @@ export default function Page() {
                               </button>
                             </div>
                           </div>
-
-                          <p className="mt-2 text-[10px] text-slate-400">
-                            {buyerPhoneAvailable
-                              ? `Buyer primary phone: ${displayPhone(order.buyer.phone)}${order.buyer.secondaryPhone ? ` · Secondary: ${displayPhone(order.buyer.secondaryPhone)}` : ""}`
-                              : "Direct phone access remains protected until handoff coordination is active."}
-                          </p>
 
                           {messageComposerOpen ? (
                             <form
@@ -2448,7 +2258,7 @@ export default function Page() {
                             Items
                           </h3>
 
-                          <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+                          <div className="divide-y divide-slate-100">
                             {order.items.map(
                               (
                                 item
@@ -2463,7 +2273,7 @@ export default function Page() {
                                     key={
                                       item.id
                                     }
-                                    className="flex gap-3 bg-white p-3"
+                                    className="flex gap-3 py-3"
                                   >
                                     {image ? (
                                       <img

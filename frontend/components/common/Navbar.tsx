@@ -837,7 +837,20 @@ export default function Navbar() {
 
   // Mobile: Messages already has a bottom-tab shortcut.
   // Desktop: Messages already exists in the header. Do not duplicate it.
+  const [adminEmail,setAdminEmail]=useState("");
+  useEffect(()=>{
+    setAdminEmail("");
+    const token=sessionStorage.getItem("campusmart-admin-token");
+    if(!user?.email || !token)return;
+    const controller=new AbortController();
+    fetch(API_URL+"/api/admin/auth/me",{cache:"no-store",headers:{Authorization:"Bearer "+token},signal:controller.signal})
+      .then(async response=>response.ok?response.json():null)
+      .then(data=>{if(!controller.signal.aborted&&data?.success&&data.admin?.email)
+        setAdminEmail(data.admin.email.trim().toLowerCase())}).catch(()=>{});
+    return ()=>controller.abort();
+  },[menuOpen,user?.email]);
   const secondaryLinks = [
+    ...(adminEmail && adminEmail===user?.email?.trim().toLowerCase() ? [{href:"/admin",label:"Admin panel",Icon:DashboardIcon}] : []),
     { href: "/marketplace/services", label: "Services", Icon: CategoryIcon },
     sellerNavigation,
     { href: "/buyer/orders", label: "My orders", Icon: OrdersIcon },
@@ -845,6 +858,7 @@ export default function Navbar() {
   ];
 
   const desktopDockLinks = [
+    ...(adminEmail && adminEmail===user?.email?.trim().toLowerCase() ? [{href:"/admin",label:"Admin panel",Icon:DashboardIcon}] : []),
     { href: "/marketplace", label: "Shop", Icon: HomeIcon },
     { href: "/marketplace/services", label: "Services", Icon: CategoryIcon },
     sellerNavigation,
@@ -1895,7 +1909,7 @@ export default function Navbar() {
           <CloseIcon />
         </button>
 
-        <nav className="absolute left-4 top-[82px] flex w-[min(84vw,320px)] flex-col gap-3">
+        <nav className="absolute left-4 top-[76px] max-h-[calc(100dvh-80px)] overflow-y-auto flex w-[min(84vw,320px)] flex-col gap-2 pb-2">
           {secondaryLinks.map(
             (
               item,
@@ -1927,7 +1941,7 @@ export default function Navbar() {
                     menuOpen
                       ? "floating-menu-item"
                       : "opacity-0"
-                  } cm20-drawer-panel flex items-center gap-4 rounded-[18px] border px-4 py-3.5 shadow-xl backdrop-blur-xl ${
+                  } cm20-drawer-panel flex items-center gap-4 rounded-[18px] border px-4 py-2 shadow-xl backdrop-blur-xl ${
                     active
                       ? "border-[#145d52] bg-[#eaf5ef] text-[#145d52]"
                       : "border-transparent"

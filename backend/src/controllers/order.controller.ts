@@ -232,7 +232,7 @@ export async function getBuyerFulfillmentCodes(
 
       select: {
         id: true,
-        buyerId: true,
+        buyerId: true, paymentStatus:true,
 
         items: {
           select: {
@@ -242,7 +242,7 @@ export async function getBuyerFulfillmentCodes(
             vendor: {
               select: {
                 id: true,
-                name: true,
+                name: true, phone:true,
 
                 vendorProfile: {
                   select: {
@@ -257,7 +257,7 @@ export async function getBuyerFulfillmentCodes(
         vendorFulfillments: {
           select: {
             vendorId: true,
-            codeCiphertext: true,
+            codeCiphertext: true,readyAt:true,
             verifiedAt: true,
           },
         },
@@ -314,6 +314,7 @@ export async function getBuyerFulfillmentCodes(
 
         return {
           vendorId,
+          sellerPhone: order.paymentStatus===PaymentStatus.paid && fulfilment?.readyAt && !fulfilment.verifiedAt && items.every(i=>i.status===OrderStatus.confirmed) ? vendor?.phone : null,
           sellerName:
             vendor?.vendorProfile?.businessName ||
             vendor?.name ||
@@ -396,6 +397,7 @@ export async function getVendorOrders(
           },
         },
 
+        vendorFulfillments:{where:{vendorId},select:{readyAt:true}},
         vendorPickupSelections: {
           where: {
             vendorId,
@@ -434,6 +436,7 @@ export async function getVendorOrders(
         pickupLocation,
         preferredSlot: _preferredSlot,
         secondaryPhone: _privateSecondaryPhone,
+        vendorFulfillments: fulfillmentRows,
         vendorPickupSelections: _allSelections,
         items: _allItems,
         ...rest
@@ -441,6 +444,7 @@ export async function getVendorOrders(
 
       return {
         ...rest,
+        readyAt:fulfillmentRows[0]?.readyAt??null,
         items: ownItems,
         ...sellerPickup(
           snapshot,

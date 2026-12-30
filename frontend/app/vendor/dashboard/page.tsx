@@ -1,4 +1,5 @@
 "use client";
+import {Icon} from "@/components/common/ShopTools";
 
 import Link from "next/link";
 
@@ -1039,39 +1040,20 @@ export default function Page() {
       }
 
       <PageShell
-        title="Vendor dashboard"
-        description="Manage your campus shop, listings, orders and pickup points."
+        title={user.businessName || user.name}
+        description="Seller dashboard"
+        actions={<Link className="cm-settings" aria-label="Shop settings and logo" href="/vendor/settings"><Icon name="gear"/></Link>}
       >
-        <div className="mb-5 flex flex-wrap gap-2">
-          {canSell ? (
-            <Link
-              href="/vendor/add-listing"
-              className="rounded-[10px] bg-accent-400 px-4 py-2.5 text-sm font-black text-black transition hover:bg-accent-500"
-            >
-              + Add product
-            </Link>
-          ) : (
-            <Link
-              href={
-                setupAction.href
-              }
-              className="rounded-[10px] bg-amber-100 px-4 py-2.5 text-sm font-black text-amber-950"
-            >
-              {
-                setupAction.buttonLabel
-              }
-            </Link>
-          )}
-          <Link href="/vendor/settings" className="rounded-[10px] border border-slate-200 px-4 py-2.5 text-sm font-bold">Shop logo</Link>
-
-          <Link
-            href="/marketplace"
-            className="rounded-[10px] border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-400"
-          >
-            View marketplace
-          </Link>
+        {error && <p role="alert" className="mb-3 text-sm font-bold text-red-600">{error}</p>}
+        <section className="cm-sales">
+          <div><span>Completed sales</span>{canSell&&!loading&&<small>Shop active</small>}</div>
+          <strong>{loading||error?"—":formatNaira(stats.revenue)}</strong>
+          <p>{loading||error?"Checking orders…":stats.orderCount+" orders · "+stats.itemCount+" items ordered"}</p>
+        </section>
+        <div className="cm-actions">
+          <Link href={canSell?"/vendor/add-listing":setupAction.href}><Icon name="plus"/>{canSell?"Add product":setupAction.buttonLabel}</Link>
+          <Link href={"/seller/"+user.id}><Icon name="bag"/>View shop</Link>
         </div>
-
         {!loading &&
         eligibility &&
         !canSell ? (
@@ -1168,129 +1150,10 @@ export default function Page() {
           </section>
         ) : null}
 
-        <section className="site-card overflow-hidden">
-          <div className="p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
-                  Seller account
-                </p>
-
-                <h2 className="mt-1.5 text-2xl font-black tracking-tight text-slate-950">
-                  Welcome,{" "}
-                  {
-                    user.name
-                  }
-                </h2>
-
-                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
-                  {loading
-                    ? "Checking your seller account..."
-                    : canSell
-                      ? "Your shop is active. Use the seller tools above to manage your CampusMart business."
-                      : "Your dashboard and existing history remain available while you finish seller setup."}
-                </p>
-              </div>
-
-              {!loading &&
-              canSell ? (
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-black text-emerald-700">
-                  Active seller
-                </span>
-              ) : null}
-            </div>
-
-            {error ? (
-              <p className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-xs font-semibold text-red-600">
-                {
-                  error
-                }
-              </p>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-2 border-t border-slate-200 bg-slate-50/60 sm:grid-cols-4">
-            <Link
-              href="/vendor/listings"
-              className="cmx-vendor-kpi border-b border-r border-slate-200 p-4 transition sm:border-b-0"
-            >
-              <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
-                Listings
-              </p>
-
-              <p className="mt-1 text-xl font-black text-slate-950">
-                {loading
-                  ? "—"
-                  : stats.listingCount}
-              </p>
-
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                Open my listings ↗
-              </p>
-            </Link>
-
-            <Link
-              href="/vendor/orders"
-              className="cmx-vendor-kpi border-b border-slate-200 p-4 transition sm:border-b-0 sm:border-r"
-            >
-              <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
-                Orders
-              </p>
-
-              <p className="mt-1 text-xl font-black text-slate-950">
-                {loading
-                  ? "—"
-                  : stats.orderCount}
-              </p>
-
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                {
-                  stats.itemCount
-                }{" "}
-                items ordered · View orders ↗
-              </p>
-            </Link>
-
-            <Link
-              href="/vendor/orders"
-              className="cmx-vendor-kpi border-r border-slate-200 p-4 transition"
-            >
-              <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
-                Awaiting
-              </p>
-
-              <p className="mt-1 text-xl font-black text-slate-950">
-                {loading
-                  ? "—"
-                  : stats.pendingOrderCount}
-              </p>
-
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                Need response · Review ↗
-              </p>
-            </Link>
-
-            <Link
-              href="/vendor/orders"
-              className="cmx-vendor-kpi p-4 transition"
-            >
-              <p className="text-[9px] font-black uppercase tracking-[0.15em] text-slate-400">
-                Revenue
-              </p>
-
-              <p className="mt-1 text-lg font-black text-slate-950">
-                {loading
-                  ? "—"
-                  : formatNaira(
-                      stats.revenue
-                    )}
-              </p>
-
-              <p className="mt-0.5 text-[10px] text-slate-500">
-                Paid + completed · Details ↗
-              </p>
-            </Link>
-          </div>
+        <section className="cm-tools">
+          <Link href="/vendor/orders"><Icon name="box"/><span>Orders<small>{loading||error?"Review orders":stats.pendingOrderCount?stats.pendingOrderCount+" awaiting confirmation":"No orders awaiting confirmation"}</small></span><Icon name="next"/></Link>
+          <Link href="/vendor/listings"><Icon name="bag"/><span>Listings<small>{loading||error?"Manage products":stats.listingCount+" total"}</small></span><Icon name="next"/></Link>
+          <Link href="/vendor/pickup-points"><Icon name="pin"/><span>Pickup points<small>Manage where buyers meet you</small></span><Icon name="next"/></Link>
         </section>
       </PageShell>
     </>

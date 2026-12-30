@@ -1284,3 +1284,16 @@ model ShopBanner {
  label String
  href String
 }
+
+model BuyerOrderMail {
+  id String @id @default(uuid())
+  orderId String
+  sellerId String
+  event String
+  createdAt DateTime @default(now())
+  nextAt DateTime @default(now())
+  attempts Int @default(0)
+  status String @default("queued")
+  @@unique([orderId,sellerId,event])
+  @@index([status,nextAt])
+}
