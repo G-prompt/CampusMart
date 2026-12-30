@@ -1,5 +1,6 @@
+import { invitation } from "../services/adminInvites";
 import { Router } from "express";
-import bcrypt from "bcryptjs";
+
 import { prisma } from "../lib/prisma";
 import {
   requireAdmin,
@@ -9,6 +10,7 @@ import {
 import { modules } from "../services/adminGrants";
 const router = Router();
 const select = {
+  inviteExpiresAt: true,
   id: true,
   name: true,
   email: true,
@@ -26,62 +28,90 @@ router.get("/", async (_, res) =>
   }),
 );
 router.post("/", async (req: AuthenticatedAdminRequest, res) => {
-  const { id, active, grants, password } = req.body || {};
-  const email = String(req.body?.email || "")
+  const { id, active, grants, action } = req.body || {};
+  const name = String(req.body?.name || "").trim(),
+    email = String(req.body?.email || "")
       .trim()
-      .toLowerCase(),
-    name = String(req.body?.name || "").trim();
-  if (
-    (id !== undefined && typeof id !== "string") ||
-    typeof active !== "boolean" ||
-    !Array.isArray(grants) ||
-    !grants.every((g) => modules.includes(g)) ||
-    (active && !grants.length)
-  )
-    return res.status(400).json({ message: "Select the allowed modules." });
+      .toLowerCase();
+  if (id !== undefined && (typeof id !== "string" || !id))
+    return res.status(400).json({ message: "Invalid account." });
+  if (req.body?.password !== undefined)
+    return res
+      .status(400)
+      .json({ message: "Refresh the page. Passwords are set by invitees." });
+  const inviting = !id || action === "resend",
+    cancel = action === "cancel";
   if (
     !id &&
-    (!/^\S+@\S+\.\S+$/.test(email) ||
+    (action ||
       !name ||
       name.length > 100 ||
-      typeof password !== "string" ||
-      password.trim().length < 14 ||
-      Buffer.byteLength(password) > 72)
+      email.length > 254 ||
+      !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email))
   )
     return res
       .status(400)
+      .json({ message: "Enter a name and one valid work email." });
+  if (
+    !cancel &&
+    (!Array.isArray(grants) ||
+      !grants.every((g) => modules.includes(g)) ||
+      ((inviting || active) && !grants.length) ||
+      (!inviting && typeof active !== "boolean"))
+  )
+    return res.status(400).json({ message: "Select the allowed sections." });
+  const mail = inviting ? invitation() : null;
+  if (inviting && !mail)
+    return res
+      .status(503)
       .json({
         message:
-          "Enter a valid name, email and a unique password of 14 to 72 bytes.",
+          "Configure ADMIN_INVITE_ORIGIN, RESEND_API_KEY and ADMIN_INVITE_FROM on the backend.",
       });
-  const hash = id ? "" : await bcrypt.hash(password, 12);
   try {
-    await prisma.$transaction(async (tx) => {
-      const data = {
-        active,
-        scoped: true,
-        grants: [...new Set<string>(grants)],
-      };
+    const result = await prisma.$transaction(async (tx) => {
       const before = id
         ? await tx.admin.findUnique({ where: { id }, select })
         : null;
       if (
         id &&
-        (!before || before.role === "super_admin" || id === req.admin!.id)
+        (!before ||
+          before.role === "super_admin" ||
+          id === req.admin!.id ||
+          Boolean(before.inviteExpiresAt) !== (inviting || cancel))
       )
         throw Error();
-      const staff = id
+      const permissions = cancel
+        ? {}
+        : { grants: [...new Set<string>(grants)] };
+      const data = mail
+        ? mail.data
+        : cancel
+          ? { active: false, inviteDigest: null, inviteExpiresAt: new Date(0) }
+          : { active };
+      const staff = before
         ? await tx.admin.update({
-            where: { id, role: { not: "super_admin" } },
-            data: { ...data, role: "technical_admin" },
+            where: {
+              id: before.id,
+              role: { not: "super_admin" },
+              inviteExpiresAt: before.inviteExpiresAt,
+            },
+            data: {
+              ...permissions,
+              ...data,
+              scoped: true,
+              role: "technical_admin",
+            },
             select,
           })
         : await tx.admin.create({
             data: {
               name,
               email,
-              ...data,
-              passwordHash: hash,
+              ...permissions,
+              ...mail!.data,
+              scoped: true,
+              passwordHash: "!pending",
               role: "technical_admin",
               createdByAdminId: req.admin!.id,
             },
@@ -92,17 +122,43 @@ router.post("/", async (req: AuthenticatedAdminRequest, res) => {
           actorAdminId: req.admin!.id,
           targetType: "Admin",
           targetId: staff.id,
-          action: id ? "edit_staff" : "create_staff",
+          action: cancel
+            ? "cancel_invite"
+            : inviting
+              ? id
+                ? "resend_invite"
+                : "invite_staff"
+              : "edit_staff",
           beforeState: JSON.stringify(before),
           afterState: JSON.stringify(staff),
         },
       });
+      return staff;
     });
+    if (mail) {
+      try {
+        await mail.send(result.email);
+      } catch {
+        await prisma.admin.updateMany({
+          where: { id: result.id, inviteDigest: mail.data.inviteDigest },
+          data: { inviteDigest: null, inviteExpiresAt: new Date(0) },
+        });
+        return res
+          .status(502)
+          .json({
+            message:
+              "Email delivery failed. The account is inactive. Check Resend and choose Resend invitation.",
+          });
+      }
+    }
     return res.json({ success: true });
   } catch {
     return res
       .status(409)
-      .json({ message: "Check for a duplicate email or protected account." });
+      .json({
+        message:
+          "Cannot update this account. Check for an existing email or refresh the staff list.",
+      });
   }
 });
 export default router;

@@ -87,15 +87,64 @@ async function run() {
     return status >= 400 ? text : JSON.parse(text);
   };
   const email = "staff" + id + "@example.invalid";
-  await api("admin/staff", {
-    name: "Staff",
-    email,
-    active: true,
-    password: secret(),
-    grants: ["finance"],
-  });
+  process.env.ADMIN_INVITE_ORIGIN = "https://example.invalid";
+  const network = global.fetch,
+    inbox = [];
+  global.fetch = async (url, opt) => {
+    if (url !== "https://api.resend.com/emails") return network(url, opt);
+    inbox.push(JSON.parse(opt.body));
+    return Response.json({ id });
+  };
+  const invite = { name: "Staff", email, grants: ["finance"] };
+  await api("admin/staff", { ...invite, password: secret() }, admin.id, 400);
+  await api("admin/staff", invite);
   const staff = (await api("admin/staff")).admins.find(
     (a) => a.email === email,
+  );
+  assert(!staff.active && staff.inviteExpiresAt && !staff.inviteDigest);
+  const read = () => inbox.at(-1).text.match(/accept#([a-f0-9]{64})/)[1];
+  const first = read(),
+    password = secret();
+  const accept = (token, status) =>
+    api("admin/auth/accept-invite", { token, password }, admin.id, status);
+  await api("admin/staff", { id: staff.id, action: "cancel" });
+  await accept(first, 400);
+  const resend = () =>
+    api("admin/staff", { id: staff.id, action: "resend", grants: ["finance"] });
+  await resend();
+  const second = read();
+  await resend();
+  await accept(second, 400);
+  await p.admin.update({
+    where: { id: staff.id },
+    data: { inviteExpiresAt: new Date(1) },
+  });
+  await accept(read(), 400);
+  await resend();
+  const valid = read();
+  await api(
+    "admin/auth/accept-invite",
+    { token: valid, password: "short" },
+    admin.id,
+    400,
+  );
+  await accept(valid, 200);
+  await accept(valid, 400);
+  await api(
+    "admin/staff",
+    { id: staff.id, action: "resend", grants: ["finance"] },
+    admin.id,
+    409,
+  );
+  const activated = await p.admin.findUnique({ where: { id: staff.id } });
+  assert(
+    activated.active &&
+      !activated.inviteDigest &&
+      (await bcrypt.compare(password, activated.passwordHash)),
+  );
+  global.fetch = network;
+  console.log(
+    "PASS invite delivery (mock), cancellation, resend, expiry, password setup and replay protection",
   );
   assert.equal((await api("admin/auth/me", null, staff.id)).admin.scoped, true);
   for (const path of ["staff", "operations/orders", "sponsored"])
@@ -124,7 +173,7 @@ async function run() {
           businessName: "Bari Wears " + id,
           businessDescription: "Apparel",
           pickupLocation: "Campus",
-          shopLogo: "https://example.invalid/logo",
+          adImage: "https://example.invalid/old-photo",
         },
       },
     },
@@ -154,6 +203,18 @@ async function run() {
   );
   await api(shop, { action: "promote" });
   assert.equal((await api("sponsored")).shops[0].userId, s);
+  assert.equal(
+    (await api("sponsored")).shops[0].shopLogo,
+    "/campusmart-logo.webp",
+  );
+  await p.vendorProfile.update({
+    where: { userId: s },
+    data: { shopLogo: "https://example.invalid/logo" },
+  });
+  assert.equal(
+    (await api("sponsored")).shops[0].shopLogo,
+    "https://example.invalid/logo",
+  );
   await api(shop, { action: "remove" });
   assert(!(await api("sponsored")).shops.some((a) => a.userId === s));
   console.log(

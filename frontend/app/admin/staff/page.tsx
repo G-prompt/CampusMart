@@ -7,6 +7,7 @@ type Staff = {
   name: string;
   email: string;
   active: boolean;
+  inviteExpiresAt: string | null;
   role: string;
   scoped: boolean;
   grants: string[];
@@ -83,11 +84,17 @@ export default function Page() {
                   <strong>{a.name}</strong>
                   <p className="text-xs">{a.email}</p>
                   <p className="text-xs text-slate-500">
-                    {!a.active
-                      ? "Disabled"
-                      : a.scoped
-                        ? a.grants.length + " sections"
-                        : a.role.replace(/_/g, " ")}
+                    {a.inviteExpiresAt
+                      ? Date.parse(a.inviteExpiresAt) === 0
+                        ? "Invite inactive"
+                        : Date.parse(a.inviteExpiresAt) < Date.now()
+                          ? "Invite expired"
+                          : "Invitation pending"
+                      : !a.active
+                        ? "Disabled"
+                        : a.scoped
+                          ? a.grants.length + " sections"
+                          : a.role.replace(/_/g, " ")}
                   </p>
                 </button>
               ))}
@@ -107,17 +114,22 @@ export default function Page() {
                       id: current?.id,
                       name: f.get("name"),
                       email: f.get("email"),
-                      password: f.get("password"),
+                      action: current?.inviteExpiresAt ? "resend" : undefined,
                       grants: f.getAll("grants"),
                       active: f.has("active"),
                     }),
                   );
                   edit(undefined);
                   reset((v) => v + 1);
-                  say("Access saved.");
+                  say(
+                    !current || current.inviteExpiresAt
+                      ? "Invitation sent. The link expires in 24 hours."
+                      : "Access saved.",
+                  );
                   await load();
                 } catch (e) {
                   say(String(e));
+                  await load();
                 } finally {
                   lock(false);
                 }
@@ -139,16 +151,10 @@ export default function Page() {
                     className={field}
                     placeholder="Work email"
                   />
-                  <input
-                    type="password"
-                    required
-                    minLength={14}
-                    maxLength={72}
-                    autoComplete="new-password"
-                    name="password"
-                    className={field}
-                    placeholder="Unique password · 14+ characters"
-                  />
+                  <p className="text-sm text-slate-600">
+                    We’ll email a one-time link to set their password. Access
+                    starts after they accept. The link expires in 24 hours.
+                  </p>
                 </div>
               ) : (
                 !current.scoped && (
@@ -172,16 +178,61 @@ export default function Page() {
                   </label>
                 ))}
               </fieldset>
-              <label className="block text-sm border-t pt-3">
-                <input
-                  type="checkbox"
-                  name="active"
-                  defaultChecked={current?.active ?? true}
-                />{" "}
-                Active account
-              </label>
+              {current && !current.inviteExpiresAt && (
+                <label className="block text-sm border-t pt-3">
+                  <input
+                    type="checkbox"
+                    name="active"
+                    defaultChecked={current?.active ?? true}
+                  />{" "}
+                  Active account
+                </label>
+              )}
+              {current?.inviteExpiresAt && (
+                <div className="text-sm">
+                  <p>{current.email}</p>
+                  <p>
+                    Resending replaces the previous link and uses the
+                    permissions selected above.
+                  </p>
+                  {Date.parse(current.inviteExpiresAt) > Date.now() && (
+                    <button
+                      disabled={busy}
+                      type="button"
+                      className={btn + " mt-2"}
+                      onClick={async () => {
+                        lock(true);
+                        try {
+                          await adminApi(
+                            "staff",
+                            JSON.stringify({
+                              id: current.id,
+                              action: "cancel",
+                            }),
+                          );
+                          edit(undefined);
+                          say("Invitation cancelled.");
+                          await load();
+                        } catch (e) {
+                          say(String(e));
+                        } finally {
+                          lock(false);
+                        }
+                      }}
+                    >
+                      Cancel invitation
+                    </button>
+                  )}
+                </div>
+              )}
               <button disabled={busy} className={primary}>
-                {busy ? "Saving…" : current ? "Save access" : "Create admin"}
+                {busy
+                  ? "Saving…"
+                  : current?.inviteExpiresAt
+                    ? "Resend invitation"
+                    : current
+                      ? "Save access"
+                      : "Send invitation"}
               </button>
             </form>
           </div>

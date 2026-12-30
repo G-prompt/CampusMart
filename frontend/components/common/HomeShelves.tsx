@@ -59,12 +59,20 @@ export function SponsoredShops() {
             >
               {s.shopLogo ? (
                 <img
-                  className="h-full w-full rounded-full object-cover"
+                  className="h-full w-full rounded-full object-contain bg-white"
                   src={s.shopLogo}
+                  onError={(e) => {
+                    if (!e.currentTarget.src.endsWith("/campusmart-logo.webp"))
+                      e.currentTarget.src = "/campusmart-logo.webp";
+                  }}
                   alt=""
                 />
               ) : (
-                s.businessName[0]
+                <img
+                  src="/campusmart-logo.webp"
+                  alt=""
+                  className="h-full w-full rounded-full object-contain bg-white"
+                />
               )}
             </div>
             <strong>{s.businessName}</strong>

@@ -1666,7 +1666,7 @@ export default function Navbar() {
   return (
     <>
       <header className="campusmart-topbar cm20-header fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl">
-        <div className="grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2 sm:min-h-[64px] sm:px-6 lg:min-h-[78px] lg:gap-5 lg:px-8">
+        <div data-account={user?"true":"false"} className="cm-account-row grid min-h-[60px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-2 sm:min-h-[64px] sm:px-6 lg:min-h-[78px] lg:gap-5 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <button type="button" onClick={() => {
               setSearchOpen(false); setNotificationsOpen(false); setMenuOpen(true);
@@ -1703,9 +1703,9 @@ export default function Navbar() {
             <Link href="/marketplace/favourites" className="cm20-icon relative hidden lg:inline-flex" aria-label="Saved listings"><NavHeartIcon className="h-5 w-5"/><CountBadge count={savedCount}/></Link>
             <Link href="/cart" className="cm20-icon relative hidden lg:inline-flex" aria-label="Shopping bag"><CartIcon/><CountBadge count={itemCount}/></Link>
             {user ? (
-              <div className="cm20-account hidden lg:inline-flex">
+              <div className="cm20-account inline-flex">
                 <Link href="/profile" className="cm20-account-avatar" aria-label="Open profile">{user.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : <UserIcon className="h-5 w-5" />}</Link>
-                <div className="cmx-account-label"><Link href="/profile" className="max-w-[112px] truncate text-xs font-extrabold">{displayName}</Link><WalletBalance variant="header" /></div>
+                <div className="cmx-account-label"><Link href="/profile" className="max-w-[112px] truncate text-xs font-extrabold">{displayName}</Link><WalletBalance key={user.id} variant="header" /></div>
               </div>
             ) : (
               <button type="button" onClick={() => openAuth("login", "client")} className="cm20-pill-button hidden lg:inline-flex">Sign up / Login</button>

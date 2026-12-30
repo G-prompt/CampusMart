@@ -665,3 +665,82 @@
 .cm-shop:has(.cm-list) .cm-choices > div svg {
   display: none;
 }
+
+/* Keep the account and wallet in the fixed navigation on phones. */
+@media (max-width: 1023px) {
+  .cm20-header .cm-account-row[data-account="true"] {
+    grid-template-columns: auto 1fr auto;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .cm-account-row[data-account="true"] .cm20-original-brand {
+    justify-self: start;
+    font-size: 14px;
+    gap: 4px;
+  }
+  .cm-account-row[data-account="true"] .cm20-account {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px 3px 3px;
+    margin-left: 3px;
+    border-radius: 18px;
+  }
+  .cm-account-row .cm20-account-avatar {
+    width: 27px;
+    height: 27px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .cm-account-row .cmx-account-label {
+    display: grid;
+    line-height: 1.15;
+  }
+  .cm-account-row .cmx-account-label > a {
+    max-width: 98px;
+    font-size: 10px;
+  }
+  .cm-account-row .cmx-balance-header .cmx-balance-copy strong {
+    font-size: 10px;
+    max-width: none;
+  }
+  .cm-account-row .cmx-balance-eye {
+    min-height: 26px;
+    min-width: 22px;
+  }
+  .cm-account-row[data-account="true"] :is(.cm20-icon, .cm20-theme-toggle) {
+    width: 32px;
+    height: 34px;
+    min-width: 0;
+    padding: 4px;
+  }
+}
+@media (max-width: 383px) {
+  .cm-account-row[data-account="true"] .cm20-original-brand span {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .cm-account-row[data-account="true"] .cm20-account-avatar {
+    display: none;
+  }
+}
+@media (min-width: 384px) and (max-width: 425px) {
+  .cm-account-row[data-account="true"] .cm20-original-brand {
+    font-size: 12px;
+  }
+  .cm-account-row[data-account="true"] .cm20-original-brand img {
+    width: 27px;
+    height: 27px;
+  }
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .cm20-header .cm-account-row[data-account="true"] {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    padding-inline: 22px;
+    gap: 24px;
+  }
+  .cm-account-row[data-account="true"] .cm20-original-brand {
+    font-size: 22px;
+  }
+}

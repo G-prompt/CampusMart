@@ -1,5 +1,5 @@
 "use client";
-import Banners from "@/components/admin/Banners"
+import Banners from "@/components/admin/Banners";
 import { useState, useEffect } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import { adminApi, btn, field, primary } from "@/components/admin/controls";
@@ -41,7 +41,10 @@ export default function Page() {
     lock(true);
     data.set("action", remove ? "remove" : "promote");
     try {
-      await adminApi("sponsored/" + s.userId, data);
+      await adminApi(
+        "sponsored/" + s.userId,
+        JSON.stringify({ action: data.get("action") }),
+      );
       q("");
       await load(
         "",
@@ -57,10 +60,10 @@ export default function Page() {
     <AdminShell title="Sponsored">
       <main className="mx-auto max-w-5xl p-5 space-y-4">
         <h1 className="text-2xl font-black">CampusMart Sponsored</h1>
-        <Banners/>
+        <Banners />
         <p className="text-sm">
           Search an existing shop to promote it. Its logo is used automatically.
-          For shops without a logo, add a JPG, PNG or WebP up to 5 MB.
+          Shops without a logo display the CampusMart logo.
         </p>
         <form
           className="flex flex-wrap gap-2"
@@ -110,13 +113,15 @@ export default function Page() {
             }}
           >
             {!active && <strong>{i + 1}</strong>}
-            {(s.shopLogo || s.adImage) && (
-              <img
-                src={s.shopLogo || s.adImage}
-                className="h-16 w-16 rounded-xl object-contain"
-                alt=""
-              />
-            )}
+            <img
+              src={s.shopLogo || "/campusmart-logo.webp"}
+              onError={(e) => {
+                if (!e.currentTarget.src.endsWith("/campusmart-logo.webp"))
+                  e.currentTarget.src = "/campusmart-logo.webp";
+              }}
+              className="h-16 w-16 rounded-full object-contain bg-white"
+              alt=""
+            />
             <div className="flex-1">
               <strong>{s.businessName}</strong>
               <p className="text-xs text-slate-600">
@@ -124,16 +129,6 @@ export default function Page() {
                 {!s.eligible ? "· Hidden – no eligible listing" : ""}
               </p>
             </div>
-            {!s.shopLogo && (
-              <input
-                type="file"
-                aria-label={"Image for " + s.businessName}
-                className="w-52 text-xs"
-                name="image"
-                required={!s.adImage}
-                accept="image/jpeg,image/png,image/webp"
-              />
-            )}
             <button disabled={busy || !s.eligible} className={primary}>
               Move to front
             </button>

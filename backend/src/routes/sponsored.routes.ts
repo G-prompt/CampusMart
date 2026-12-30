@@ -61,7 +61,9 @@ async function shops(q: string, admin: boolean) {
         !!user.products.length && eligible.get(r.userId)?.canSell === true,
     }))
     .filter((r) => admin || r.eligible)
-    .map((r) => (admin ? r : { ...r, shopLogo: r.shopLogo || r.adImage }));
+    .map((r) =>
+      admin ? r : { ...r, shopLogo: r.shopLogo || "/campusmart-logo.webp" },
+    );
 }
 publicAds.get("/", async (_, res) =>
   res.json({ success: true, shops: await shops("", false) }),
@@ -180,13 +182,11 @@ ads.post(
       });
       return res.json({ success: true });
     } catch {
-      return res
-        .status(storing ? 422 : 500)
-        .json({
-          message: storing
-            ? "Could not upload the image. Check the file and Cloudinary configuration."
-            : "Could not save the placement. Check the banner migration and database permissions.",
-        });
+      return res.status(storing ? 422 : 500).json({
+        message: storing
+          ? "Could not upload the image. Check the file and Cloudinary configuration."
+          : "Could not save the placement. Check the banner migration and database permissions.",
+      });
     }
   },
 );
@@ -201,59 +201,43 @@ ads.get("/", async (req, res) =>
     ),
   }),
 );
-ads.post(
-  "/:id",
-  (req, res, next) =>
-    productImageUpload.single("image")(req, res, (e) => {
-      if (e)
-        res
-          .status(400)
-          .json({ message: "Use one JPG, PNG or WebP up to 5 MB." });
-      else next();
-    }),
-  async (req: AuthenticatedAdminRequest, res: Response) => {
-    const userId = String(req.params.id),
-      action = req.body?.action;
-    const shop = await p.vendorProfile.findUnique({
-      where: { userId },
-      select,
+ads.post("/:id", async (req: AuthenticatedAdminRequest, res: Response) => {
+  const userId = String(req.params.id),
+    action = req.body?.action;
+  const shop = await p.vendorProfile.findUnique({
+    where: { userId },
+    select,
+  });
+  if (!shop || !["promote", "remove"].includes(action))
+    return res.sendStatus(400);
+  const remove = action === "remove";
+  if (
+    !remove &&
+    (!shop.user.products.length ||
+      !(await getSellerEligibilityMap([userId])).get(userId)?.canSell)
+  )
+    return res.status(400).json({
+      message: "Shop must have active listings and selling access.",
     });
-    if (!shop || !["promote", "remove"].includes(action))
-      return res.sendStatus(400);
-    const remove = action === "remove";
-    if (
-      !remove &&
-      (!shop.user.products.length ||
-        !(await getSellerEligibilityMap([userId])).get(userId)?.canSell)
-    )
-      return res.status(400).json({
-        message: "Shop must have active listings and selling access.",
-      });
-    try {
-      const image = !remove && req.file ? await upload(req.file) : shop.adImage;
-      if (!remove && !image && !shop.shopLogo)
-        return res
-          .status(400)
-          .json({ message: "Select an image for this shop." });
-      await p.$transaction([
-        p.vendorProfile.update({
-          where: { userId },
-          data: { adImage: image, promotedAt: remove ? null : new Date() },
-        }),
-        p.adminAuditLog.create({
-          data: {
-            actorAdminId: req.admin!.id,
-            action: "sponsor_" + action,
-            targetType: "VendorProfile",
-            targetId: shop.userId,
-          },
-        }),
-      ]);
-      return res.json({ success: true });
-    } catch {
-      return res.status(400).json({
-        message: "Cannot update the placement. Check image format and storage.",
-      });
-    }
-  },
-);
+  try {
+    await p.$transaction([
+      p.vendorProfile.update({
+        where: { userId },
+        data: { promotedAt: remove ? null : new Date() },
+      }),
+      p.adminAuditLog.create({
+        data: {
+          actorAdminId: req.admin!.id,
+          action: "sponsor_" + action,
+          targetType: "VendorProfile",
+          targetId: shop.userId,
+        },
+      }),
+    ]);
+    return res.json({ success: true });
+  } catch {
+    return res.status(400).json({
+      message: "Cannot update the placement. Check image format and storage.",
+    });
+  }
+});

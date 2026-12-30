@@ -367,6 +367,8 @@ model User {
 }
 
 model Admin {
+  inviteDigest String? @unique
+  inviteExpiresAt DateTime?
   scoped Boolean @default(false)
   grants String[] @default([])
   id String @id @default(uuid())
