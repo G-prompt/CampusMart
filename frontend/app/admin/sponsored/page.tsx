@@ -66,7 +66,7 @@ export default function Page() {
           Shops without a logo display the CampusMart logo.
         </p>
         <form
-          className="flex flex-wrap gap-2"
+          className="cmx-find flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void load(query.trim());
@@ -106,7 +106,7 @@ export default function Page() {
         {shops.map((s, i) => (
           <form
             key={s.userId}
-            className="flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4"
+            className="cmx-shop flex flex-wrap items-center gap-4 rounded-xl border bg-white p-4"
             onSubmit={(e) => {
               e.preventDefault();
               void save(s, new FormData(e.currentTarget));

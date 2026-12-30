@@ -997,7 +997,7 @@ export default function VerificationCasePage() {
                   </p>
 
                   <div className="mt-3 flex flex-wrap items-center gap-3">
-                    <h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+                    <p className="w-full text-xs text-slate-600">Check the name, campus, matric number and current enrolment. Request clearer evidence if anything is missing. Record the reason for your decision.</p><h2 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
                       {
                         appeal.submittedName
                       }

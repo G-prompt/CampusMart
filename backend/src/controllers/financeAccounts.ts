@@ -3,7 +3,8 @@ import { prisma as p } from "../lib/prisma";
 import { mode } from "../services/mode";
 export async function accounts(req: Request, res: Response) {
   const sandbox = mode() === "sandbox",
-    s = String(req.query.search || "")
+    exact = String(req.query.account || "").trim(),
+    s = String(exact || req.query.search || "")
       .trim()
       .slice(0, 90);
   if (!s) return res.json({ success: true, accounts: [], sandbox });
@@ -11,7 +12,7 @@ export async function accounts(req: Request, res: Response) {
   const accounts = await p.$transaction(
     async (tx) => {
       const users = await tx.user.findMany({
-        where: {
+        where: exact ? {id:exact} : {
           OR: [
             { id: s },
             { name: q },

@@ -1,0 +1,175 @@
+[
+  {
+    "name": "Waziri Umaru Federal Polytechnic",
+    "url": "https://wufpbk.edu.ng/registration/student_file/accountcreation.php",
+    "examples": [
+      "NCS/01/23"
+    ]
+  },
+  {
+    "name": "Rivers State University",
+    "url": "https://www.rsu.edu.ng/rsualumni/sign-up/",
+    "examples": [
+      "DE.2021/12345"
+    ]
+  },
+  {
+    "name": "Al Hikmah University",
+    "url": "https://www.ecampus.alhikmahuniversity.edu.ng/registration-instructions",
+    "examples": [
+      "19/01MCM123"
+    ]
+  },
+  {
+    "name": "Federal University of Lafia",
+    "url": "https://studenthub.fulafia.edu.ng/signup",
+    "examples": [
+      "2024/BM/MBB/0123"
+    ]
+  },
+  {
+    "name": "Catholic Institute of West Africa",
+    "url": "https://www.ciwa.edu.ng/undergraduate/",
+    "examples": [
+      "PG/STL/90/12BIB"
+    ]
+  },
+  {
+    "name": "Babcock University",
+    "url": "https://support.babcock.edu.ng/doc/umis/umis-password-reset-guide",
+    "examples": [
+      "15/1234"
+    ]
+  },
+  {
+    "name": "University of Nigeria Nsukka",
+    "url": "https://www.unn.edu.ng/login-details-for-gs-moodle-platform/",
+    "examples": [
+      "2016/123456"
+    ]
+  },
+  {
+    "name": "Caleb University",
+    "url": "https://library.calebuniversity.edu.ng/support/a/portal-sign-in",
+    "examples": [
+      "26/12345"
+    ]
+  },
+  {
+    "name": "Nnamdi Azikiwe University",
+    "url": "https://records.unizik.edu.ng/Content/NAU_Transcript_Application.pdf#page=5",
+    "examples": [
+      "2010123456"
+    ]
+  },
+  {
+    "name": "Bingham University",
+    "url": "https://www.binghamuni.edu.ng/courses/GuideForRegistration20112012.pdf#page=2",
+    "examples": [
+      "BHU/10/04/05/1234"
+    ]
+  },
+  {
+    "name": "Yaba College of Technology",
+    "url": "https://portal.yabatech.edu.ng/codfelstart/steps.pdf#page=3",
+    "examples": [
+      "D/ND/23/3710123"
+    ]
+  },
+  {
+    "name": "Federal Polytechnic Ekowe",
+    "url": "https://admission.federalpolyekowe.edu.ng/public/",
+    "examples": [
+      "FPE/ND/CSC/2026/0123",
+      "FPE/HND/CSC/2026/0123"
+    ]
+  },
+  {
+    "name": "Olusegun Agagu University",
+    "url": "https://folio.oaustech.edu.ng/register-user",
+    "examples": [
+      "CSC/24/123",
+      "CSC/DE/24/123",
+      "CSC/24/DE/123",
+      "123456789"
+    ]
+  },
+  {
+    "name": "Federal University Oye Ekiti",
+    "url": "https://ecampus.fuoye.edu.ng/regsteps.php",
+    "examples": [
+      "CSC/2017/1234"
+    ]
+  },
+  {
+    "name": "University of Lagos",
+    "url": "https://idschedule.unilag.edu.ng/",
+    "examples": [
+      "123456789"
+    ]
+  },
+  {
+    "name": "Immanuel College",
+    "url": "https://ecampus.immanuelcollege.edu.ng/login.php",
+    "examples": [
+      "ICT/TMM/2025/0123"
+    ]
+  },
+  {
+    "name": "Kaduna State University",
+    "url": "https://gst.kasu.edu.ng/portal/ug",
+    "examples": [
+      "KASU/21/CSC/1234"
+    ]
+  },
+  {
+    "name": "Citi Polytechnic",
+    "url": "https://eresult.citipolytechnic.edu.ng/studentLogin.php",
+    "examples": [
+      "CP/ND/BAM/23123"
+    ]
+  },
+  {
+    "name": "Federal College of Education Technical Asaba",
+    "url": "https://portal.fcetasaba.edu.ng/regprocedure.html",
+    "examples": [
+      "SSE/2009/1234"
+    ]
+  },
+  {
+    "name": "Federal University Dutsin Ma",
+    "url": "https://transcript.fudutsinma.edu.ng/request.php?type=Student+Copy",
+    "examples": [
+      "FUDMA/UG/19/CS/0123",
+      "FUDMA/PG/21/CS/0123"
+    ]
+  },
+  {
+    "name": "National Open University of Nigeria",
+    "url": "https://support.nou.edu.ng/",
+    "examples": [
+      "NOU123456789"
+    ]
+  },
+  {
+    "name": "Osun State College of Education Ila",
+    "url": "https://ossceila.edu.ng/portal/",
+    "examples": [
+      "14/AS/1234"
+    ]
+  },
+  {
+    "name": "Afe Babalola University",
+    "url": "https://portal.abuad.edu.ng/Assignments/1612042592GST_203_CHAPTER_8.pdf#page=1",
+    "examples": [
+      "19/MHS02/123"
+    ]
+  },
+  {
+    "name": "Ahmadu Bello University",
+    "url": "https://transcript.abu.edu.ng/applicant/register",
+    "examples": [
+      "U15CS1234"
+    ]
+  }
+]

@@ -25,11 +25,11 @@ function qualifies(kind: SellerBadgeKind, m: Metrics): boolean {
     (rule.rating === 0 || (m.averageRating !== null && m.averageRating >= rule.rating));
 }
 
-async function performanceRows(options: { universityId?: string; q?: string; vendorId?: string; vendorIds?: string[]; kind?: SellerBadgeKind; page?: number; take?: number }): Promise<{ rows: Metrics[]; total: number }> {
+async function performanceRows(options: { manual?:boolean; universityId?: string; q?: string; vendorId?: string; vendorIds?: string[]; kind?: SellerBadgeKind; page?: number; take?: number }): Promise<{ rows: Metrics[]; total: number }> {
   if (options.vendorIds && options.vendorIds.length === 0) return { rows: [], total: 0 };
   const take = Math.min(100, Math.max(1, options.take ?? pageSize));
   const offset = ((options.page ?? 1) - 1) * take;
-  const rule = options.kind ? RULES[options.kind] : null;
+  const rule = options.kind && !options.manual ? RULES[options.kind] : null;
   const minSales = rule?.sales ?? 0;
   const minBuyers = rule?.buyers ?? 0;
   const minReviews = rule?.reviews ?? 0;
@@ -58,14 +58,14 @@ async function performanceRows(options: { universityId?: string; q?: string; ven
       GROUP BY p."vendorId"
     )
     SELECT u.id AS "vendorId", u.name, u."universityId", uni.name AS "universityName",
-      vp."businessName", s."sales30", s."buyers30", s."sales90", s."buyers90",
+      vp."businessName", COALESCE(s."sales30",0) AS "sales30", COALESCE(s."buyers30",0) AS "buyers30", COALESCE(s."sales90",0) AS "sales90", COALESCE(s."buyers90",0) AS "buyers90",
       COALESCE(r."ratingCount",0)::integer AS "ratingCount", r."averageRating",
       COUNT(*) OVER ()::integer AS "totalMatches"
-    FROM sales s JOIN "User" u ON u.id = s."vendorId"
+    FROM "User" u LEFT JOIN sales s ON u.id = s."vendorId"
     JOIN "VendorProfile" vp ON vp."userId" = u.id
     LEFT JOIN "University" uni ON uni.id = u."universityId"
     LEFT JOIN ratings r ON r."vendorId" = u.id
-    WHERE u.role = 'vendor' AND u."studentVerificationStatus" = 'verified'
+    WHERE u."universityId" IS NOT NULL AND u.role = 'vendor' AND u."studentVerificationStatus" = 'verified'
       AND vp."accessStatus" = 'active' AND u."accountSuspendedAt" IS NULL
       ${options.universityId ? Prisma.sql`AND u."universityId" = ${options.universityId}` : Prisma.empty}
       ${options.q ? Prisma.sql`AND (u.name ILIKE ${`%${options.q}%`} OR vp."businessName" ILIKE ${`%${options.q}%`})` : Prisma.empty}
@@ -75,7 +75,7 @@ async function performanceRows(options: { universityId?: string; q?: string; ven
         AND ${rule.days === 30 ? Prisma.sql`s."buyers30"` : Prisma.sql`s."buyers90"`} >= ${minBuyers}
         AND COALESCE(r."ratingCount",0) >= ${minReviews}
         AND (${minRating} = 0 OR r."averageRating" >= ${minRating})` : Prisma.empty}
-    ORDER BY s."sales90" DESC, s."buyers90" DESC, u.id ASC
+    ORDER BY s."sales90" DESC NULLS LAST, s."buyers90" DESC NULLS LAST, u.id ASC
     LIMIT ${take} OFFSET ${offset}
   `);
   return { total: Number(rows[0]?.totalMatches ?? 0), rows: rows.map(r => ({ ...r,
@@ -90,6 +90,9 @@ export async function listSellerRecognition(req: AuthenticatedAdminRequest, res:
   const mode = String(req.query.mode || "candidates");
   const universityId = String(req.query.universityId || "").trim();
   const q = String(req.query.q || "").trim().slice(0, 80);
+  const manual=mode==="manual"
+  if(manual&&req.admin.role!=="super_admin")return res.status(403).json({success:false,message:"Super Admin required."})
+  if(manual&&q.length<2)return res.status(400).json({success:false,message:"Enter at least two characters."})
   const page = pageNumber(req.query.page);
   if (mode !== "awarded" && !KINDS.includes(kind)) return res.status(400).json({ success: false, message: "Unknown badge category." });
   try {
@@ -117,11 +120,11 @@ export async function listSellerRecognition(req: AuthenticatedAdminRequest, res:
         eligibleNow: lookup.has(a.vendor.id) && qualifies(a.kind, lookup.get(a.vendor.id)!) })),
         total, page, pageSize, universities, rules: RULES });
     }
-    const { rows: slice, total } = await performanceRows({ universityId, q, kind, page });
+    const { rows: slice, total } = await performanceRows({ universityId, q, kind, page, manual });
     const badges = await prisma.sellerBadgeAward.findMany({ where: { vendorId: { in: slice.map(s => s.vendorId) }, kind, active: true }, select: { vendorId: true } });
     const existing = new Set(badges.map(b => b.vendorId));
     return res.json({ success: true, mode, kind, sellers: slice.map(m => ({ ...m, id: m.vendorId,
-      eligibleNow: true, alreadyAwarded: existing.has(m.vendorId), checkedAt: new Date().toISOString() })),
+      eligibleNow: qualifies(kind,m), alreadyAwarded: existing.has(m.vendorId), checkedAt: new Date().toISOString() })),
       total, page, pageSize, universities, rules: RULES,
       note: "Performance includes development and test records until live payment reconciliation is operational. No badges are automatically granted." });
   } catch (error) {
@@ -143,12 +146,13 @@ export async function setSellerBadge(req: AuthenticatedAdminRequest, res: Respon
   try {
     if (active) {
       const metrics = (await performanceRows({ vendorId, take: 1 })).rows[0];
-      if (!metrics || !qualifies(kind, metrics)) return res.status(409).json({ success: false,
+      if (!metrics || (!qualifies(kind, metrics) && req.body?.override!==true)) return res.status(409).json({ success: false,
         message: "Seller does not meet the current minimum performance and eligibility criteria." });
     }
     const result = await prisma.$transaction(async tx => {
-      const vendor = await tx.user.findUnique({ where: { id: vendorId }, select: { role: true, universityId: true } });
+      const vendor = await tx.user.findUnique({ where: { id: vendorId }, select: { role: true, universityId: true,accountSuspendedAt:true,studentVerificationStatus:true,vendorProfile:{select:{accessStatus:true}} } });
       if (!vendor || vendor.role !== UserRole.vendor || !vendor.universityId) return { error: "Seller not found." };
+      if(active&&(vendor.accountSuspendedAt||vendor.studentVerificationStatus!=="verified"||vendor.vendorProfile?.accessStatus!=="active"))return {error:"An active, verified seller is required."};
       const before = await tx.sellerBadgeAward.findUnique({ where: { vendorId_kind: { vendorId, kind } } });
       if (Boolean(before?.active) === active) return { error: `Badge already ${active ? "granted" : "revoked"}.` };
       const after = await tx.sellerBadgeAward.upsert({ where: { vendorId_kind: { vendorId, kind } },
@@ -159,7 +163,7 @@ export async function setSellerBadge(req: AuthenticatedAdminRequest, res: Respon
       await tx.adminAuditLog.create({ data: { actorAdminId: admin.id, action: active ? "seller_badge_granted" : "seller_badge_revoked",
         targetType: "vendor", targetId: vendorId, reason,
         beforeState: JSON.stringify({ badge: kind, active: Boolean(before?.active) }),
-        afterState: JSON.stringify({ badge: kind, active: after.active }) } });
+        afterState: JSON.stringify({ badge: kind, active: after.active, performanceOverride:active&&req.body?.override===true }) } });
       return { badge: after };
     });
     if ("error" in result) return res.status(409).json({ success: false, message: result.error });

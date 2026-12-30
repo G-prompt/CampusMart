@@ -39,6 +39,7 @@ export default function SellerRecognitionPage() {
   const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [manual,setManual]=useState(false);
   const [superAdmin, setSuperAdmin] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -49,7 +50,7 @@ export default function SellerRecognitionPage() {
     if (!token) return;
     setLoading(true); setError("");
     try {
-      const params = new URLSearchParams({ mode: tab === "awarded" ? "awarded" : "candidates", kind: tab === "awarded" ? "rising_star" : tab,
+      const params = new URLSearchParams({ mode: tab === "awarded" ? "awarded" : manual&&search.trim().length>=2?"manual":"candidates", kind: tab === "awarded" ? "rising_star" : tab,
         universityId, q: search, page: String(page) });
       const [response, me] = await Promise.all([
         fetch(`${API}/api/admin/seller-recognition?${params}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
@@ -61,7 +62,7 @@ export default function SellerRecognitionPage() {
       setUniversities(data.universities || []); setRules(data.rules || null); setTotal(data.total || 0);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load recognition candidates."); }
     finally { setLoading(false); }
-  }, [tab, universityId, search, page]);
+  }, [manual,tab, universityId, search, page]);
   useEffect(() => { void load(); }, [load]);
   async function changeBadge() {
     if (!draft || !superAdmin || busy || reason.trim().length < 15) return;
@@ -73,7 +74,7 @@ export default function SellerRecognitionPage() {
     try {
       const response = await fetch(`${API}/api/admin/seller-recognition/${draft.seller.id}/badges/${draft.kind}`, {
         method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sessionStorage.getItem("campusmart-admin-token") || ""}` },
-        body: JSON.stringify({ active: draft.active, reason: reason.trim(), confirm: "CONFIRM" }),
+        body: JSON.stringify({ active: draft.active,override:draft.active&&!draft.seller.eligibleNow, reason: reason.trim(), confirm: "CONFIRM" }),
       });
       const data = await response.json();
       if (!response.ok || !data.success) throw new Error(data.message || "Unable to update badge.");
@@ -84,13 +85,14 @@ export default function SellerRecognitionPage() {
   return <AdminShell title="Seller Recognition"><main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
     <div><p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">Campus achievement</p>
       <h2 className="text-xl font-black">Recognition candidates</h2>
-      <p className="mt-1 text-sm text-slate-600">Real performance first. Admin makes the final award decision.</p></div>
-    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Verified handoffs and buyer counts may still include test transactions until wallet reconciliation goes live. Candidates are advisory, not automatic awards.</div>
-    <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Recognition categories">
+      <p className="mt-1 text-sm text-slate-600">Review eligible sellers before awarding a badge.</p></div>
+
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="tablist" aria-label="Recognition categories">
       {[...KINDS, "awarded" as const].map(kind => <button key={kind} role="tab" aria-selected={tab === kind} onClick={() => { setTab(kind); setPage(1); setDraft(null); }}
         className={`shrink-0 rounded-xl border px-4 py-3 text-xs font-bold ${tab === kind ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700"}`}>
         {kind === "awarded" ? "Awarded badges" : LABEL[kind]}</button>)}
     </div>
+    {superAdmin&&tab!=="awarded"&&<label className="block text-sm"><input type="checkbox" checked={manual} onChange={e=>{setManual(e.target.checked);setPage(1);setDraft(null)}}/> Include sellers below the performance threshold · Enter at least two characters</label>}
     {tab !== "awarded" && <div className={`rounded-xl border p-4 ${BADGE_COLORS[tab]}`}>
       <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{LABEL[tab]} · Requirements</strong>
         {rules && <span className="text-xs font-bold">{rules[tab].sales}+ verified sales · {rules[tab].buyers}+ unique buyers · {rules[tab].days} days</span>}</div>
@@ -105,20 +107,20 @@ export default function SellerRecognitionPage() {
     {notice && <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
     {draft && <section className="rounded-xl border border-amber-300 bg-white p-4">
       <p className="text-sm font-black">{draft.active ? "Grant" : "Revoke"} {LABEL[draft.kind]} · {draft.seller.businessName}</p>
-      <p className="mt-1 text-xs text-slate-600">Explain your decision. An existing badge can be revoked even when a seller is no longer eligible.</p>
+      <p className="mt-1 text-xs text-slate-600">{draft.active&&!draft.seller.eligibleNow?"Explain why you are overriding the performance requirements.":"Explain your decision."} An existing badge can be revoked even when a seller is no longer eligible.</p>
       <textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} className="mt-3 w-full rounded-lg border p-3 text-sm" placeholder="Mandatory audit reason (15+ characters)" />
       <div className="flex gap-2"><button className="rounded-lg border px-4 py-2 text-xs font-bold" onClick={() => setDraft(null)}>Cancel</button>
         <button disabled={busy || reason.trim().length < 15} onClick={() => void changeBadge()} className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">Review decision</button></div>
     </section>}
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="flex justify-between border-b px-4 py-3"><h3 className="text-sm font-black">{tab === "awarded" ? "Currently awarded" : `Eligible for ${LABEL[tab]}`}</h3><span className="text-xs text-slate-500">{total} records</span></div>
+      <div className="flex justify-between border-b px-4 py-3"><h3 className="text-sm font-black">{tab === "awarded" ? "Currently awarded" : manual&&search.trim().length>=2?"Seller matches":`Eligible for ${LABEL[tab]}`}</h3><span className="text-xs text-slate-500">{total} records</span></div>
       {loading ? <p className="p-8 text-sm text-slate-500">Checking performance…</p> : sellers.length === 0 ?
-        <p className="p-8 text-center text-sm text-slate-500">No eligible sellers in this category yet. Accounts with zero verified sales do not appear here.</p> :
+        <p className="p-8 text-center text-sm text-slate-500">No matching sellers.</p> :
         <div className="divide-y divide-slate-100">{sellers.map((seller, index) => <article key={`${seller.id}-${seller.badge || tab}-${index}`} className="grid gap-3 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="text-sm font-black">{seller.businessName}</h4>
             {tab === "awarded" && seller.badge && <span className="rounded-full bg-amber-100 px-2 py-1 text-[11px] font-bold text-amber-900">★ {LABEL[seller.badge]}</span>}
             {tab === "awarded" && !seller.eligibleNow && <span className="rounded-full bg-red-50 px-2 py-1 text-[11px] text-red-700">Review eligibility</span>}
-            {seller.alreadyAwarded && <span className="rounded-full bg-green-50 px-2 py-1 text-[11px] text-green-800">Already awarded</span>}</div>
+            {tab!=="awarded"&&!seller.eligibleNow&&<b className="text-amber-800">Performance exception</b>}{seller.alreadyAwarded && <span className="rounded-full bg-green-50 px-2 py-1 text-[11px] text-green-800">Already awarded</span>}</div>
             <p className="mt-1 text-xs text-slate-500">{seller.name} · {seller.universityName || "Other institutions"}</p>
             {tab === "awarded" ? <p className="mt-1 text-xs text-slate-500">Awarded {fmtDate(seller.grantedAt)} · {seller.reason}</p> :
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">

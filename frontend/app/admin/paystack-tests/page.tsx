@@ -82,9 +82,9 @@ export default function PaystackTests() {
       <WalletLookup />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-amber-700">Finance · Super Admin · Sandbox only</p>
-          <h1 className="mt-1 text-2xl font-black text-slate-950">Paystack reconciliation</h1>
-          <p className="mt-1 text-sm text-slate-600">Trace test payments, signed notifications and provider verification. No wallet funds move here.</p>
+          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-amber-700">Sandbox only</p>
+          <h1 className="mt-1 text-2xl font-black text-slate-950">Payment tests</h1>
+          <p className="mt-1 text-sm text-slate-600">Review test payments and webhook delivery.</p>
         </div>
         <button onClick={() => void load()} disabled={loading} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 shadow-sm hover:bg-slate-50 disabled:opacity-60">Refresh records</button>
       </div>

@@ -1297,3 +1297,14 @@ model BuyerOrderMail {
   @@unique([orderId,sellerId,event])
   @@index([status,nextAt])
 }
+
+model PlatformDraw {
+ id String @id @default(uuid())
+ environment String
+ reference String
+ amountKobo BigInt
+ withdrawnAt DateTime
+ actorAdminId String
+ createdAt DateTime @default(now())
+ @@unique([environment, reference])
+}

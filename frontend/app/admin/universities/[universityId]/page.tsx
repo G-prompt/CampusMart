@@ -491,6 +491,7 @@ export default function AdminUniversityPage() {
   // Manage one university function at a time, without losing unsaved form state.
   const [activeTab, setActiveTab] =
     useState<"overview" | "details" | "verification" | "roster" | "matric">("overview");
+  useEffect(()=>{if(new URLSearchParams(location.search).get("tab")==="verification")setActiveTab("verification")},[])
 
   // An active, certified source may have institution, faculty, or department scope.
   // All scopes are subject to server-side matric/name/status checks.
@@ -850,7 +851,7 @@ export default function AdminUniversityPage() {
         !matricPattern
       ) {
         setError(
-          "Enter the university-specific matric validation pattern before enabling matric validation."
+"Add an example in Matric rules before turning on format checks."
         );
 
         return;
@@ -885,7 +886,7 @@ export default function AdminUniversityPage() {
         !form.matricValidationEnabled
       ) {
         confirmations.push(
-          "Matric validation will be disabled. The stored private matric pattern and public format hint will be cleared."
+"Turn off format checking? Saved formats will be kept."
         );
       }
 
@@ -976,16 +977,7 @@ export default function AdminUniversityPage() {
                   matricValidationEnabled:
                     form.matricValidationEnabled,
 
-                  matricPattern:
-                    form.matricValidationEnabled
-                      ? matricPattern
-                      : null,
-
-                  matricFormatHint:
-                    form.matricValidationEnabled
-                      ? matricFormatHint ||
-                        null
-                      : null,
+matricPattern: matricPattern||null, matricFormatHint:matricFormatHint||null,
                 }),
             }
           );
@@ -1243,7 +1235,7 @@ export default function AdminUniversityPage() {
                   key={value}
                   type="button"
                   aria-current={activeTab === value ? "page" : undefined}
-                  onClick={() => setActiveTab(value)}
+onClick={()=>{setActiveTab(value);requestAnimationFrame(()=>document.getElementById("admin-page-scroll")?.scrollTo(0,0))}}
                   className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold transition-colors sm:text-sm ${
                     activeTab === value
                       ? "bg-slate-950 text-white"
@@ -1278,9 +1270,7 @@ export default function AdminUniversityPage() {
                 <div className="space-y-4">
                   {activeTab === "overview" && (
                     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400">At a glance</p>
-                      <h2 className="mt-1 text-lg font-black">{university.name}</h2>
-                      <p className="mt-1 text-sm text-slate-500">Choose a tab to update university details, verification, rosters, or matric rules.</p>
+<h2 className="font-bold">Campus activity</h2>
                       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Orders placed</p><p className="mt-1 text-sm font-bold">{university.buyerOrders ?? 0}</p></div>
                         <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">Active listings</p><p className="mt-1 text-sm font-bold">{university.activeListings ?? 0}</p></div>
@@ -1505,14 +1495,7 @@ export default function AdminUniversityPage() {
                         </h2>
 
                         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                          A university can
-                          use a primary
-                          automated source,
-                          a fallback source,
-                          and a separate
-                          Manual review path
-                          for authorised
-                          exceptions.
+Turn this on to let students submit documents for review. You can also set up checks against an approved student list.
                         </p>
                       </div>
 
@@ -1570,7 +1553,7 @@ export default function AdminUniversityPage() {
 
                                 return {
                                   ...current,
-
+manualReviewEnabled: current.primaryVerificationSource==="none" || current.manualReviewEnabled,
                                   studentVerificationEnabled:
                                     true,
                                 };
@@ -1584,7 +1567,8 @@ export default function AdminUniversityPage() {
 
                     {form.studentVerificationEnabled ? (
                       <div className="mt-6 space-y-5">
-                        <div className="grid gap-5 lg:grid-cols-2">
+<details open={form.primaryVerificationSource!=="none"}><summary className="cursor-pointer font-bold mb-3">Automatic checks · {sourceLabel(form.primaryVerificationSource)}</summary>                        <div className="grid gap-5 lg:grid-cols-2">
+
                           <label className="block text-sm font-semibold text-slate-700">
                             Primary
                             automated
@@ -1753,7 +1737,7 @@ export default function AdminUniversityPage() {
                             </span>
                           </label>
                         </div>
-
+</details>
                         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             <div>
@@ -1763,21 +1747,7 @@ export default function AdminUniversityPage() {
                               </p>
 
                               <p className="mt-1 text-sm leading-6 text-amber-800">
-                                Human
-                                exception
-                                path for
-                                approved
-                                cases such
-                                as
-                                unavailable
-                                integrations,
-                                recent
-                                admission or
-                                transfer,
-                                and
-                                authorised
-                                support
-                                cases.
+Staff can check evidence for new admissions, transfers and other cases.
                               </p>
                             </div>
 
@@ -1808,42 +1778,7 @@ export default function AdminUniversityPage() {
                         </div>
 
                         <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
-                          <p className="text-xs font-bold uppercase tracking-[0.14em] text-violet-700">
-                            Automated
-                            verification
-                            is still
-                            locked
-                          </p>
-
-                          <p className="mt-2 text-sm leading-6 text-violet-900">
-                            Roster upload,
-                            validation,
-                            private storage,
-                            and history are
-                            implemented. A
-                            Super Admin can
-                            approve a trusted
-                            institution-wide
-                            active roster in
-                            the Roster tab.
-                            Uncertified or
-                            departmental lists
-                            cannot verify
-                            students automatically.
-                          </p>
-
-                          <p className="mt-2 text-xs font-semibold leading-5 text-violet-700">
-                            University API
-                            and direct
-                            database
-                            integrations
-                            also remain
-                            unavailable
-                            until real
-                            approved
-                            connections
-                            exist.
-                          </p>
+Manual review lets staff check student documents. For automatic checks, first certify a current student list under Roster.
                         </div>
                       </div>
                     ) : (
@@ -1934,7 +1869,8 @@ export default function AdminUniversityPage() {
 
                     {form.matricValidationEnabled ? (
                       <div className="mt-6 grid gap-5">
-                        <MatricPatternEditor value={form.matricPattern} onChange={value=>setForm(current=>current?{...current,matricPattern:value}:current)} />
+                        <MatricPatternEditor campus={university.name} value={form.matricPattern} onChange={value=>setForm(current=>current?{...current,matricPattern:value}:current)} />
+
 
                         <label className="block text-sm font-semibold text-slate-700">
                           Public format
@@ -1968,12 +1904,7 @@ export default function AdminUniversityPage() {
                           />
 
                           <span className="mt-2 block text-xs leading-5 text-slate-500">
-                            This hint may
-                            be shown to
-                            students. Do
-                            not place the
-                            private regex
-                            here.
+Use a made-up example. Students may see this hint.
                           </span>
                         </label>
                       </div>
@@ -2099,155 +2030,7 @@ export default function AdminUniversityPage() {
                   </section>
                   )}
 
-                  {activeTab === "overview" && (
-                    <details className="rounded-xl border border-slate-200 bg-white p-4">
-                      <summary className="cursor-pointer text-sm font-bold text-slate-800">Verification policy notes (3)</summary>
-                      <div className="mt-3 space-y-3">
-                  <section className="rounded-2xl border border-cyan-200 bg-cyan-50 p-6">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-cyan-700">
-                      Roster status
-                    </p>
 
-                    <h3 className="mt-2 text-lg font-bold text-cyan-950">
-                      Import layer
-                      available
-                    </h3>
-
-                    <p className="mt-3 text-sm leading-7 text-cyan-800">
-                      University
-                      rosters can now
-                      be uploaded,
-                      validated,
-                      activated and
-                      archived from
-                      this page.
-                      Roster-based
-                      automatic
-                      student
-                      verification is
-                      still disabled
-                      until the
-                      matching engine
-                      is complete.
-                    </p>
-                  </section>
-
-                  <section className="rounded-2xl border border-blue-200 bg-blue-50 p-6">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-600">
-                      Source
-                      authority
-                    </p>
-
-                    <h3 className="mt-2 text-lg font-bold text-blue-950">
-                      Higher-authority
-                      data wins
-                    </h3>
-
-                    <p className="mt-3 text-sm leading-7 text-blue-800">
-                      When live
-                      university
-                      sources arrive,
-                      a definitive
-                      current result
-                      must not be
-                      overridden by an
-                      older roster.
-                      Source conflicts
-                      must not
-                      automatically
-                      verify the
-                      student.
-                    </p>
-                  </section>
-
-                  <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">
-                      Verification
-                      integrity
-                    </p>
-
-                    <h3 className="mt-2 text-lg font-bold text-amber-950">
-                      Format validation
-                      is not identity
-                      verification
-                    </h3>
-
-                    <p className="mt-3 text-sm leading-7 text-amber-800">
-                      A matric number
-                      matching a regex
-                      only means its
-                      shape looks
-                      valid. Student
-                      identity still
-                      requires an
-                      approved
-                      university
-                      source or an
-                      authorised Manual
-                      review.
-                    </p>
-                  </section>
-                      </div>
-                    </details>
-                  )}
-
-                  {activeTab === "overview" && (
-                  <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                      Record
-                    </p>
-
-                    <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                          University ID
-                        </p>
-
-                        <p className="mt-1 break-all text-sm font-semibold text-slate-800">
-                          {
-                            university.id
-                          }
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                          Slug
-                        </p>
-
-                        <p className="mt-1 text-sm font-semibold text-slate-800">
-                          {
-                            university.slug
-                          }
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                          Created
-                        </p>
-
-                        <p className="mt-1 text-sm font-semibold text-slate-800">
-                          {formatDateTime(
-                            university.createdAt
-                          )}
-                        </p>
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                          Updated
-                        </p>
-
-                        <p className="mt-1 text-sm font-semibold text-slate-800">
-                          {formatDateTime(
-                            university.updatedAt
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                  </section>
-                  )}
 
                   {/*
                    * Not sticky anymore.
@@ -2271,13 +2054,7 @@ export default function AdminUniversityPage() {
                           : "All university settings are saved."}
                       </p>
 
-                      <p className="mt-2 text-xs leading-5 text-slate-400">
-                        Roster imports
-                        are saved
-                        separately and
-                        do not depend on
-                        this button.
-                      </p>
+
                     </div>
 
                     <div className="mt-4 flex flex-wrap items-center justify-end gap-2">

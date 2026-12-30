@@ -55,8 +55,8 @@ function isVerificationSource(
   );
 }
 
-function validateMatricPattern(pattern: string): boolean {
-  return validAcceptedMatricFormats(pattern);
+function validateMatricPattern(pattern: string,active:boolean): boolean {
+  return validAcceptedMatricFormats(pattern,active);
 }
 
 type VerificationConfiguration = {
@@ -430,7 +430,7 @@ export const getUniversities = async (req: Request, res: Response) => {
     return res.status(200).json({
       success: true,
 
-      universities,
+      universities: universities.map(u=>u.matricValidationEnabled?u:{...u,matricFormatHint:null}),
     });
   } catch (error) {
     console.error("Get universities error:", error);
@@ -963,17 +963,17 @@ export const createUniversity = async (
         code: "MATRIC_PATTERN_REQUIRED",
 
         message:
-          "A matric validation pattern is required when matric validation is enabled.",
+          "Add an example under Matric rules first.",
       });
     }
 
-    if (matricPattern && !validateMatricPattern(matricPattern)) {
+    if (matricPattern && !validateMatricPattern(matricPattern,matricValidationEnabled)) {
       return res.status(400).json({
         success: false,
 
         code: "INVALID_MATRIC_PATTERN",
 
-        message: "The matric validation pattern is not a valid regular expression.",
+        message: "Check each format has a name and example, and enable at least one when checking is on.",
       });
     }
 
@@ -1042,9 +1042,9 @@ export const createUniversity = async (
 
         matricValidationEnabled,
 
-        matricPattern: matricValidationEnabled ? matricPattern : null,
+        matricPattern: matricPattern,
 
-        matricFormatHint: matricValidationEnabled ? matricFormatHint : null,
+        matricFormatHint: matricFormatHint,
       },
 
       select: {
@@ -1443,17 +1443,17 @@ export const updateUniversity = async (
         code: "MATRIC_PATTERN_REQUIRED",
 
         message:
-          "A matric validation pattern is required when matric validation is enabled.",
+          "Add an example under Matric rules first.",
       });
     }
 
-    if (matricPattern && !validateMatricPattern(matricPattern)) {
+    if (matricPattern && !validateMatricPattern(matricPattern,matricValidationEnabled)) {
       return res.status(400).json({
         success: false,
 
         code: "INVALID_MATRIC_PATTERN",
 
-        message: "The matric validation pattern is not a valid regular expression.",
+        message: "Check each format has a name and example, and enable at least one when checking is on.",
       });
     }
 
@@ -1506,9 +1506,9 @@ export const updateUniversity = async (
 
         matricValidationEnabled,
 
-        matricPattern: matricValidationEnabled ? matricPattern : null,
+        matricPattern: matricPattern,
 
-        matricFormatHint: matricValidationEnabled ? matricFormatHint : null,
+        matricFormatHint: matricFormatHint,
       },
 
       select: {

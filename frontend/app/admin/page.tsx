@@ -1,134 +1,410 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdminShell, {
-  type AdminProfile, pages,
-  adminRoleLabel,
+  type AdminProfile,
+  type pages,
 } from "@/components/admin/AdminShell";
-import { AnalyticsPreview } from "@/components/admin/AdminAnalytics";
-import { AdminOperationsSummary } from "@/components/admin/AdminOperations";
+import type { Analytics } from "@/components/admin/AdminAnalytics";
+import { tiles, type Summary } from "@/components/admin/summary";
+import Icon from "@/components/admin/AdminIcon";
 
-const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-const TOKEN = "campusmart-admin-token";
-
-type DashboardStats = {
-  queue?: number;
-  universities?: number;
-  activeUniversities?: number;
-  recent?: { id: string; action: string; createdAt: string; actor: { name: string } }[];
+type EventRow = {
+  id: string;
+  action: string;
+  createdAt: string;
+  actor?: { name: string };
+};
+const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const pretty = (s: string) =>
+  s
+    .replace(/_/g, " ")
+    .toLowerCase()
+    .replace(/^./, (c) => c.toUpperCase());
+const stamp = (s: string) =>
+  new Date(s).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Africa/Lagos",
+  });
+const number = (n: number) => n.toLocaleString("en-NG");
+const actions: Record<string, string> = {
+  accept_invite: "Accepted an invitation",
+  invite_staff: "Invited a staff member",
+  resend_invite: "Resent an invitation",
+  cancel_invite: "Cancelled an invitation",
 };
 
-const quickLink = "flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-bold transition hover:bg-slate-50";
-
-export default function AdminDashboardPage() {
-  const [admin, setAdmin] = useState<AdminProfile | null>(null);
-  const [stats, setStats] = useState<DashboardStats>({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
+function usePanel<T>(path: string | null, version: number) {
+  const key = path + "-" + version;
+  const [state, set] = useState<{ key: string; data?: T; failed?: boolean }>();
   useEffect(() => {
+    if (!path) return;
     const controller = new AbortController();
-    (async () => {
+    async function request() {
       try {
-        const token = sessionStorage.getItem(TOKEN);
-        if (!token) return;
-        const headers = { Authorization: `Bearer ${token}` };
-        const response = await fetch(`${API}/api/admin/auth/me`, {
-          headers, cache: "no-store", signal: controller.signal,
+        const response = await fetch(api + "/api/admin/" + path, {
+          signal: controller.signal,
+          cache: "no-store",
+          headers: {
+            Authorization:
+              "Bearer " + sessionStorage.getItem("campusmart-admin-token"),
+          },
         });
-        const body = await response.json();
-        if (!response.ok || !body.success || !body.admin) {
-          throw new Error("Unable to load Admin profile.");
-        }
-        if (controller.signal.aborted) return;
-        const current: AdminProfile = body.admin;
-        setAdmin(current);
-        const next: DashboardStats = {};
-        await Promise.all([
-          (["super_admin", "verification_officer"].includes(current.role)
-            ? fetch(`${API}/api/admin/verification/appeals`, { headers, signal: controller.signal })
-                .then(r => r.ok ? r.json() : null)
-                .then(data => { if (Array.isArray(data?.appeals)) next.queue = data.appeals.length; })
-            : Promise.resolve()),
-          (["super_admin", "university_manager"].includes(current.role)
-            ? fetch(`${API}/api/admin/universities`, { headers, signal: controller.signal })
-                .then(r => r.ok ? r.json() : null)
-                .then(data => {
-                  if (Array.isArray(data?.universities)) {
-                    next.universities = data.universities.length;
-                    next.activeUniversities = data.universities.filter((u: { active: boolean }) => u.active).length;
-                  }
-                })
-            : Promise.resolve()),
-          (current.role === "super_admin"
-            ? fetch(`${API}/api/admin/audit?limit=5`, { headers, signal: controller.signal })
-                .then(r => r.ok ? r.json() : null)
-                .then(data => { if (Array.isArray(data?.events)) next.recent = data.events; })
-            : Promise.resolve()),
-        ]);
-        if (!controller.signal.aborted) setStats(next);
-      } catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Unable to load dashboard.");
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!data.success) throw Error();
+        if (!controller.signal.aborted) set({ key, data });
+      } catch {
+        if (!controller.signal.aborted) set({ key, failed: true });
       }
-    })();
+    }
+    request();
     return () => controller.abort();
-  }, []);
+  }, [path, key]);
+  const current = state?.key === key ? state : null;
+  return {
+    data: current?.data,
+    message:
+      !path || current?.data ? null : current?.failed ? (
+        <p role="alert">Couldn’t load this section. Try Refresh.</p>
+      ) : (
+        <p role="status">Loading…</p>
+      ),
+  };
+}
 
-  const verificationAccess = admin && ["super_admin", "verification_officer"].includes(admin.role);
-  const universityAccess = admin && ["super_admin", "university_manager"].includes(admin.role);
-  const superAdmin = admin?.role === "super_admin";
-
-  return <AdminShell title="Dashboard">
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">Operations overview</p>
-          <h2 className="mt-1 text-xl font-black sm:text-2xl">Welcome back{admin ? `, ${admin.name.split(" ")[0]}` : ""}.</h2>
-          <p className="mt-1 text-xs text-slate-500">See what needs attention and act quickly.</p>
-        </div>
-        {admin && <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold">{admin.scoped?"Staff":adminRoleLabel(admin.role)}</span>}
-      </header>
-      {error && <p role="alert" className="rounded-lg border border-red-200 bg-white p-3 text-xs text-red-700">{error}</p>}
-
-      {superAdmin ? <AnalyticsPreview /> :
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-          {verificationAccess && <Link href="/admin/verification" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Open verification cases</p><p className="mt-1 text-2xl font-black">{loading ? "…" : stats.queue ?? "—"}</p></Link>}
-          {universityAccess && <Link href="/admin/universities" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Universities</p><p className="mt-1 text-2xl font-black">{loading ? "…" : stats.universities ?? "—"}</p></Link>}
-          {universityAccess && <Link href="/admin/universities" className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs text-slate-500">Active campuses</p><p className="mt-1 text-2xl font-black">{loading ? "…" : stats.activeUniversities ?? "—"}</p></Link>}
-        </div>
-      }
-
-      {superAdmin && <AdminOperationsSummary embedded />}
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <h3 className="text-sm font-black">Quick actions</h3>
-          <p className="mt-1 text-xs text-slate-500">Go straight to the work you need.</p>
-          <div className="mt-3 grid gap-2">
-            {verificationAccess && <Link className={quickLink} href="/admin/verification">Review student cases <span aria-hidden="true">→</span></Link>}
-            {universityAccess && <Link className={quickLink} href="/admin/universities">Manage universities <span aria-hidden="true">→</span></Link>}
-            {superAdmin && <Link className={quickLink} href="/admin/orders">Track orders <span aria-hidden="true">→</span></Link>}
-            {superAdmin && <Link className={quickLink} href="/admin/finance">Review financial records <span aria-hidden="true">→</span></Link>}
-            {superAdmin && <Link className={quickLink} href="/admin/analytics">Analytics & Reports <span aria-hidden="true">→</span></Link>}
-            {superAdmin && <Link className={quickLink} href="/admin/audit">Audit & Records <span aria-hidden="true">→</span></Link>}
-            {admin?.scoped&&pages.filter(p=>admin.grants?.includes(p.href.slice(7))).map(p=><Link key={p.href} href={p.href} className={quickLink}>{p.label}</Link>)}
-            {!admin?.scoped && !verificationAccess && !universityAccess && !superAdmin && <p className="text-xs text-slate-500">Your available tools will appear here when enabled by the platform.</p>}
-          </div>
-        </section>
-        <section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-          <div className="flex justify-between gap-2"><h3 className="text-sm font-black">Recent Admin activity</h3>{superAdmin && <Link href="/admin/audit" className="text-xs font-bold text-amber-800 hover:underline">All records →</Link>}</div>
-          {!superAdmin
-            ? <p className="mt-3 text-xs text-slate-500">Case history is available within authorised workflows.</p>
-            : stats.recent?.length
-              ? <div className="mt-2 divide-y divide-slate-100">{stats.recent.map(event => <div key={event.id} className="py-2.5"><p className="text-xs font-semibold">{event.action.replace(/\./g, " ")}</p><p className="mt-1 text-[11px] text-slate-500">{event.actor.name} · {new Date(event.createdAt).toLocaleString()}</p></div>)}</div>
-              : <p className="mt-3 text-xs text-slate-500">{loading ? "Loading activity..." : "No recent Admin events."}</p>}
-        </section>
+function Attention({
+  data,
+  can,
+}: {
+  data: Summary;
+  can: (route: string) => boolean;
+}) {
+  const rows = tiles.filter((t) => {
+    const route = t.route.split("?")[0].slice(7);
+    return (
+      can(route) &&
+      (!data.grants || data.grants.includes(route)) &&
+      Number.isFinite(data.metrics[t.key])
+    );
+  });
+  const urgent = rows.filter(
+    (t) =>
+      !["orders", "paidOrders", "suspendedAccounts"].includes(t.key) &&
+      data.metrics[t.key] > 0,
+  );
+  const row = (t: (typeof tiles)[number]) => (
+    <Link key={t.key} className="cma-line" href={t.route}>
+      <span>{t.label}</span>
+      <b>{number(data.metrics[t.key])}</b>
+      <Icon name="next" />
+    </Link>
+  );
+  return (
+    <>
+      <div className="cma-alerts">
+        {urgent.length ? (
+          urgent.map(row)
+        ) : (
+          <p>
+            {rows.length
+              ? "No pending items in your visible queues."
+              : "No queue counts available for this role."}
+          </p>
+        )}
       </div>
-    </div>
-  </AdminShell>;
+      {rows.length > 0 && (
+        <details>
+          <summary>All counts ({rows.length})</summary>
+          {rows.map(row)}
+        </details>
+      )}
+      <small>Updated {stamp(data.asOf)} WAT</small>
+    </>
+  );
+}
+
+function Activity({ data }: { data: Analytics }) {
+  const { summary: s, daily } = data;
+  const peak = Math.max(
+    0,
+    ...daily.flatMap((d) => [d.ordersPlaced, d.verifiedHandoffs]),
+  );
+  const max = Math.max(1, peak);
+  const [index, select] = useState(Math.max(0, daily.length - 1));
+  const d = daily[index];
+  const day = (value: string) =>
+    new Date(value.slice(0, 10) + "T00:00:00Z").toLocaleDateString("en-GB", {
+      month: "short",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  return (
+    <>
+      <div className="cma-totals">
+        {[
+          ["New accounts", s.newAccounts],
+          ["Orders", s.ordersPlaced],
+          ["Handoffs", s.verifiedHandoffs],
+        ].map(([label, n]) => (
+          <div key={label}>
+            <span>{label}</span>
+            <strong>{number(Number(n))}</strong>
+          </div>
+        ))}
+      </div>
+      {d && (
+        <>
+          <div className="cma-key">
+            <span>Orders</span>
+            <span>Verified handoffs</span>
+            <b>Peak {number(peak)}</b>
+          </div>
+          <div className="cma-plot" aria-hidden="true">
+            {daily.map((r, i) => (
+              <div
+                key={r.date}
+                data-current={i === index}
+                onPointerEnter={() => select(i)}
+                onClick={() => select(i)}
+              >
+                <i style={{ height: (r.ordersPlaced / max) * 100 + "%" }} />
+                <i style={{ height: (r.verifiedHandoffs / max) * 100 + "%" }} />
+              </div>
+            ))}
+          </div>
+          <input
+            className="cma-slider"
+            aria-label="Inspect daily counts"
+            type="range"
+            min={0}
+            max={daily.length - 1}
+            value={index}
+            onChange={(e) => select(Number(e.target.value))}
+            aria-valuetext={
+              day(d.date) +
+              ", orders " +
+              d.ordersPlaced +
+              ", verified handoffs " +
+              d.verifiedHandoffs
+            }
+          />
+          <div className="cma-axis">
+            <span>{day(daily[0].date)}</span>
+            <span>{day(daily[daily.length - 1].date)}</span>
+          </div>
+          <output>
+            {day(d.date)} UTC · Orders {number(d.ordersPlaced)} · Handoffs{" "}
+            {number(d.verifiedHandoffs)}
+          </output>
+        </>
+      )}
+      <div className="cma-foot">
+        <span>
+          <strong>{number(s.activeListings)}</strong> active listings now
+        </span>
+        <Link href="/admin/analytics">Analytics</Link>
+      </div>
+    </>
+  );
+}
+
+function Home({
+  admin,
+  allowed,
+}: {
+  admin: AdminProfile;
+  allowed: typeof pages;
+}) {
+  const [version, refresh] = useState(0);
+  const [days, period] = useState(30);
+  const can = (name: string) =>
+    allowed.some((p) => p.href === "/admin/" + name);
+  const ops = usePanel<Summary>(
+    can("operations") ? "operations/summary" : null,
+    version,
+  );
+  const chart = usePanel<Analytics>(
+    can("analytics") ? "analytics?days=" + days : null,
+    version,
+  );
+  const audit = usePanel<{ events: EventRow[] }>(
+    can("audit") ? "audit?limit=5" : null,
+    version,
+  );
+  const reviews = usePanel<{ appeals: unknown[] }>(
+    can("verification") && !can("operations") ? "verification/appeals" : null,
+    version,
+  );
+  const schools = usePanel<{ universities: { active: boolean }[] }>(
+    can("universities") ? "universities" : null,
+    version,
+  );
+  const links = allowed
+    .filter((p) => p.href !== "/admin")
+    .sort(
+      (a, b) =>
+        Number(
+          !["orders", "verification", "marketplace", "vendors"].includes(
+            a.href.slice(7),
+          ),
+        ) -
+        Number(
+          !["orders", "verification", "marketplace", "vendors"].includes(
+            b.href.slice(7),
+          ),
+        ),
+    )
+    .slice(0, 4);
+  const orders =
+    can("orders") &&
+    ops.data &&
+    (!ops.data.grants || ops.data.grants.includes("orders"))
+      ? ops.data.recentOrders
+      : null;
+  return (
+    <main className="cma-home">
+      <div className="cma-head">
+        <h2>Welcome back, {admin.name.trim().split(/\s+/)[0]}</h2>
+        <button onClick={() => refresh((v) => v + 1)}>
+          <Icon name="refresh" />
+          Refresh
+        </button>
+      </div>
+      <div className="cma-columns">
+        <div>
+          {can("operations") && (
+            <section>
+              <div className="cma-top">
+                <h3>
+                  <Icon name="operations" />
+                  Needs attention
+                </h3>
+                <Link href="/admin/operations">Operations</Link>
+              </div>
+              {ops.message}
+              {ops.data && <Attention data={ops.data} can={can} />}
+            </section>
+          )}
+          {can("analytics") && (
+            <section>
+              <div className="cma-top">
+                <h3>Order activity</h3>
+                <div className="cma-switch">
+                  {[7, 30, 90].map((n) => (
+                    <button
+                      key={n}
+                      aria-pressed={days === n}
+                      onClick={() => period(n)}
+                    >
+                      {n}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {chart.message}
+              {chart.data && <Activity key={days} data={chart.data} />}
+            </section>
+          )}
+          <section>
+            <h3>Quick access</h3>
+            {reviews.message}
+            {reviews.data && (
+              <Link className="cma-line" href="/admin/verification">
+                Student appeals <b>{reviews.data.appeals.length}</b>
+                <Icon name="next" />
+              </Link>
+            )}
+            {schools.message}
+            {schools.data && (
+              <Link className="cma-line" href="/admin/universities">
+                Active universities{" "}
+                <b>
+                  {schools.data.universities.filter((u) => u.active).length} /{" "}
+                  {schools.data.universities.length}
+                </b>
+                <Icon name="next" />
+              </Link>
+            )}
+            <div className="cma-short">
+              {links.map((p) => (
+                <Link key={p.href} href={p.href}>
+                  <Icon name={p.href.slice(7)} />
+                  {p.label}
+                </Link>
+              ))}
+            </div>
+            {!links.length && (
+              <p>
+                No sections assigned. Contact your administrator for access.
+              </p>
+            )}
+          </section>
+        </div>
+        <div>
+          {orders && (
+            <section>
+              <div className="cma-top">
+                <h3>Recent orders</h3>
+                <Link href="/admin/orders">View all</Link>
+              </div>
+              {orders.map((o) => (
+                <Link
+                  className="cma-order"
+                  key={o.id}
+                  href={"/admin/orders?search=" + encodeURIComponent(o.id)}
+                >
+                  <strong>{o.buyer.name}</strong>
+                  <b>₦{number(o.total)}</b>
+                  <span>
+                    {stamp(o.createdAt)} · {pretty(o.status)}
+                  </span>
+                  <em data-paid={o.paymentStatus.toLowerCase() === "paid"}>
+                    {pretty(o.paymentStatus)}
+                  </em>
+                </Link>
+              ))}
+              {!orders.length && <p>No orders yet.</p>}
+            </section>
+          )}
+          {can("audit") && (
+            <section>
+              <div className="cma-top">
+                <h3>Staff activity</h3>
+                <Link href="/admin/audit">View log</Link>
+              </div>
+              {audit.message}
+              {audit.data?.events.map((e) => (
+                <div className="cma-event" key={e.id}>
+                  <i>{e.actor?.name?.charAt(0) || "S"}</i>
+                  <div>
+                    <strong>{actions[e.action] || pretty(e.action)}</strong>
+                    <small>
+                      {e.actor?.name || "System"} · {stamp(e.createdAt)}
+                    </small>
+                  </div>
+                </div>
+              ))}
+              {audit.data && !audit.data.events.length && (
+                <p>No activity yet.</p>
+              )}
+            </section>
+          )}
+        </div>
+      </div>
+
+    </main>
+  );
+}
+export default function Dashboard() {
+  return (
+    <AdminShell title="Dashboard">
+      {(admin, allowed) => (
+        <Home key={admin.id} admin={admin} allowed={allowed} />
+      )}
+    </AdminShell>
+  );
 }

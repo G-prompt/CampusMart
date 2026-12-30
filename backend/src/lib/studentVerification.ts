@@ -62,10 +62,10 @@ export function normalizeMatricNumber(
     .replace(/\s+/g, "");
 }
 
-export type AcceptedMatricFormat = {label:string; pattern:string; example?:string};
+export type AcceptedMatricFormat = {label:string; pattern:string; enabled?:boolean; example?:string};
 /** Backwards compatible: legacy regex or JSON array of labelled accepted formats. */
 export function parseAcceptedMatricFormats(value: string): AcceptedMatricFormat[] {
-  if (!value.trim().startsWith("[")) return [{label:"Standard",pattern:value}];
+  if (!/^\s*\[\s*(?:\{|\])/.test(value)) return [{label:"Standard",pattern:value}];
   const parsed: unknown = JSON.parse(value);
   if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 8) throw new Error("Expected 1–8 accepted matric formats.");
   return parsed.map((entry) => {
@@ -74,12 +74,12 @@ export function parseAcceptedMatricFormats(value: string): AcceptedMatricFormat[
     if (typeof record.label !== "string" || typeof record.pattern !== "string" ||
         record.label.trim().length < 2 || record.label.length > 60 ||
         record.pattern.length < 1 || record.pattern.length > 300) throw new Error("Invalid matric format.");
-    return {label:record.label.trim(),pattern:record.pattern,example:typeof record.example==="string"?record.example.slice(0,90):undefined};
+    return {enabled:record.enabled!==false,label:record.label.trim(),pattern:record.pattern,example:typeof record.example==="string"?record.example.slice(0,90):undefined};
   });
 }
-export function validAcceptedMatricFormats(value:string):boolean {
+export function validAcceptedMatricFormats(value:string,active=true):boolean {
   try {
-    return parseAcceptedMatricFormats(value).every(rule=>{
+    const rules=parseAcceptedMatricFormats(value); return (!active||rules.some(r=>r.enabled!==false))&&rules.every(rule=>{
       if (rule.pattern.length>300) return false;
       new RegExp(`^(?:${rule.pattern})$`);
       return true;
@@ -109,7 +109,7 @@ export function validateMatricNumber(
       errorCode: "REQUIRED",
       message: `Enter your ${university.shortName} matric number.`,
       formatHint:
-        university.matricFormatHint,
+        university.matricValidationEnabled ? university.matricFormatHint : null,
     };
   }
 
@@ -128,7 +128,7 @@ export function validateMatricNumber(
       skipped: true,
       normalizedMatricNumber,
       formatHint:
-        university.matricFormatHint,
+        university.matricValidationEnabled ? university.matricFormatHint : null,
     };
   }
 
@@ -142,7 +142,7 @@ export function validateMatricNumber(
       message:
         "Student verification is temporarily unavailable for this university.",
       formatHint:
-        university.matricFormatHint,
+        university.matricValidationEnabled ? university.matricFormatHint : null,
     };
   }
 
@@ -152,7 +152,7 @@ export function validateMatricNumber(
      * must match, not just part of it.
      */
     const formats = parseAcceptedMatricFormats(university.matricPattern);
-    if (!formats.some(rule => new RegExp(`^(?:${rule.pattern})$`).test(normalizedMatricNumber))) {
+    if (!formats.some(rule => rule.enabled!==false && new RegExp(`^(?:${rule.pattern})$`).test(normalizedMatricNumber))) {
       return {
         valid: false,
         skipped: false,
@@ -170,7 +170,7 @@ export function validateMatricNumber(
       skipped: false,
       normalizedMatricNumber,
       formatHint:
-        university.matricFormatHint,
+        university.matricValidationEnabled ? university.matricFormatHint : null,
     };
   } catch (error) {
     console.error(
@@ -187,7 +187,7 @@ export function validateMatricNumber(
       message:
         "Student verification is temporarily unavailable for this university.",
       formatHint:
-        university.matricFormatHint,
+        university.matricValidationEnabled ? university.matricFormatHint : null,
     };
   }
 }

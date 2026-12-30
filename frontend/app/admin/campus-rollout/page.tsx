@@ -45,7 +45,7 @@ export default function CampusSettingsPage() {
   const [items, setItems] = useState<Institution[]>([]);
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
-  const [page, setPage] = useState(1);
+  const [scope,setScope]=useState(0);const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -82,12 +82,12 @@ export default function CampusSettingsPage() {
     [items]
   );
   const filtered = useMemo(
-    () => items.filter((item) =>
+    () => items.filter(i=>[true,i.featuredInSignup,i.sellerApplicationsOpen,!i.sellerApplicationsOpen][scope]).filter((item) =>
       (!state || item.state === state) &&
       (!search.trim() || matchesInstitutionSearch(item, search) ||
         `${item.state} ${item.city}`.toLowerCase().includes(search.trim().toLowerCase()))
     ),
-    [items, search, state]
+    [items, search, state,scope]
   );
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -153,27 +153,8 @@ export default function CampusSettingsPage() {
           </p>
         </div>
 
-        <section aria-label="Access rules" className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-black">Featured in signup</h2>
-              <span className="rounded-lg bg-amber-50 px-2 py-1 text-xs font-bold text-amber-900">{featured} featured</span>
-            </div>
-            <p className="mt-2 text-xs leading-5 text-slate-600">
-              Places a campus nearer the top of search. Other active campuses remain searchable.
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-black">Accept seller applications</h2>
-              <span className="rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-900">{accepting} open</span>
-            </div>
-            <p className="mt-2 text-xs leading-5 text-slate-600">
-              Opening applications also enables manual student verification. It does <strong>not</strong> approve an applicant automatically.
-              Certified roster and API settings remain separate in <strong>Universities → Manage → Verification</strong>.
-            </p>
-          </div>
-        </section>
+        <section className="flex flex-wrap gap-2">{[["All campuses",items.length],["Featured at signup",featured],["Accepting sellers",accepting],["Applications closed",items.length-accepting]].map(([title,count],i)=><button key={title} className="cm3-btn" aria-pressed={scope===i} onClick={()=>{setScope(i);setPage(1)}}>{title} · {count}</button>)}</section>
+<p className="text-xs">Featured campuses appear first at signup. Opening seller applications also enables manual student review.</p>
 
         <div className="grid gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_220px]">
           <input
@@ -258,7 +239,7 @@ export default function CampusSettingsPage() {
                       className={`rounded-lg border px-3 py-2 text-xs font-semibold ${institution.sellerApplicationsOpen ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200"}`}>
                       {institution.sellerApplicationsOpen ? "Close applications" : "Allow applications"}
                     </button>
-                    <Link href={`/admin/universities/${institution.id}`}
+                    <Link href={`/admin/universities/${institution.id}?tab=verification`}
                       className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-900 hover:bg-slate-50">
                       Manage verification
                     </Link>

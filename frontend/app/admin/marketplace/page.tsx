@@ -331,7 +331,7 @@ export default function AdminMarketplacePage() {
   }
 
   return (
-    <AdminShell title="Marketplace">
+    <AdminShell title="Reports & Safety">
       <main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">
@@ -339,7 +339,7 @@ export default function AdminMarketplacePage() {
           </p>
 
           <h2 className="text-xl font-black">
-            Marketplace Management
+            Review reports
           </h2>
 
           <p className="mt-1 text-sm text-slate-600">
@@ -354,7 +354,7 @@ export default function AdminMarketplacePage() {
           role="tablist"
           aria-label="Marketplace management views"
         >
-          {(["cases", "sellers", "listings"] as Tab[]).map((t) => (
+          {(["cases", "listings"] as Tab[]).map((t) => (
             <button
               key={t}
               role="tab"
@@ -372,10 +372,10 @@ export default function AdminMarketplacePage() {
               }`}
             >
               {t === "cases"
-                ? "Reports & Safety"
+                ? "Reports"
                 : t === "sellers"
                   ? "Seller directory"
-                  : "Listings"}
+                  : "Listing lookup"}
             </button>
           ))}
         </div>

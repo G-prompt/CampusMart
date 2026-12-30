@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import AdminShell from "@/components/admin/AdminShell";
 import { adminApi, btn, field, primary } from "@/components/admin/controls";
 type Staff = {
+  updatedAt?: string;
   id: string;
   name: string;
   email: string;
@@ -23,7 +24,7 @@ const titles: Record<string, string> = {
   verification: "Review & decide verification",
   universities: "Universities · view",
   analytics: "Analytics",
-  marketplace: "Marketplace · view",
+  marketplace: "Reports & Safety · view",
   "seller-recognition": "Seller recognition · view",
   audit: "Audit records",
 };
@@ -33,6 +34,7 @@ export default function Page() {
     [busy, lock] = useState(false),
     [msg, say] = useState(""),
     [revision, reset] = useState(0);
+  const [removing, showRemoval] = useState(false);
   async function load() {
     try {
       set(await adminApi("staff"));
@@ -58,7 +60,7 @@ export default function Page() {
           <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
             <section className="rounded-xl bg-white border p-4">
               <button
-                disabled={busy}
+                disabled={busy || removing}
                 className={btn}
                 onClick={() => {
                   edit(undefined);
@@ -71,7 +73,7 @@ export default function Page() {
               {data.admins.map((a) => (
                 <button
                   key={a.id}
-                  disabled={busy || a.role === "super_admin"}
+                  disabled={busy || removing || a.role === "super_admin"}
                   className={
                     "block w-full text-left border-b p-3 rounded-lg break-all " +
                     (current?.id === a.id ? "bg-amber-50" : "")
@@ -99,145 +101,306 @@ export default function Page() {
                 </button>
               ))}
             </section>
-            <form
-              key={current?.id || revision}
-              className="bg-white border rounded-xl p-5 space-y-4 self-start"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                lock(true);
-                say("");
-                try {
-                  await adminApi(
-                    "staff",
-                    JSON.stringify({
-                      id: current?.id,
-                      name: f.get("name"),
-                      email: f.get("email"),
-                      action: current?.inviteExpiresAt ? "resend" : undefined,
-                      grants: f.getAll("grants"),
-                      active: f.has("active"),
-                    }),
-                  );
-                  edit(undefined);
-                  reset((v) => v + 1);
-                  say(
-                    !current || current.inviteExpiresAt
-                      ? "Invitation sent. The link expires in 24 hours."
-                      : "Access saved.",
-                  );
-                  await load();
-                } catch (e) {
-                  say(String(e));
-                  await load();
-                } finally {
-                  lock(false);
-                }
-              }}
-            >
-              <h2 className="font-bold">{current?.name || "New admin"}</h2>
-              {!current ? (
-                <div className="grid gap-2">
-                  <input
-                    name="name"
-                    required
-                    className={field}
-                    placeholder="Full name"
-                  />
-                  <input
-                    type="email"
-                    name="email"
-                    required
-                    className={field}
-                    placeholder="Work email"
-                  />
-                  <p className="text-sm text-slate-600">
-                    We’ll email a one-time link to set their password. Access
-                    starts after they accept. The link expires in 24 hours.
-                  </p>
-                </div>
-              ) : (
-                !current.scoped && (
-                  <p className="text-sm bg-amber-50 p-2">
-                    Saving replaces the existing role with only the permissions
-                    selected below.
-                  </p>
-                )
-              )}
-              <fieldset className="grid gap-3 text-sm sm:grid-cols-2">
-                <legend className="mb-3 font-bold">Permissions</legend>
-                {data.modules.map((m) => (
-                  <label key={m}>
+            <div className="min-w-0 space-y-4">
+              <form
+                hidden={removing}
+                key={current?.id || revision}
+                className="bg-white border rounded-xl p-5 space-y-4 self-start"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (busy || removing) return;
+                  const f = new FormData(e.currentTarget);
+                  lock(true);
+                  say("");
+                  try {
+                    await adminApi(
+                      "staff",
+                      JSON.stringify({
+                        id: current?.id,
+                        name: f.get("name"),
+                        email: f.get("email"),
+                        action: current?.inviteExpiresAt ? "resend" : undefined,
+                        grants: f.getAll("grants"),
+                        active: f.has("active"),
+                      }),
+                    );
+                    edit(undefined);
+                    reset((v) => v + 1);
+                    say(
+                      !current || current.inviteExpiresAt
+                        ? "Invitation sent. The link expires in 24 hours."
+                        : "Access saved.",
+                    );
+                    await load();
+                  } catch (e) {
+                    say(String(e));
+                    await load();
+                  } finally {
+                    lock(false);
+                  }
+                }}
+              >
+                <h2 className="font-bold">{current?.name || "New admin"}</h2>
+                {!current ? (
+                  <div className="grid gap-2">
                     <input
-                      name="grants"
+                      name="name"
+                      required
+                      className={field}
+                      placeholder="Full name"
+                    />
+                    <input
+                      type="email"
+                      name="email"
+                      required
+                      className={field}
+                      placeholder="Work email"
+                    />
+                    <p className="text-sm text-slate-600">
+                      We’ll email a one-time link to set their password. Access
+                      starts after they accept. The link expires in 24 hours.
+                    </p>
+                  </div>
+                ) : (
+                  !current.scoped && (
+                    <p className="text-sm bg-amber-50 p-2">
+                      Saving replaces the existing role with only the
+                      permissions selected below.
+                    </p>
+                  )
+                )}
+                <fieldset className="grid gap-3 text-sm sm:grid-cols-2">
+                  <legend className="mb-3 font-bold">Permissions</legend>
+                  {data.modules.map((m) => (
+                    <label key={m}>
+                      <input
+                        name="grants"
+                        type="checkbox"
+                        value={m}
+                        defaultChecked={current?.grants.includes(m)}
+                      />{" "}
+                      {titles[m] || m}
+                    </label>
+                  ))}
+                </fieldset>
+                {current && !current.inviteExpiresAt && (
+                  <label className="block text-sm border-t pt-3">
+                    <input
                       type="checkbox"
-                      value={m}
-                      defaultChecked={current?.grants.includes(m)}
+                      name="active"
+                      defaultChecked={current?.active ?? true}
                     />{" "}
-                    {titles[m] || m}
+                    Active account
                   </label>
-                ))}
-              </fieldset>
-              {current && !current.inviteExpiresAt && (
-                <label className="block text-sm border-t pt-3">
-                  <input
-                    type="checkbox"
-                    name="active"
-                    defaultChecked={current?.active ?? true}
-                  />{" "}
-                  Active account
-                </label>
-              )}
-              {current?.inviteExpiresAt && (
-                <div className="text-sm">
-                  <p>{current.email}</p>
-                  <p>
-                    Resending replaces the previous link and uses the
-                    permissions selected above.
+                )}
+                {current?.inviteExpiresAt && (
+                  <div className="text-sm">
+                    <p>{current.email}</p>
+                    <p>
+                      Resending replaces the previous link and uses the
+                      permissions selected above.
+                    </p>
+                    {Date.parse(current.inviteExpiresAt) > Date.now() && (
+                      <button
+                        disabled={busy}
+                        type="button"
+                        className={btn + " mt-2"}
+                        onClick={async () => {
+                          lock(true);
+                          try {
+                            await adminApi(
+                              "staff",
+                              JSON.stringify({
+                                id: current.id,
+                                action: "cancel",
+                              }),
+                            );
+                            edit(undefined);
+                            say("Invitation cancelled.");
+                            await load();
+                          } catch (e) {
+                            say(String(e));
+                          } finally {
+                            lock(false);
+                          }
+                        }}
+                      >
+                        Cancel invitation
+                      </button>
+                    )}
+                  </div>
+                )}
+                <button disabled={busy} className={primary}>
+                  {busy
+                    ? "Saving…"
+                    : current?.inviteExpiresAt
+                      ? "Resend invitation"
+                      : current
+                        ? "Save access"
+                        : "Send invitation"}
+                </button>
+              </form>
+              {current && current.role !== "super_admin" && (
+                <section
+                  key={"remove-" + current.id}
+                  className="rounded-xl border border-red-200 bg-white p-5 text-sm"
+                >
+                  <h2 className="font-bold text-red-900">
+                    {current.inviteExpiresAt
+                      ? "Delete invitation"
+                      : "Delete admin"}
+                  </h2>
+                  <p className="mt-2 break-words">
+                    <strong>{current.name}</strong> · {current.email}
                   </p>
-                  {Date.parse(current.inviteExpiresAt) > Date.now() && (
+                  <p className="my-3 text-slate-600">
+                    {current.inviteExpiresAt
+                      ? "This invalidates the invitation link and removes this entry."
+                      : "This permanently removes the login and permissions. For a temporary pause, uncheck Active account and save access."}{" "}
+                    Audit history stays intact. Returning staff need a new
+                    invitation.
+                  </p>
+                  {!current.updatedAt ? (
+                    <p>Restart the updated backend to enable removal.</p>
+                  ) : !removing ? (
                     <button
-                      disabled={busy}
                       type="button"
-                      className={btn + " mt-2"}
-                      onClick={async () => {
+                      disabled={busy}
+                      className={btn + " text-red-800"}
+                      onClick={() => {
+                        say("");
+                        showRemoval(true);
+                      }}
+                    >
+                      {current.inviteExpiresAt
+                        ? "Delete invitation…"
+                        : "Delete admin…"}
+                    </button>
+                  ) : (
+                    <Removal
+                      staff={current}
+                      busy={busy}
+                      cancel={() => showRemoval(false)}
+                      submit={async (email, reason) => {
+                        if (busy) return;
                         lock(true);
                         try {
                           await adminApi(
-                            "staff",
+                            "staff/remove",
                             JSON.stringify({
                               id: current.id,
-                              action: "cancel",
+                              updatedAt: current.updatedAt,
+                              email,
+                              reason,
+                              confirm: "REMOVE",
                             }),
                           );
+                          set(
+                            (old) =>
+                              old && {
+                                ...old,
+                                admins: old.admins.filter(
+                                  (a) => a.id !== current.id,
+                                ),
+                              },
+                          );
                           edit(undefined);
-                          say("Invitation cancelled.");
-                          await load();
-                        } catch (e) {
-                          say(String(e));
+                          showRemoval(false);
+                          reset((v) => v + 1);
+                          say(
+                            current.name + " removed. Audit history retained.",
+                          );
                         } finally {
                           lock(false);
                         }
                       }}
-                    >
-                      Cancel invitation
-                    </button>
+                    />
                   )}
-                </div>
+                </section>
               )}
-              <button disabled={busy} className={primary}>
-                {busy
-                  ? "Saving…"
-                  : current?.inviteExpiresAt
-                    ? "Resend invitation"
-                    : current
-                      ? "Save access"
-                      : "Send invitation"}
-              </button>
-            </form>
+            </div>
           </div>
         )}
       </main>
     </AdminShell>
+  );
+}
+
+function Removal({
+  staff,
+  busy,
+  cancel,
+  submit,
+}: {
+  staff: Staff;
+  busy: boolean;
+  cancel: () => void;
+  submit: (email: string, reason: string) => Promise<void>;
+}) {
+  const [email, typeEmail] = useState(""),
+    [reason, typeReason] = useState(""),
+    [error, report] = useState("");
+  const ready =
+    email.trim().toLowerCase() === staff.email.toLowerCase() &&
+    reason.trim().length >= 5;
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!ready || busy) return;
+        report("");
+        try {
+          await submit(email, reason);
+        } catch (err) {
+          report(String(err));
+        }
+      }}
+    >
+      <label className="block">
+        Type the email above to confirm
+        <input
+          autoFocus
+          autoComplete="off"
+          required
+          disabled={busy}
+          className={field + " mt-1 w-full"}
+          value={email}
+          onChange={(e) => typeEmail(e.target.value)}
+        />
+      </label>
+      <label className="block">
+        Reason for removal (at least 5 characters)
+        <textarea
+          required
+          maxLength={500}
+          disabled={busy}
+          className={field + " mt-1 w-full"}
+          value={reason}
+          onChange={(e) => typeReason(e.target.value)}
+        />
+      </label>
+      {error && (
+        <p className="text-red-800" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btn} disabled={busy} onClick={cancel}>
+          Go back
+        </button>
+        <button
+          className="rounded-lg bg-red-800 px-4 py-2 font-bold text-white disabled:opacity-50"
+          disabled={!ready || busy}
+          type="submit"
+        >
+          {busy
+            ? "Removing…"
+            : staff.inviteExpiresAt
+              ? "Delete invitation"
+              : "Delete admin"}
+        </button>
+      </div>
+    </form>
   );
 }

@@ -54,6 +54,16 @@ const orderListSelect = {
   walletHolds: { select: { vendorId: true, status: true, amount: true } },
 } satisfies Prisma.OrderSelect;
 
+function orderQueues(now: Date) {
+ const open = {status:{notIn:[OrderStatus.cancelled,OrderStatus.completed]}};
+ const late = {verifiedAt:null,deliveryDueAt:{lt:now}};
+ return {
+   late,open,
+   handoff:{...open,vendorFulfillments:{some:late}},
+   confirmation:{...open,paymentStatus:PaymentStatus.paid,createdAt:{lt:new Date(now.getTime()-86400000)},items:{some:{status:OrderStatus.pending}}}
+ };
+}
+
 /** GET /api/admin/operations/orders - bounded orders plus per-seller status. */
 export async function listAdminOrders(req: AuthenticatedAdminRequest, res: Response) {
   const page = pageParam(req.query.page);
@@ -61,7 +71,11 @@ export async function listAdminOrders(req: AuthenticatedAdminRequest, res: Respo
   const payment = enumParam(req.query.payment, paymentStatuses);
   const search = queryString(req.query.search, 80);
   if (page === null || status === null || payment === null || search === null) return invalid(res);
+  const queue=req.query.queue;
+  if(queue!==undefined && queue!=="handoff" && queue!=="confirmation")return invalid(res);
+  const queues=orderQueues(new Date());
   const where: Prisma.OrderWhereInput = {
+    ...(queue ? {AND:[queues[queue]]}:{}),
     ...(status ? { status: status as OrderStatus } : {}),
     ...(payment ? { paymentStatus: payment as PaymentStatus } : {}),
     ...(search ? { OR: [
@@ -76,7 +90,7 @@ export async function listAdminOrders(req: AuthenticatedAdminRequest, res: Respo
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     ]);
-    return res.json({ success: true, orders:orders.map(o=>o.sandbox?{...o,walletHolds:o.testHolds}:o.live?{...o,walletHolds:o.liveHolds}:o),
+    return res.json({ success: true, appliedQueue:queue||"all", orders:orders.map(o=>o.sandbox?{...o,walletHolds:o.testHolds}:o.live?{...o,walletHolds:o.liveHolds}:o),
       pagination: { page, pageSize: PAGE_SIZE, total, pages: Math.ceil(total / PAGE_SIZE) } });
   } catch (error) { return failure(res, error, "orders"); }
 }
@@ -108,7 +122,7 @@ export async function getAdminOrder(req: AuthenticatedAdminRequest, res: Respons
 /** An operational snapshot, not a bank balance or a revenue statement. */
 export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res: Response) {
   const now = new Date();
-  const confirmationCutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const queues=orderQueues(now);
   try {
     // Small query waves avoid exhausting constrained Supabase/PostgreSQL pools.
     const [orders, pendingOrders, confirmedOrders] = await Promise.all([
@@ -118,14 +132,8 @@ export async function getOperationsSummary(_req: AuthenticatedAdminRequest, res:
     ]);
     const [paidOrders, overdueHandoffs, awaitingConfirmation] = await Promise.all([
       prisma.order.count({ where: { paymentStatus: PaymentStatus.paid } }),
-      prisma.orderVendorFulfillment.count({ where: { verifiedAt: null,
-        deliveryDueAt: { lt: now },
-        order: { status: { notIn: [OrderStatus.cancelled, OrderStatus.completed] } } } }),
-      // Counts orders with at least one outstanding seller, not individual sellers.
-      prisma.order.count({ where: { paymentStatus: PaymentStatus.paid,
-        status: { notIn: [OrderStatus.cancelled, OrderStatus.completed] },
-        createdAt: { lt: confirmationCutoff },
-        items: { some: { status: OrderStatus.pending } } } }),
+      prisma.orderVendorFulfillment.count({where:{...queues.late,order:queues.open}}),
+      prisma.order.count({where:queues.confirmation}),
     ]);
     const [activeHolds, openCases, verificationQueue] = await Promise.all([
       mode()==="sandbox"?prisma.testOrderHold.count({where:{status:"held"}}):prisma.liveHold.count({ where: { status: WalletHoldStatus.held } }),
@@ -165,23 +173,32 @@ export async function getAdminFinanceSummary(_req: AuthenticatedAdminRequest, re
         prisma.paystackSandboxIntent.aggregate({where:{status:"verified_paid"},_sum:{amountNaira:true}}),
         prisma.sandboxPayout.aggregate({where:{status:{in:["pending","review","success"]}},_sum:{amount:true,fee:true}})
       ],{isolationLevel:"RepeatableRead"})
-      return res.json({success:true,walletRecords,buyerFees:fees._sum.fee??0,commissions:kinds.find(k=>k.kind==="seller_settlement")?._sum.fee??0,
+      return res.json({success:true,environment:"sandbox",walletRecords,buyerFees:fees._sum.fee??0,commissions:kinds.find(k=>k.kind==="seller_settlement")?._sum.fee??0,
         recordedWalletBalanceTotal:(funds._sum.amountNaira||0)-(paid._sum.amount||0)-(paid._sum.fee||0)+kinds.reduce((s,r)=>s+(r._sum.amount||0),0),
         ledgerEntries:kinds.reduce((s,r)=>s+r._count._all,0),
         entryGroups:kinds.map(r=>({kind:r.kind,count:r._count._all,totalAmount:r._sum.amount||0})),
         holdGroups:holds.map(r=>({status:r.status,count:r._count._all,totalAmount:r._sum.amount||0})),
         caveat:"Sandbox · Test funds only. Balances include verified deposits and exclude reserved withdrawals. The ledger below lists order activity."})
     }
-    const [kinds, holds, wallets, entriesCount, fees, settlements] = await Promise.all([
+    const [kinds, holds, wallets, entriesCount, fees, settlements, reserved, openFees, negative] = await prisma.$transaction([
       prisma.liveEntry.groupBy({ by: ["kind"], _count: { _all: true }, _sum: { amount: true } }),
       prisma.liveHold.groupBy({ by: ["status"], _count: { _all: true }, _sum: { amount: true } }),
       prisma.liveWallet.aggregate({ _count: { _all: true }, _sum: { balance: true } }),
       prisma.liveEntry.count(),
       prisma.order.aggregate({where:{live:true,liveHolds:{some:{status:"settled"},none:{status:"held"}}},_sum:{fee:true}}),
-      prisma.liveEntry.aggregate({where:{kind:"seller_settlement"},_sum:{amount:true}}),
-    ]);
+      prisma.liveEntry.aggregate({where:{kind:"seller_settlement"},_sum:{amount:true},_count:{_all:true}}),
+      prisma.moneyRequest.aggregate({where:{kind:"withdrawal",status:{notIn:["success","failed","reversed"]}},_sum:{amount:true,feeKobo:true}}),
+      prisma.order.aggregate({where:{live:true,liveHolds:{some:{status:"held"}}},_sum:{fee:true}}),
+      prisma.liveWallet.count({where:{balance:{lt:0}}})
+    ],{isolationLevel:"RepeatableRead"});
+    const settled=holds.find(h=>h.status==="settled");
+    const commissions=(settled?._sum.amount??0)-(settlements._sum.amount??0);
+    const checksPass=!negative && commissions>=0 && (settled?._count._all??0)===settlements._count._all;
     return res.json({ success: true,
-      buyerFees:fees._sum.fee??0,commissions:(holds.find(h=>h.status==="settled")?._sum.amount??0)-(settlements._sum.amount??0),walletRecords: wallets._count._all,
+      environment:mode()==="live"?"live":"restricted",checksPass,
+      pendingWithdrawals:(reserved._sum.amount??0)+(reserved._sum.feeKobo??0)/100,
+      openFees:openFees._sum.fee??0,
+      buyerFees:fees._sum.fee??0,commissions,walletRecords: wallets._count._all,
       recordedWalletBalanceTotal: wallets._sum.balance ?? 0,
       ledgerEntries: entriesCount,
       entryGroups: kinds.map(row => ({ kind: row.kind, count: row._count._all, totalAmount: row._sum.amount ?? 0 })),
@@ -199,9 +216,13 @@ export async function listAdminLedger(req: AuthenticatedAdminRequest, res: Respo
     (orderId && !/^[0-9a-f-]{36}$/i.test(orderId))) return invalid(res);
   if(mode()==="sandbox"&&kind&&!Object.values(WalletEntryKind).includes(kind as WalletEntryKind))
     return res.json({success:true,entries:[],pagination:{page,pageSize:PAGE_SIZE,total:0,pages:0}})
+  const exact=queryString(req.query.account,90);
+  if(exact===null)return invalid(res);
   const where: Prisma.LiveEntryWhereInput = {
+    ...(exact?{userId:exact}:{}),
     ...(kind ? { kind: kind as WalletEntryKind } : {}), ...(orderId ? { orderId } : {}),
     ...(search ? { OR: [
+      { user:{is:{vendorProfile:{is:{businessName:{contains:search,mode:"insensitive"}}}}}},
       { reference: { contains: search, mode: "insensitive" } },
       { userId: { equals: search } },
       { user: { is: { name: { contains: search, mode: "insensitive" } } } },

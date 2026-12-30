@@ -90,7 +90,7 @@ function AccountFlag({ account }: { account: Account }) {
 
   return (
     <span className="rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">
-      No account flags
+      Clear
     </span>
   );
 }
@@ -306,23 +306,9 @@ export default function AdminAccountDirectory({
   return (
     <AdminShell title={title}>
       <main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-        <header>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">
-            Super Admin · Read-only
-          </p>
-
-          <h1 className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">
-            {isVendor ? "Seller directory" : "User directory"}
-          </h1>
-
-          <p className="mt-1 text-xs text-slate-600">
-            Live account records. Search and review status without making
-            account changes.
-          </p>
-        </header>
-
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-          {stats.map(item => (
+        <h2 className="text-xl font-bold">{isVendor?"Seller directory":"User directory"}</h2>
+<div className="cmx-stats">
+{stats.map(item => (
             <div
               key={item.label}
               className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
@@ -341,7 +327,7 @@ export default function AdminAccountDirectory({
           <div className="space-y-3 border-b border-slate-100 p-3 sm:p-4">
             <form
               onSubmit={submitSearch}
-              className="flex flex-wrap gap-2"
+              className="cmx-find flex flex-wrap gap-2"
             >
               <input
                 aria-label="Search name, email or shop"
@@ -368,7 +354,7 @@ export default function AdminAccountDirectory({
               </button>
             </form>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="cmx-filters flex flex-wrap gap-2">
               {!isVendor && (
                 <select
                   aria-label="Role filter"
@@ -462,7 +448,7 @@ export default function AdminAccountDirectory({
           {!error && !loading && data && (
             <>
               <div className="overflow-x-auto">
-                <table className="min-w-[800px] w-full text-left text-xs">
+                <table className="cmx-directory w-full text-left text-xs">
                   <thead className="border-b bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                     <tr>
                       <th className="px-4 py-3">Account</th>
@@ -481,7 +467,7 @@ export default function AdminAccountDirectory({
 
                   <tbody className="divide-y divide-slate-100">
                     {data.accounts.map(item => (
-                      <tr key={item.id} className="align-top">
+                      <tr data-seller={isVendor} key={item.id} className="align-top">
                         <td className="px-4 py-3">
                           <p className="font-bold text-slate-900">
                             {item.name}
@@ -753,7 +739,7 @@ export default function AdminAccountDirectory({
                   </section>
                 )}
 
-                <Link href={`/admin/finance?search=${encodeURIComponent(inspectedAccount.id)}`}
+                <Link href={`/admin/finance?account=${encodeURIComponent(inspectedAccount.id)}&name=${encodeURIComponent(inspectedAccount.name)}`}
                   onClick={() => setInspectedId(null)}
                   className="block rounded-lg border border-slate-200 bg-white p-4 text-sm font-bold text-slate-900 hover:border-amber-400">
                   View this account's financial records →

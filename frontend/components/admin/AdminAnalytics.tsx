@@ -116,10 +116,10 @@ function TrendChart({ data, firstKey, secondKey, firstLabel, secondLabel, title 
   secondKey: "verifiedHandoffs" | "newSellerAccounts";
   firstLabel: string; secondLabel: string; title: string;
 }) {
-  const w = 740, h = 224, left = 43, right = 14, top = 17, bottom = 31;
+  const w = 740, h = 224, left = 43, right = 31, top = 17, bottom = 31;
   const plotW = w - left - right, plotH = h - top - bottom;
   const highest = Math.max(1, ...data.flatMap(row => [row[firstKey], row[secondKey]]));
-  const maxValue = Math.max(1, Math.ceil(highest * 1.15));
+  const maxValue = Math.max(1, 2*Math.ceil(highest/2));
   const x = (index: number) => left + (data.length <= 1 ? plotW / 2 : index / (data.length - 1) * plotW);
   const y = (value: number) => top + (1 - value / maxValue) * plotH;
   const line = (key: typeof firstKey | typeof secondKey) => data.map((item, i) =>
@@ -140,21 +140,21 @@ function TrendChart({ data, firstKey, secondKey, firstLabel, secondLabel, title 
           const gy = top + fraction * plotH;
           return <g key={fraction}>
             <line x1={left} x2={w - right} y1={gy} y2={gy} stroke="#e2e8f0" strokeDasharray="4 5" />
-            <text x={left - 8} y={gy + 4} textAnchor="end" fontSize="11" fill="#64748b">{label}</text>
+            <text x={left - 8} y={gy + 4} textAnchor="end" fontSize="16" fill="#64748b">{label}</text>
           </g>;
         })}
         {data.length > 0 && <>
-          <path d={line(firstKey)} stroke="#d97706" fill="none" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d={line(secondKey)} stroke="#0f172a" fill="none" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={line(firstKey)} stroke="#d97706" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={line(secondKey)} stroke="#601e39" strokeDasharray="8 5" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
         </>}
         {markers.map(({ row, index }) =>
-          <text key={row.date} x={x(index)} y={h - 6} textAnchor="middle" fontSize="10" fill="#64748b">
+          <text key={row.date} x={x(index)} y={h - 6} textAnchor="middle" fontSize="16" fill="#64748b">
             {row.date.slice(5)}
           </text>
         )}
       </svg>
     </div>
-    <p className="mt-1 text-[11px] text-slate-500">Daily counts in UTC · Hover-independent, screen-reader-labelled chart</p>
+    <p className="mt-1 text-[11px] text-slate-500">Daily totals · UTC</p>
   </div>;
 }
 
@@ -188,7 +188,7 @@ function TopUniversities({ data }: { data: Analytics["universities"] }) {
       <p className="mt-1 text-xs text-slate-500">All universities by registered users. Orders grouped by buyer university.</p>
     </div>
     {data.length === 0 ? <p className="p-4 text-sm text-slate-500">No universities yet.</p> :
-      <div className="max-h-[390px] overflow-auto"><table className="w-full min-w-[540px] text-left text-xs">
+      <div className="max-h-[390px] overflow-auto"><table className="w-full cmx-schools text-left text-xs">
         <thead className="sticky top-0 z-10 bg-slate-50 text-slate-500"><tr>
           <th scope="col" className="px-4 py-2.5 font-semibold">University</th>
           <th scope="col" className="px-3 py-2.5 text-right font-semibold">Users</th>
@@ -204,7 +204,7 @@ function TopUniversities({ data }: { data: Analytics["universities"] }) {
           <td className="px-4 py-3 text-right tabular-nums">{row.buyerOrders}</td>
         </tr>)}</tbody>
       </table></div>}
-    <p className="px-4 py-2 text-[11px] text-slate-500">*Orders created during selected period, not paid sales.</p>
+    <p className="px-4 py-2 text-[11px] text-slate-500">*Orders placed during the selected period.</p>
   </section>;
 }
 
@@ -226,14 +226,14 @@ export function AnalyticsPreview() {
   if (loading) return <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">Loading platform activity...</div>;
   if (error || !data) return <div role="alert" className="rounded-xl border border-red-200 bg-white p-4 text-sm text-red-700">{error || "Analytics unavailable"}</div>;
   return <div className="space-y-3">
-    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 cmx-metrics">
       <MetricCard label="New accounts · 30d" value={data.summary.newAccounts} />
       <MetricCard label="Orders placed · 30d" value={data.summary.ordersPlaced} />
       <MetricCard label="Seller handoffs · 30d" value={data.summary.verifiedHandoffs} />
       <MetricCard label="Active listings" value={data.summary.activeListings} />
     </div>
     <TrendChart data={data.daily} title="Order activity · last 30 days" firstKey="ordersPlaced" secondKey="verifiedHandoffs" firstLabel="Orders placed" secondLabel="Verified seller handoffs" />
-    <div className="flex items-center justify-between gap-3"><p className="text-[11px] text-slate-500">Operational data may include test records.</p><Link href="/admin/analytics" className="text-xs font-bold text-amber-800 hover:underline">Explore analytics →</Link></div>
+    <div className="flex items-center justify-between gap-3"><p className="text-[11px] text-slate-500"></p><Link href="/admin/analytics" className="text-xs font-bold text-amber-800 hover:underline">Explore analytics →</Link></div>
   </div>;
 }
 
@@ -249,11 +249,8 @@ export function AnalyticsWorkspace() {
 
   return <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <div><p className="text-[11px] font-bold uppercase tracking-widest text-amber-700">Business intelligence</p>
-        <h2 className="mt-1 text-xl font-black">Analytics & Reports</h2>
-        <p className="mt-1 text-xs text-slate-500">Operational performance across the CampusMart network.</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <h2 className="text-xl font-bold">Marketplace activity</h2>
+<div className="flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="analytics-days">Date range</label>
         <select id="analytics-days" value={days} onChange={e => setDays(e.target.value === "all" ? "all" : Number(e.target.value) as Period)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold">
           <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option><option value="all">All time</option>
@@ -265,12 +262,10 @@ export function AnalyticsWorkspace() {
     {loading && !data ? <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading analytics...</p> : null}
     {error && <p role="alert" className="rounded-xl border border-red-200 bg-white p-4 text-sm text-red-700">{error}</p>}
     {data && !error && <>
-      <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-        <strong>Operational data only.</strong> {data.caveat}
-      </div>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 cmx-metrics">
         <MetricCard label="New accounts" value={data.summary.newAccounts} note="During period · current account roles" />
-        <MetricCard label="Orders placed" value={data.summary.ordersPlaced} note="Includes unpaid / test orders" />
+        <MetricCard label="Orders placed" value={data.summary.ordersPlaced} note="During selected period" />
         <MetricCard label="Verified seller handoffs" value={data.summary.verifiedHandoffs} note="Each seller portion counted separately" />
         <MetricCard label="Active listings" value={data.summary.activeListings} note="Current snapshot" />
         <MetricCard label="Total users" value={data.summary.totalUsers} note={`${data.summary.totalVendors} seller accounts`} />
@@ -291,7 +286,7 @@ export function AnalyticsWorkspace() {
         <div className="mt-3 grid grid-cols-3 gap-2">{readiness.map(item => <div key={item.label} className="rounded-lg bg-slate-50 p-3"><p className="text-[11px] text-slate-500">{item.label}</p><p className="mt-1 text-xl font-black tabular-nums">{item.value}</p></div>)}</div>
         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600"><span>Approved: <strong>{data.verification.approvedInPeriod}</strong></span><span>Rejected: <strong>{data.verification.rejectedInPeriod}</strong></span><span>Avg review time: <strong>{data.summary.averageReviewHours == null ? "Not available" : `${data.summary.averageReviewHours}h`}</strong></span></div>
       </section>
-      <p className="text-[11px] text-slate-500">Period {data.period.from} to {data.period.through} ({data.period.timezone}). Financial reporting and true revenue analytics will be introduced after verified wallet top-ups and reconciliation are operational.</p>
+      <p className="text-[11px] text-slate-500">Period {data.period.from} to {data.period.through} ({data.period.timezone}).</p>
     </>}
   </div>;
 }

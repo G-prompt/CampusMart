@@ -1,26 +1,236 @@
 "use client";
-import { useMemo } from "react";
-type MatricFormat = {label:string;pattern:string;example:string};
-function fromStored(value:string):MatricFormat[] {
-  if (!value.trim()) return [{label:"Regular",pattern:"",example:""}];
-  if (!value.trim().startsWith("[")) return [{label:"Regular",pattern:value,example:""}];
-  try {const rows=JSON.parse(value);
-    return Array.isArray(rows)&&rows.length ? rows.map((r:any)=>({label:r.label||"Regular",pattern:r.pattern||"",example:r.example||""})) : [{label:"Regular",pattern:"",example:""}];
-  } catch {return [{label:"Regular",pattern:value,example:""}];}
+import presets from "./matricSuggestions.json";
+import { useState } from "react";
+type Format = {
+  label: string;
+  pattern: string;
+  enabled?: boolean;
+  example?: string;
+};
+function read(value: string): Format[] {
+  if (!value) return [];
+  try {
+    const data = JSON.parse(value);
+    if (
+      Array.isArray(data) &&
+      data.every((x) => typeof x?.pattern === "string")
+    )
+      return data;
+  } catch {}
+  return [{ label: "Existing format", pattern: value }];
 }
-export default function MatricPatternEditor({value,onChange}:{value:string;onChange:(value:string)=>void}) {
-  const formats=useMemo(()=>fromStored(value),[value]);
-  const update=(rows:MatricFormat[])=>onChange(JSON.stringify(rows));
-  return <div className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Accepted student categories</p>
-      <button type="button" disabled={formats.length>=8} onClick={()=>update([...formats,{label:"Transfer",pattern:"",example:""}])} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold disabled:opacity-40">+ Add format</button></div>
-    {formats.map((row,i)=><div key={i} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <div className="grid gap-2 sm:grid-cols-2"><label className="text-xs font-semibold">Category<input value={row.label} onChange={e=>update(formats.map((r,k)=>k===i?{...r,label:e.target.value}:r))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" placeholder="Regular / Transfer" /></label>
-      <label className="text-xs font-semibold">Public example (no private regex)<input value={row.example} onChange={e=>update(formats.map((r,k)=>k===i?{...r,example:e.target.value}:r))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm" placeholder="e.g. XX.2024/1234" /></label></div>
-      <label className="mt-2 block text-xs font-semibold">Private matching regex<input value={row.pattern} onChange={e=>update(formats.map((r,k)=>k===i?{...r,pattern:e.target.value}:r))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 font-mono text-sm" placeholder={String.raw`DE\.\d{4}/\d{4}`} /></label>
-      <div className="mt-2 flex justify-between gap-2"><p className="text-[11px] text-slate-500">Use a general pattern, not one student's full matric number.</p>
-      {formats.length>1&&<button type="button" onClick={()=>update(formats.filter((_,k)=>k!==i))} className="text-xs font-bold text-red-700">Remove</button>}</div>
-    </div>)}
-    <p className="text-[11px] text-amber-700">This checks input format only. It does not verify university enrolment. Private expressions must never appear in public APIs.</p>
-  </div>;
+function shape(example: string, vary = false) {
+  if (!/^[A-Z0-9./-]+$/.test(example) || !/[0-9]/.test(example)) return "";
+  return example.replace(/[0-9]+|[A-Z]+|\./g, (s) =>
+    s === "."
+      ? "\\."
+      : /^\d/.test(s)
+        ? "\\d{" + s.length + "}"
+        : vary && !/^(DE|PG|ND|HND|UG|NOU|KASU|FUDMA|BHU|FPE|CP|U|D)$/.test(s)
+          ? "[A-Z]{" + s.length + "}"
+          : s,
+  );
+}
+const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+export default function MatricPatternEditor({
+  campus = "",
+  value,
+  onChange,
+}: {
+  campus?: string;
+  value: string;
+  onChange: (s: string) => void;
+}) {
+  const rows = read(value),
+    [test, setTest] = useState("");
+  const suggested = presets.find((x) => key(campus).startsWith(key(x.name)));
+  function save(data: Format[]) {
+    onChange(data.length ? JSON.stringify(data) : "");
+  }
+  function edit(i: number, changes: Partial<Format>) {
+    save(rows.map((r, n) => (n === i ? { ...r, ...changes } : r)));
+  }
+  const matches = rows.filter(
+    (r) =>
+      r.enabled !== false &&
+      r.example &&
+      r.pattern &&
+      [shape(r.example), shape(r.example, true)].includes(r.pattern) &&
+      new RegExp("^" + r.pattern + "$").test(test),
+  );
+  return (
+    <div className="cm3-formats space-y-3 text-sm">
+      <h3 className="font-bold">Accepted formats · {rows.length}/8</h3>
+      <p>
+        Use fictional numbers. Each digit can change. Letters and separators
+        stay fixed unless you allow different letter codes. One enabled format
+        must match.
+      </p>
+      {suggested && (
+        <section className="rounded-lg bg-amber-50 p-3">
+          <b>Suggested examples</b> ·{" "}
+          <a
+            className="underline"
+            href={suggested.url}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Check campus source
+          </a>
+          <p>
+            Confirm current and transfer formats before enabling checks. These
+            examples may cover only some courses or years.
+          </p>
+          {suggested.examples.map((example) => (
+            <button
+              type="button"
+              key={example}
+              className="cm3-btn"
+              disabled={
+                rows.length >= 8 || rows.some((x) => x.example === example)
+              }
+              onClick={() =>
+                save([
+                  ...rows,
+                  {
+                    label: "Campus format " + (rows.length + 1),
+                    example,
+                    enabled: true,
+                    pattern: shape(example, true),
+                  },
+                ])
+              }
+            >
+              + {example}
+            </button>
+          ))}
+        </section>
+      )}
+      {rows.map((r, i) => {
+        const varying =
+          !!r.example &&
+          r.pattern.includes("[A-Z]") &&
+          shape(r.example, true) === r.pattern;
+        return (
+          <section key={i} className="space-y-2 rounded-lg border p-3">
+            <div className="flex justify-between">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={r.enabled !== false}
+                  onChange={(e) => edit(i, { enabled: e.target.checked })}
+                />{" "}
+                Accept format
+              </label>
+              <button
+                type="button"
+                className="text-red-800"
+                onClick={() => save(rows.filter((_, n) => n !== i))}
+              >
+                Remove
+              </button>
+            </div>
+            <label>
+              Format name
+              <input
+                type="text"
+                required
+                minLength={2}
+                maxLength={60}
+                value={r.label}
+                onChange={(e) => edit(i, { label: e.target.value })}
+              />
+            </label>
+            <label>
+              Example number
+              <input
+                type="text"
+                maxLength={60}
+                placeholder={
+                  r.pattern ? "Saved rule · type to replace" : "DE.2021/12345"
+                }
+                value={r.example || ""}
+                onChange={(e) => {
+                  const example = e.target.value
+                    .toUpperCase()
+                    .replace(/\s/g, "");
+                  edit(i, { example, pattern: shape(example, varying) });
+                }}
+              />
+            </label>
+            {!r.pattern && (
+              <p role="alert">
+                Enter digits, optionally with letters, dots, slashes or hyphens.
+              </p>
+            )}
+            {r.example && shape(r.example) !== shape(r.example, true) && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={varying}
+                  onChange={(e) =>
+                    edit(i, { pattern: shape(r.example!, e.target.checked) })
+                  }
+                />{" "}
+                Allow different letters of the same length
+              </label>
+            )}
+            {r.example && r.pattern === shape(r.example, varying) && (
+              <p>
+                Accepts{" "}
+                {r.pattern
+                  .replace(/\\d\{(\d+)\}/g, (_, n) => "#".repeat(+n))
+                  .replace(/\[A-Z\]\{(\d+)\}/g, (_, n) => "A".repeat(+n))
+                  .replace(/\\\./g, ".")}{" "}
+                · # means any digit
+              </p>
+            )}
+          </section>
+        );
+      })}
+      <button
+        type="button"
+        disabled={rows.length >= 8}
+        className="cm3-btn"
+        onClick={() =>
+          save([
+            ...rows,
+            {
+              label: !rows.length
+                ? "Regular"
+                : rows.length === 1
+                  ? "Transfer"
+                  : "Format " + (rows.length + 1),
+              pattern: "",
+            },
+          ])
+        }
+      >
+        + Add format
+      </button>
+      {!rows.some((r) => r.enabled !== false) && (
+        <p role="alert">
+          Enable at least one format or turn off checking above.
+        </p>
+      )}
+      <label>
+        Try an example before saving
+        <input
+          type="text"
+          maxLength={90}
+          value={test}
+          onChange={(e) =>
+            setTest(e.target.value.toUpperCase().replace(/\s/g, ""))
+          }
+        />
+      </label>
+      {test && (
+        <p aria-live="polite">
+          {matches.length
+            ? "Matches " + matches.map((m) => m.label).join(", ")
+            : "No matching example. Older custom rules are only checked on the server."}
+        </p>
+      )}
+    </div>
+  );
 }

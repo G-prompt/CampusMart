@@ -9,7 +9,11 @@ import {
 } from "../middleware/adminAuth.middleware";
 import { modules } from "../services/adminGrants";
 const router = Router();
+// Irreversible login removal. Keep the actor id and name for existing audit references.
+const removed = "!removed";
+const retained = { passwordHash: { not: removed } };
 const select = {
+  updatedAt: true,
   inviteExpiresAt: true,
   id: true,
   name: true,
@@ -24,9 +28,106 @@ router.get("/", async (_, res) =>
   res.json({
     success: true,
     modules,
-    admins: await prisma.admin.findMany({ select, orderBy: { name: "asc" } }),
+    admins: await prisma.admin.findMany({
+      where: retained,
+      select,
+      orderBy: { name: "asc" },
+    }),
   }),
 );
+router.post("/remove", async (req: AuthenticatedAdminRequest, res) => {
+  const actor = req.admin;
+  if (!actor || actor.role !== "super_admin")
+    return res.status(403).json({ message: "Super Admin required." });
+  const { id, email, reason, updatedAt, confirm } = req.body || {};
+  if (id === actor.id)
+    return res.status(403).json({ message: "You cannot remove yourself." });
+  if (
+    typeof id !== "string" ||
+    !id ||
+    typeof email !== "string" ||
+    typeof updatedAt !== "string" ||
+    confirm !== "REMOVE" ||
+    typeof reason !== "string" ||
+    reason.trim().length < 5 ||
+    reason.length > 500
+  )
+    return res
+      .status(400)
+      .json({
+        message: "Confirm the email and give a reason of 5 to 500 characters.",
+      });
+  try {
+    const done = await prisma.$transaction(async (tx) => {
+      const before = await tx.admin.findUnique({
+        where: { id, ...retained },
+        select,
+      });
+      if (
+        !before ||
+        before.role === "super_admin" ||
+        before.email.toLowerCase() !== email.trim().toLowerCase() ||
+        before.updatedAt.toISOString() !== updatedAt
+      )
+        return false;
+      const change = await tx.admin.updateMany({
+        where: {
+          id,
+          ...retained,
+          role: { not: "super_admin" },
+          updatedAt: before.updatedAt,
+          email: before.email,
+          inviteExpiresAt: before.inviteExpiresAt,
+          active: before.active,
+        },
+        data: {
+          active: false,
+          grants: [],
+          scoped: true,
+          role: "technical_admin",
+          inviteDigest: null,
+          inviteExpiresAt: null,
+          passwordHash: removed,
+          email: "removed-" + before.id + "@deleted.invalid",
+        },
+      });
+      if (change.count !== 1) return false;
+      await tx.adminAuditLog.create({
+        data: {
+          actorAdminId: actor.id,
+          targetType: "Admin",
+          targetId: id,
+          action: before.inviteExpiresAt
+            ? "delete_staff_invitation"
+            : "delete_staff",
+          reason: reason.trim(),
+          beforeState: JSON.stringify(before),
+          afterState: JSON.stringify({
+            removed: true,
+            active: false,
+            grants: [],
+          }),
+        },
+      });
+      return true;
+    });
+    if (!done)
+      return res
+        .status(409)
+        .json({
+          message:
+            "Account changed or protected. Refresh and review your selection.",
+        });
+    return res.json({ success: true });
+  } catch {
+    return res
+      .status(500)
+      .json({
+        message:
+          "Could not complete removal. Refresh the staff list before retrying.",
+      });
+  }
+});
 router.post("/", async (req: AuthenticatedAdminRequest, res) => {
   const { id, active, grants, action } = req.body || {};
   const name = String(req.body?.name || "").trim(),
@@ -62,16 +163,14 @@ router.post("/", async (req: AuthenticatedAdminRequest, res) => {
     return res.status(400).json({ message: "Select the allowed sections." });
   const mail = inviting ? invitation() : null;
   if (inviting && !mail)
-    return res
-      .status(503)
-      .json({
-        message:
-          "Configure ADMIN_INVITE_ORIGIN, RESEND_API_KEY and ADMIN_INVITE_FROM on the backend.",
-      });
+    return res.status(503).json({
+      message:
+        "Configure ADMIN_INVITE_ORIGIN, RESEND_API_KEY and ADMIN_INVITE_FROM on the backend.",
+    });
   try {
     const result = await prisma.$transaction(async (tx) => {
       const before = id
-        ? await tx.admin.findUnique({ where: { id }, select })
+        ? await tx.admin.findUnique({ where: { id, ...retained }, select })
         : null;
       if (
         id &&
@@ -93,6 +192,7 @@ router.post("/", async (req: AuthenticatedAdminRequest, res) => {
         ? await tx.admin.update({
             where: {
               id: before.id,
+              ...retained,
               role: { not: "super_admin" },
               inviteExpiresAt: before.inviteExpiresAt,
             },
@@ -143,22 +243,18 @@ router.post("/", async (req: AuthenticatedAdminRequest, res) => {
           where: { id: result.id, inviteDigest: mail.data.inviteDigest },
           data: { inviteDigest: null, inviteExpiresAt: new Date(0) },
         });
-        return res
-          .status(502)
-          .json({
-            message:
-              "Email delivery failed. The account is inactive. Check Resend and choose Resend invitation.",
-          });
+        return res.status(502).json({
+          message:
+            "Email delivery failed. The account is inactive. Check Resend and choose Resend invitation.",
+        });
       }
     }
     return res.json({ success: true });
   } catch {
-    return res
-      .status(409)
-      .json({
-        message:
-          "Cannot update this account. Check for an existing email or refresh the staff list.",
-      });
+    return res.status(409).json({
+      message:
+        "Cannot update this account. Check for an existing email or refresh the staff list.",
+    });
   }
 });
 export default router;

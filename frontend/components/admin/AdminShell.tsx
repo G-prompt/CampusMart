@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import AdminIcon from "./AdminIcon";
+import "./admin.css";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -19,7 +21,8 @@ export type AdminRole =
   | "technical_admin";
 
 export type AdminProfile = {
-  scoped?:boolean; grants?:string[];
+  scoped?: boolean;
+  grants?: string[];
   id: string;
   name: string;
   email: string;
@@ -48,14 +51,54 @@ export const pages: {
   roles?: AdminRole[];
 }[] = [
   { label: "Dashboard", hint: "Overview", href: "/admin" },
-  { label: "Users", hint: "Account records", href: "/admin/users", roles: ["super_admin"] },
-  { label: "Sellers", hint: "Shop & access status", href: "/admin/vendors", roles: ["super_admin"] },
-  { label: "Orders", hint: "Seller fulfilment", href: "/admin/orders", roles: ["super_admin"] },
-  { label: "Financial Records", hint: "Ledger & holds", href: "/admin/finance", roles: ["super_admin"] },
-  { label: "Wallets & Paystack", hint: "Balances, transfers & webhooks", href: "/admin/paystack-tests", roles: ["super_admin"] },
-  { label: "Sponsored", hint:"Promote shops",href:"/admin/sponsored",roles:["super_admin"] },
-  { label: "Admin access",hint:"Staff & permissions",href:"/admin/staff",roles:["super_admin"] },
-  { label: "Operations", hint: "Alerts & queues", href: "/admin/operations", roles: ["super_admin"] },
+  {
+    label: "Users",
+    hint: "Account records",
+    href: "/admin/users",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Sellers",
+    hint: "Shop & access status",
+    href: "/admin/vendors",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Orders",
+    hint: "Seller fulfilment",
+    href: "/admin/orders",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Financial Records",
+    hint: "Ledger & holds",
+    href: "/admin/finance",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Wallets & Paystack",
+    hint: "Balances, transfers & webhooks",
+    href: "/admin/paystack-tests",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Sponsored",
+    hint: "Promote shops",
+    href: "/admin/sponsored",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Admin access",
+    hint: "Staff & permissions",
+    href: "/admin/staff",
+    roles: ["super_admin"],
+  },
+  {
+    label: "Operations",
+    hint: "Alerts & queues",
+    href: "/admin/operations",
+    roles: ["super_admin"],
+  },
   {
     label: "Verification",
     hint: "Student cases",
@@ -68,15 +111,35 @@ export const pages: {
     href: "/admin/universities",
     roles: ["super_admin", "university_manager"],
   },
-  { label: "Campus Settings", hint: "Signup & selling", href: "/admin/campus-rollout", roles: ["super_admin", "university_manager"] },
+  {
+    label: "Campus Settings",
+    hint: "Signup & selling",
+    href: "/admin/campus-rollout",
+    roles: ["super_admin", "university_manager"],
+  },
   {
     label: "Analytics & Reports",
     hint: "Insights",
     href: "/admin/analytics",
     roles: ["super_admin"],
   },
-  { label: "Marketplace", hint: "Reports & safety", href: "/admin/marketplace", roles: ["super_admin", "marketplace_moderator", "customer_support", "disputes"] },
-  { label: "Seller Recognition", hint: "Badges & talent", href: "/admin/seller-recognition", roles: ["super_admin", "marketplace_moderator"] },
+  {
+    label: "Reports & Safety",
+    hint: "Reports & safety",
+    href: "/admin/marketplace",
+    roles: [
+      "super_admin",
+      "marketplace_moderator",
+      "customer_support",
+      "disputes",
+    ],
+  },
+  {
+    label: "Seller Recognition",
+    hint: "Badges & talent",
+    href: "/admin/seller-recognition",
+    roles: ["super_admin", "marketplace_moderator"],
+  },
   {
     label: "Audit & Records",
     hint: "Accountability",
@@ -85,17 +148,24 @@ export const pages: {
   },
 ];
 
+// Only reuse the most recently verified shell within this browser session.
+let previous: { token:string; profile:AdminProfile; time:number } | undefined;
+function initialProfile(){
+ if(typeof window==="undefined"||!previous||Date.now()-previous.time>120000||sessionStorage.getItem(TOKEN)!==previous.token)return null;
+ return previous.profile
+}
 export default function AdminShell({
   title,
   children,
 }: {
   title: string;
-  children: ReactNode;
+  children:
+    ReactNode | ((admin: AdminProfile, allowed: typeof pages) => ReactNode);
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [admin, setAdmin] = useState<AdminProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [admin, setAdmin] = useState<AdminProfile | null>(initialProfile);
+  const [loading, setLoading] = useState(!admin);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -120,14 +190,17 @@ export default function AdminShell({
           cache: "no-store",
         });
         const data = await response.json();
+        if (!alive || sessionStorage.getItem(TOKEN)!==token) return;
         if (!response.ok || !data.success || !data.admin) {
+          previous=undefined;
+          setAdmin(null);
           sessionStorage.removeItem(TOKEN);
           router.replace("/admin/login");
           return;
         }
-        if (alive) setAdmin(data.admin);
+        previous={token,profile:data.admin,time:Date.now()}; setAdmin(data.admin);
       } catch {
-        if (alive) setError("Cannot connect to the Admin backend.");
+        if (alive){previous=undefined;setAdmin(null); setError("Cannot connect to the Admin backend.");}
       } finally {
         if (alive) setLoading(false);
       }
@@ -139,6 +212,8 @@ export default function AdminShell({
 
   useEffect(() => {
     setOpen(false);
+    const frame=requestAnimationFrame(()=>document.getElementById("admin-page-scroll")?.scrollTo(0,0))
+    return ()=>cancelAnimationFrame(frame)
   }, [pathname]);
 
   // Lock the document (both html and body) while the drawer is visible.
@@ -168,7 +243,7 @@ export default function AdminShell({
   if (loading) {
     return (
       <main className="grid min-h-screen place-items-center bg-slate-100 text-sm text-slate-600">
-        Loading Admin workspace...
+        <span role="status" className="cmx-start">CampusMart</span>
       </main>
     );
   }
@@ -193,10 +268,16 @@ export default function AdminShell({
   if (!admin) return null;
 
   const permitted = pages.filter(
-    (page) => !page.roles || admin.role==="super_admin" || (admin.scoped ? admin.grants?.includes(page.href.slice(7)) : page.roles.includes(admin.role))
+    (page) =>
+      !page.roles ||
+      admin.role === "super_admin" ||
+      (admin.scoped
+        ? admin.grants?.includes(page.href.slice(7))
+        : page.roles.includes(admin.role)),
   );
 
   const signOut = () => {
+    previous=undefined;setAdmin(null);
     sessionStorage.removeItem(TOKEN);
     setOpen(false);
     router.replace("/admin/login");
@@ -204,63 +285,61 @@ export default function AdminShell({
 
   const menuContent = (
     <>
-      <div className="shrink-0 border-b border-white/10 px-4 py-4">
-        <div className="flex items-center gap-3">
-          <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-sm font-black text-slate-950">
-            CM
-          </div>
-          <div className="min-w-0">
-            <p className="font-bold leading-5">CampusMart</p>
-            <p className="text-xs text-slate-400">Admin workspace</p>
-          </div>
+      <div className="cma-logo">
+        <img src="/campusmart-logo.webp" alt="" width="34" height="34" />
+        <div>
+          Campus<span>Mart</span>
+          <small>Admin workspace</small>
         </div>
       </div>
-
-      <nav
-        aria-label="Admin navigation"
-        tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 px-3 py-4"
-      >
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-          Workspace
-        </p>
-        <div className="space-y-1">
-          {permitted.map((page) => {
-            const selected =
-              page.href === "/admin"
-                ? pathname === "/admin"
-                : pathname.startsWith(page.href) ||
-                  (page.href === "/admin/operations" && pathname === "/admin/notifications");
-            return (
-              <Link
-                key={page.href}
-                href={page.href}
-                aria-current={selected ? "page" : undefined}
-                onClick={() => setOpen(false)}
-                className={`flex min-h-10 items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                  selected
-                    ? "bg-white/15 font-bold text-white"
-                    : "text-slate-300 hover:bg-white/10 hover:text-white"
-                }`}
-              >
-                <span>{page.label}</span>
-                <span
-                  className={`text-[10px] ${
-                    selected ? "text-amber-300" : "text-slate-500"
-                  }`}
-                >
-                  {page.hint}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
+      <nav aria-label="Admin navigation" tabIndex={0}>
+        {Object.entries({
+          Workspace: ["home", "operations", "analytics"],
+          Marketplace: [
+            "orders",
+            "users",
+            "vendors",
+            "marketplace",
+            "sponsored",
+            "seller-recognition",
+          ],
+          Finance: ["finance", "paystack-tests"],
+          Campus: ["verification", "universities", "campus-rollout"],
+          Administration: ["staff", "audit"],
+        }).map(([title, keys]) => {
+          const items = keys.flatMap((key) =>
+            permitted.filter((p) => (p.href.slice(7) || "home") === key),
+          );
+          return items.length ? (
+            <div key={title}>
+              <h2>{title}</h2>
+              {items.map((page) => {
+                const selected =
+                  pathname === page.href ||
+                  (page.href !== "/admin" &&
+                    pathname.startsWith(page.href + "/")) ||
+                  (page.href === "/admin/operations" &&
+                    pathname === "/admin/notifications");
+                return (
+                  <Link
+                    key={page.href}
+                    href={page.href}
+                    aria-current={selected ? "page" : undefined}
+                    onClick={() => setOpen(false)}
+                  >
+                    <AdminIcon name={page.href.slice(7)} />
+                    {page.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ) : null;
+        })}
       </nav>
-
       <div className="shrink-0 border-t border-white/10 p-4">
         <p className="truncate text-sm font-semibold">{admin.name}</p>
         <p className="truncate text-xs text-slate-400">
-          {admin.scoped?"Staff":adminRoleLabel(admin.role)}
+          {admin.scoped ? "Staff" : adminRoleLabel(admin.role)}
         </p>
         <button
           type="button"
@@ -274,14 +353,14 @@ export default function AdminShell({
   );
 
   return (
-    <div className="h-[100dvh] overflow-hidden bg-[#f2f5f9] text-slate-950">
+    <div className="h-[100dvh] overflow-hidden bg-[#faf8f6] text-slate-950">
       <div className="mx-auto flex h-full max-w-[1800px] overflow-hidden">
-        <aside className="hidden h-full w-[235px] shrink-0 flex-col overflow-hidden bg-slate-950 text-white lg:flex">
+        <aside className="cma-rail hidden h-full w-[235px] shrink-0 flex-col overflow-hidden bg-slate-950 text-white lg:flex">
           {menuContent}
         </aside>
 
         <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <header className="z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
+          <header className="cma-bar z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 ref={openButtonRef}
@@ -292,7 +371,7 @@ export default function AdminShell({
                 onClick={() => setOpen(true)}
                 className="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-200 text-xl lg:hidden"
               >
-                ☰
+                <AdminIcon name="menu" />
               </button>
               <div className="min-w-0">
                 <p className="text-[10px] font-semibold text-slate-500">
@@ -305,7 +384,7 @@ export default function AdminShell({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="hidden text-xs text-slate-500 sm:block">
-                {admin.scoped?"Staff":adminRoleLabel(admin.role)}
+                {admin.scoped ? "Staff" : adminRoleLabel(admin.role)}
               </span>
               <span className="grid size-9 place-items-center rounded-full bg-slate-950 text-sm font-bold text-amber-300">
                 {admin.name.slice(0, 1).toUpperCase()}
@@ -314,8 +393,26 @@ export default function AdminShell({
           </header>
 
           {/* This is the only region that scrolls the Admin page. */}
-          <div id="admin-page-scroll" className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-            {admin.scoped && !permitted.some(p=>(pathname==="/admin/notifications"&&p.href==="/admin/operations") || p.href===pathname || (p.href!=="/admin"&&pathname.startsWith(p.href+"/"))) ? <p className="p-6">This section is outside your assigned permissions.</p> : children}
+          <div
+            id="admin-page-scroll" data-section={pathname.split("/")[2]}
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            {admin.scoped &&
+            !permitted.some(
+              (p) =>
+                (pathname === "/admin/notifications" &&
+                  p.href === "/admin/operations") ||
+                p.href === pathname ||
+                (p.href !== "/admin" && pathname.startsWith(p.href + "/")),
+            ) ? (
+              <p className="p-6">
+                This section is outside your assigned permissions.
+              </p>
+            ) : typeof children === "function" ? (
+              children(admin, permitted)
+            ) : (
+              children
+            )}
           </div>
         </section>
       </div>
@@ -335,7 +432,7 @@ export default function AdminShell({
                 onClick={() => setOpen(false)}
                 className="absolute inset-0 bg-slate-950/65"
               />
-              <aside className="relative flex h-full w-[min(300px,88vw)] shrink-0 flex-col overflow-hidden bg-slate-950 text-white shadow-xl">
+              <aside className="cma-rail relative flex h-full w-[min(300px,88vw)] shrink-0 flex-col overflow-hidden bg-slate-950 text-white shadow-xl">
                 <button
                   ref={closeButtonRef}
                   type="button"
@@ -348,7 +445,7 @@ export default function AdminShell({
                 {menuContent}
               </aside>
             </div>,
-            document.body
+            document.body,
           )
         : null}
     </div>
