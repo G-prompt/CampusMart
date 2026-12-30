@@ -84,10 +84,10 @@ function getSetupAction(action: SellerNextAction) {
   }
 }
 
-function formatArchivedDate(value: string | null) {
+function formatArchivedDate(value: string | null, expiry = false) {
   if (!value) return "";
 
-  const date = new Date(value);
+  const date = new Date(Date.parse(value) + (expiry ? 30 * 86400000 : 0));
 
   if (Number.isNaN(date.getTime())) return "";
 
@@ -284,7 +284,7 @@ export default function Page() {
   const archiveListing = async (listing: VendorProduct) => {
     const accepted = await campusMartConfirm({
       title: "Confirm action",
-      description: `Archive "${listing.title}"?`,
+      description: `Archive "${listing.title}"? You can restore it for 30 days. After that it will be removed automatically.`,
       danger: true,
     });
 
@@ -334,7 +334,7 @@ export default function Page() {
         )
       );
 
-      setSuccess("Listing archived.");
+      setSuccess("Archived. Restore within 30 days.");
     } catch (archiveError) {
       setError(
         archiveError instanceof Error
@@ -575,7 +575,7 @@ export default function Page() {
               const busy = listingAction?.id === listing.id;
 
               const archivedDate = formatArchivedDate(
-                listing.archivedAt
+                listing.archivedAt, !adminHidden
               );
 
               return (
@@ -618,10 +618,10 @@ export default function Page() {
                     </p>
 
                     {isArchived && archivedDate ? (
-                      <p className="mt-1 text-[10px] text-slate-400">
+                      <p className="mt-1 text-xs font-semibold">
                         {adminHidden
                           ? "Hidden"
-                          : "Archived"}{" "}
+                          : "Deletes on"}{" "}
                         {archivedDate}
                       </p>
                     ) : null}

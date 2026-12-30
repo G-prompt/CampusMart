@@ -1,4 +1,5 @@
 "use client";
+import { useLayoutEffect } from "react";
 
 import {
   usePathname,
@@ -20,6 +21,24 @@ export default function RouteShell({
 }) {
   const pathname =
     usePathname();
+
+  useLayoutEffect(() => {
+    const top = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const reset = () => { if (!location.hash) top(); };
+    reset();
+    const frame = requestAnimationFrame(reset);
+    function onReselect(event: MouseEvent) {
+      if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a") : null;
+      if (!link || link.target || link.hasAttribute("download") || !link.closest("header,nav")) return;
+      if (link.origin === location.origin && link.pathname === pathname && !link.hash && !link.search) top();
+    }
+    document.addEventListener("click", onReselect);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("click", onReselect);
+    };
+  }, [pathname]);
 
   const isAdminRoute =
     pathname ===

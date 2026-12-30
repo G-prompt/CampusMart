@@ -205,14 +205,6 @@ export default function Page() {
     );
 
   const [
-    imageUrl,
-    setImageUrl,
-  ] =
-    useState(
-      ""
-    );
-
-  const [
     sizes,
     setSizes,
   ] =
@@ -454,13 +446,6 @@ export default function Page() {
         files
       );
 
-      if (
-        files.length
-      ) {
-        setImageUrl(
-          ""
-        );
-      }
     };
 
   const submit =
@@ -518,9 +503,7 @@ export default function Page() {
       }
 
       if (
-        imageFiles.length ===
-          0 &&
-        !imageUrl.trim()
+        imageFiles.length === 0
       ) {
         setError(
           listingType === "service"
@@ -576,7 +559,7 @@ export default function Page() {
           description.trim()
         );
 
-        formData.append(
+        if(listingType === "service") formData.append(
           "portfolioUrl",
           portfolioUrl.trim()
         );
@@ -604,15 +587,6 @@ export default function Page() {
               file
             )
         );
-
-        if (
-          imageUrl.trim()
-        ) {
-          formData.append(
-            "imageUrl",
-            imageUrl.trim()
-          );
-        }
 
         const response =
           await fetch(
@@ -840,333 +814,68 @@ export default function Page() {
     );
   }
 
+  const product = listingType === "product";
+  const choices = product ? categories.filter(c => !isServiceCategory(c)) : serviceCategories;
   return (
-    <PageShell
-      title="Add listing"
-      description="Create a clear, useful listing without making buyers dig for the important details."
-    >
-      <form
-        onSubmit={
-          submit
-        }
-        className="site-card max-w-4xl space-y-6 p-5 sm:p-7"
-      >
-        <div className="grid gap-5 sm:grid-cols-2">
-          <label className="text-sm font-bold text-slate-700">
-            Listing type
-
-            <select
-              value={listingType}
-              onChange={(event) => {
-                const nextType =
-                  event.target.value as "product" | "service";
-
-                setListingType(nextType);
+    <PageShell title="Add listing" description="">
+      <form className="cm-compose" onSubmit={submit}>
+        <div className="cm-kind" role="group" aria-label="Listing type">
+          {(["product","service"] as const).map(type =>
+            <button key={type} type="button" aria-pressed={type === listingType}
+              onClick={() => {
+                if (type === listingType) return;
+                setListingType(type);
                 setCategory("");
                 setSizes([]);
                 setColors([]);
-              }}
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none"
-            >
-              <option value="product">Product</option>
-              <option value="service">Service</option>
-            </select>
-          </label>
-
-          <label className="text-sm font-bold text-slate-700">
-            {listingType === "service" ? "Service name" : "Product name"}
-
-            <input
-              required
-              value={
-                title
-              }
-              onChange={(
-                event
-              ) =>
-                setTitle(
-                  event.target.value
-                )
-              }
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-black"
-              placeholder={
-                listingType === "service"
-                  ? "e.g. Barbering and beard trim"
-                  : "e.g. Red sweater vest"
-              }
-            />
-          </label>
+              }}>{type === "product" ? "Product" : "Service"}</button>)}
         </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <label className="text-sm font-bold text-slate-700">
-            Category <span className="text-xs font-normal">(required to help buyers find you)</span>
-
-            <select
-              required
-              value={
-                category
-              }
-              onChange={(
-                event
-              ) =>
-                setCategory(
-                  event.target.value
-                )
-              }
-              className="cmx-catalogue-category mt-2 w-full rounded-xl border px-4 py-3 outline-none"
-            >
-              <option value="" disabled>Choose the best category</option>
-              {(listingType === "service"
-                ? serviceCategories
-                : categories.filter(
-                    (item) =>
-                      item !== "All" &&
-                      !isServiceCategory(item)
-                  )
-              )
-                .filter(
-                  (
-                    item
-                  ) =>
-                    item !==
-                    "All"
-                )
-                .map(
-                  (
-                    item
-                  ) => (
-                    <option
-                      key={
-                        item
-                      }
-                    >
-                      {
-                        item
-                      }
-                    </option>
-                  )
-                )}
-            </select>
-            <span className="mt-2 block text-xs font-normal">A clear category helps your listing appear in searches for related products.</span>
+        <div>
+          <label className="cm-upload">
+            <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif"
+              className="sr-only" onChange={event => { handleImages(event); event.target.value = ""; }} />
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+              <path d="M3 7h4l2-3h6l2 3h4v13H3z" strokeLinejoin="round"/><circle cx="12" cy="13" r="4"/>
+            </svg>
+            <span>{imageFiles.length ? "Replace photos" : "Add photos"}
+              <small>Up to 6 · 5 MB each · First photo is the cover</small></span>
           </label>
+          {imagePreviews.length > 0 && <div className="cm-pics">
+            {imagePreviews.map((src,i) => <div key={src}>
+              <img src={src} alt={i ? "Photo " + (i+1) : "Cover"} />
+              <button type="button" aria-label={"Remove photo " + (i+1)}
+                onClick={() => setImageFiles(files => files.filter((_,j) => i !== j))}>×</button>
+            </div>)}
+          </div>}
         </div>
-
-        <label className="block text-sm font-bold text-slate-700">
-          {listingType === "service" ? "Service price in naira" : "Price in naira"}
-
-          <input
-            required
-            type="number"
-            min="1"
-            value={
-              price
-            }
-            onChange={(
-              event
-            ) =>
-              setPrice(
-                event.target.value
-              )
-            }
-            className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-black"
-            placeholder={listingType === "service" ? "e.g. 5000" : "9000"}
-          />
+        <label className="cm-listing-field">{product ? "Product name" : "Service name"}
+          <input required value={title} onChange={e => setTitle(e.target.value)} placeholder={product ? "e.g. Red sweater vest" : "e.g. Graduation photography"} />
         </label>
-
-        <label className="block text-sm font-bold text-slate-700">
-          Description
-
-          <textarea
-            required
-            rows={
-              5
-            }
-            value={
-              description
-            }
-            onChange={(
-              event
-            ) =>
-              setDescription(
-                event.target.value
-              )
-            }
-            className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-black"
-            placeholder={
-              listingType === "service"
-                ? "Describe what the service includes, where you work, and how customers can arrange a time."
-                : "Condition, what comes with it, important details, etc."
-            }
-          />
+        <label className="cm-listing-field">Category
+          <select required value={category} onChange={e => setCategory(e.target.value)}>
+            <option value="" disabled>Choose a category</option>
+            {choices.filter(c => c !== "All").map(c => <option key={c}>{c}</option>)}
+          </select>
         </label>
-
-        <label className="block text-sm font-bold text-slate-700">
-          Portfolio or sample-work link{" "}
-          <span className="font-normal text-slate-400">optional</span>
-
-          <input
-            type="url"
-            maxLength={2048}
-            value={portfolioUrl}
-            onChange={(event) =>
-              setPortfolioUrl(event.target.value)
-            }
-            className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-black"
-            placeholder="https://your-portfolio.example"
-          />
-
-          <span className="mt-1 block text-xs font-normal leading-5 text-slate-500">
-            Share a website where buyers can see more examples of your work.
-          </span>
+        <label className="cm-listing-field">Price (₦)
+          <input type="number" required min="1" inputMode="numeric" value={price} onChange={e => setPrice(e.target.value)} placeholder="15000" />
         </label>
-
-        {listingType === "product" ? (
-          <ProductOptionsEditor
-            sizes={sizes}
-            colors={colors}
-            onSizesChange={setSizes}
-            onColorsChange={setColors}
-          />
-        ) : (
-          <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
-            Customers can contact you from the service page to ask about availability and booking.
-          </p>
-        )}
-
-        <section className="rounded-2xl border border-slate-200 p-4 sm:p-5">
-          <h2 className="font-black text-slate-950">
-            {listingType === "service" ? "Service photos" : "Product photos"}
-          </h2>
-
-          <p className="mt-1 text-xs leading-5 text-slate-500">
-            {listingType === "service"
-              ? "Show your work, workspace, or the service you provide. The first image is the main photo."
-              : "The first image is your main listing image. Add up to five more preview images."}
-          </p>
-
-          <label className="mt-4 block text-sm font-bold text-slate-700">
-            Upload images
-
-            <input
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/avif"
-              onChange={
-                handleImages
-              }
-              className="mt-2 block w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
-            />
+        <label className="cm-listing-field">Description
+          <textarea required rows={3} value={description} onChange={e => setDescription(e.target.value)}
+            placeholder={product ? "Condition, fit and what’s included" : "What’s included and how long it takes"} />
+        </label>
+        {product && <details>
+          <summary>Sizes &amp; colours <small>{sizes.length + colors.length || "Optional"}</small></summary>
+          <ProductOptionsEditor sizes={sizes} colors={colors} onSizesChange={setSizes} onColorsChange={setColors}/>
+        </details>}
+        {!product && <details onInvalidCapture={e => { e.currentTarget.open = true; }}>
+          <summary>Portfolio link <small>Optional</small></summary>
+          <label className="cm-listing-field">Portfolio URL
+            <input type="url" maxLength={2048} value={portfolioUrl} onChange={e => setPortfolioUrl(e.target.value)} placeholder="https://" />
           </label>
-
-          <p className="mt-2 text-xs text-slate-500">
-            1–6 images. Maximum 5 MB each.
-          </p>
-
-          {imageFiles.length ===
-            0 ? (
-            <>
-              <div className="my-4 flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-bold uppercase text-slate-400">
-                  or
-                </span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
-
-              <label className="block text-sm font-bold text-slate-700">
-                Main image URL
-
-                <input
-                  type="url"
-                  value={
-                    imageUrl
-                  }
-                  onChange={(
-                    event
-                  ) =>
-                    setImageUrl(
-                      event.target.value
-                    )
-                  }
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none"
-                  placeholder="https://..."
-                />
-              </label>
-            </>
-          ) : null}
-
-          {imagePreviews.length >
-          0 ? (
-            <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-6">
-              {imagePreviews.map(
-                (
-                  preview,
-                  index
-                ) => (
-                  <div
-                    key={
-                      preview
-                    }
-                    className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                  >
-                    <img
-                      src={
-                        preview
-                      }
-                      alt={`Preview ${index + 1}`}
-                      className="aspect-square w-full object-cover"
-                    />
-
-                    <span className="absolute bottom-1 left-1 rounded-full bg-black/75 px-2 py-1 text-[9px] font-black text-white backdrop-blur">
-                      {index ===
-                      0
-                        ? "Main"
-                        : `Preview ${index}`}
-                    </span>
-                  </div>
-                )
-              )}
-            </div>
-          ) : imageUrl.trim() ? (
-            <div className="relative mt-5 w-36 overflow-hidden rounded-xl border border-slate-200">
-              <img
-                src={
-                  imageUrl
-                }
-                alt="Main preview"
-                className="aspect-square w-full object-cover"
-              />
-
-              <span className="absolute bottom-1 left-1 rounded-full bg-black/75 px-2 py-1 text-[9px] font-black text-white">
-                Main
-              </span>
-            </div>
-          ) : null}
-        </section>
-
-        {error ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
-          >
-            {
-              error
-            }
-          </div>
-        ) : null}
-
-        <button
-          type="submit"
-          disabled={
-            publishing
-          }
-          className="w-full rounded-xl bg-accent-400 px-6 py-3.5 text-sm font-black transition hover:bg-accent-500 disabled:opacity-50 sm:w-auto"
-        >
-          {publishing
-            ? "Publishing..."
-            : "Publish listing"}
-        </button>
+        </details>}
+        {error && <p role="alert" className="text-sm font-bold text-red-600">{error}</p>}
+        <button className="cm-publish" type="submit" disabled={publishing}>{publishing ? "Publishing…" : "Publish listing"}</button>
       </form>
     </PageShell>
   );

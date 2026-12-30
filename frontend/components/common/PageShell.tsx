@@ -45,7 +45,7 @@ export default function PageShell({
       );
     };
 
-  if (["/vendor/dashboard","/vendor/listings","/vendor/orders","/vendor/pickup-points","/buyer/orders"].includes(path)) {
+  if (["/profile/settings","/buyer/settings","/buyer/profile","/vendor/settings","/vendor/add-listing","/vendor/edit-listing","/vendor/dashboard","/vendor/listings","/vendor/orders","/vendor/pickup-points","/buyer/orders"].includes(path)) {
     return <main className="cm-studio">
       <div className="cm-title"><h1>{title}</h1>{actions}</div>
       {children}

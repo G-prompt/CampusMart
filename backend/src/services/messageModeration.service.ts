@@ -1755,6 +1755,10 @@ function detectPhoneContinuationFragments(
       continue;
     }
 
+    // A recent warning alone isn't evidence that a new quoted price
+    // continues the number. Complete and cross-message scans still run.
+    if (/^[1-9][\d,]*00$/.test(match[0])) continue;
+
     const context =
       contextAround(
         body,

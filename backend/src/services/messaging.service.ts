@@ -1,3 +1,4 @@
+import { chatGuard } from "./chatGuard";
 import {
   ConversationContextType,
   MessagingModerationAction as PrismaMessagingModerationAction,
@@ -297,7 +298,7 @@ async function hasRecentPhoneSharingAttempt(
  */
 
 const CROSS_MESSAGE_CONTEXT_LIMIT =
-  10;
+  16;
 
 const CROSS_MESSAGE_CONTEXT_PART_MAX_LENGTH =
   80;
@@ -919,6 +920,10 @@ function hasCrossMessagePhoneDisclosure(
     return false;
   }
 
+  if (numericParts.every(part => part && /^[1-9]\d{1,4}00$/.test(part))) {
+    return false;
+  }
+
   const reconstructed =
     (
       numericParts as string[]
@@ -1414,6 +1419,7 @@ function prepareOutgoingMessage(
     moderateOutgoingMessage(
       normalizedBody,
       {
+        paymentProtectionEnabled: true,
         recentPhoneSharingAttempt:
           options
             ?.recentPhoneSharingAttempt ??
@@ -1432,7 +1438,7 @@ function prepareOutgoingMessage(
   };
 }
 
-async function prepareOutgoingMessageWithConversationContext(
+export async function prepareOutgoingMessageWithConversationContext(
   value: unknown,
   options: {
     userId: string;
@@ -1454,17 +1460,19 @@ async function prepareOutgoingMessageWithConversationContext(
       }
     );
 
-  if (
-    !options.conversationId
-  ) {
-    return prepared;
+  const recentMessages = options.conversationId
+    ? await getRecentSenderMessages(options.userId, options.conversationId)
+    : [];
+  const signal = chatGuard(prepared.originalBody, recentMessages.map(row => row.body));
+  if (signal) {
+    return {
+      ...prepared,
+      moderation: promoteToContextualBlock(prepared.moderation, {
+        categories: [signal, "circumvention"],
+      }),
+    };
   }
-
-  const recentMessages =
-    await getRecentSenderMessages(
-      options.userId,
-      options.conversationId
-    );
+  if (!options.conversationId) return prepared;
 
   if (
     prepared.moderation.action ===
@@ -1681,7 +1689,7 @@ function throwBlockedMessage(
     >
 ) {
   throw new MessagingError(
-    "This message appears to be trying to move communication or payment outside CampusMart. Please keep the conversation on CampusMart.",
+    "Keep chat and payments on CampusMart. Remove links, social handles, phone numbers or bank details and try again.",
     400,
     moderation.warningCode ??
       "OFF_PLATFORM_ATTEMPT_BLOCKED",

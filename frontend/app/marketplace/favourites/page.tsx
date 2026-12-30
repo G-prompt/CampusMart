@@ -1,238 +1,166 @@
 "use client";
-
-import {
-  useEffect,
-  useState,
-} from "react";
-
+import { useEffect, useState } from "react";
 import Link from "next/link";
-
-import PageShell from "@/components/common/PageShell";
-import ProductCard from "@/components/common/ProductCard";
 import { useSaved } from "@/components/common/SavedContext";
-
-import type {
-  Product,
-} from "@/lib/products";
+import { useCampusMartConfirm } from "@/components/common/CampusMartConfirm";
+import { Icon } from "@/components/common/ShopTools";
+import { formatNaira, type Product } from "@/lib/products";
 
 export default function Page() {
-  const {
-    savedIds,
-    savedCount,
-    clearSaved,
-  } = useSaved();
-
-  const [
-    products,
-    setProducts,
-  ] = useState<Product[]>([]);
-
-  const [
-    loading,
-    setLoading,
-  ] = useState(true);
-
-  const [
-    error,
-    setError,
-  ] = useState("");
-
+  const { savedIds, removeSaved, clearSaved, saveProduct } = useSaved();
+  const confirm = useCampusMartConfirm();
+  const [removed, setRemoved] = useState<Product | null>(null);
+  const [list, setList] = useState<Map<number, Product> | null>(null);
+  const [error, setError] = useState(false);
+  const [retry, reload] = useState(0);
   useEffect(() => {
-    let active = true;
-
-    const loadProducts =
-      async () => {
-        try {
-          setLoading(true);
-          setError("");
-
-          const apiUrl =
-            process.env
-              .NEXT_PUBLIC_API_URL ||
-            "http://localhost:5000";
-
-          const response =
-            await fetch(
-              `${apiUrl}/api/products`
-            );
-
-          const data =
-            await response.json();
-
-          if (
-            !response.ok ||
-            !data.success
-          ) {
-            throw new Error(
-              data.message ||
-                "Unable to load saved listings."
-            );
-          }
-
-          if (active) {
-            setProducts(
-              data.products
-            );
-          }
-        } catch (error) {
-          console.error(
-            "Saved listings error:",
-            error
-          );
-
-          if (active) {
-            setError(
-              "Unable to load your saved listings."
-            );
-          }
-        } finally {
-          if (active) {
-            setLoading(false);
-          }
-        }
-      };
-
-    loadProducts();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const favourites =
-    products.filter(
-      (
-        product
-      ) =>
-        savedIds.includes(
-          product.id
-        )
-    );
-
+    const controller = new AbortController();
+    setError(false);
+    fetch(
+      (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000") +
+        "/api/products",
+      { signal: controller.signal, cache: "no-store" },
+    )
+      .then(async (r) => {
+        const data = await r.json();
+        if (!r.ok || !data.success || !Array.isArray(data.products))
+          throw Error();
+        if (!controller.signal.aborted)
+          setList(new Map(data.products.map((p: Product) => [p.id, p])));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [retry]);
+  useEffect(() => {
+    if (!removed) return;
+    const timer = setTimeout(() => setRemoved(null), 7000);
+    return () => clearTimeout(timer);
+  }, [removed]);
+  const unavailable = savedIds.filter((id) => !list?.has(id));
   return (
-    <PageShell
-      title="Favourites"
-      description="Save your preferred listings for later and revisit them anytime."
-    >
-      {loading ? (
-        <div className="py-16 text-center">
-          <p className="text-sm font-semibold text-slate-600">
-            Loading your saved
-            listings...
-          </p>
-        </div>
-      ) : null}
-
-      {!loading &&
-      error ? (
-        <div className="site-card flex flex-col items-center px-6 py-16 text-center">
-          <h2 className="text-xl font-bold text-slate-950">
-            We couldn&apos;t load
-            your favourites
-          </h2>
-
-          <p className="mt-2 max-w-md text-sm text-slate-600">
-            {error}
-          </p>
-
-          <Link
-            href="/marketplace"
-            className="mt-6 rounded-[10px] bg-black px-5 py-3 font-bold text-white transition hover:bg-slate-800"
-          >
-            Return to marketplace
-          </Link>
-        </div>
-      ) : null}
-
-      {!loading &&
-      !error &&
-      favourites.length >
-        0 ? (
-        <>
-          <div className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-600">
-              <span className="font-bold text-black">
-                {
-                  savedCount
-                }
-              </span>{" "}
-              {savedCount === 1
-                ? "saved listing"
-                : "saved listings"}
-            </p>
-
-            <button
-              type="button"
-              onClick={
-                clearSaved
+    <main className="cm-studio cm-wishes">
+      <div className="cm-title">
+        <h1>
+          Wishlist <small>{savedIds.length}</small>
+        </h1>
+        {savedIds.length > 0 && (
+          <button
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Clear wishlist?",
+                  description: "Remove all saved listings from this wishlist?",
+                  danger: true,
+                })
+              ) {
+                clearSaved();
+                setRemoved(null);
               }
-              className="w-fit text-sm font-bold text-slate-500 underline decoration-slate-300 underline-offset-4 transition hover:text-black"
-            >
-              Clear saved items
-            </button>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {favourites.map(
-              (
-                product
-              ) => (
-                <ProductCard
-                  key={
-                    product.id
-                  }
-                  product={
-                    product
-                  }
-                />
-              )
-            )}
-          </div>
-        </>
-      ) : null}
-
-      {!loading &&
-      !error &&
-      favourites.length ===
-        0 ? (
-        <div className="site-card flex flex-col items-center px-6 py-16 text-center">
-          <div
-            className="flex h-14 w-14 items-center justify-center rounded-full bg-accent-100 text-accent-700"
-            aria-hidden="true"
+            }}
           >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              className="h-7 w-7"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M20.8 5.8a5.5 5.5 0 0 0-7.8 0L12 6.9l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 22l8.8-8.4a5.5 5.5 0 0 0 0-7.8Z"
-              />
-            </svg>
-          </div>
-
-          <h2 className="mt-5 text-2xl font-bold text-slate-950">
-            Nothing saved yet
-          </h2>
-
-          <p className="mt-2 max-w-md text-slate-600">
-            Tap the heart on a
-            listing to keep it close
-            while you decide.
-          </p>
-
-          <Link
-            href="/marketplace"
-            className="mt-6 rounded-[10px] bg-black px-5 py-3 font-bold text-white transition hover:bg-slate-800"
+            Clear all
+          </button>
+        )}
+      </div>
+      {removed && !savedIds.includes(removed.id) && (
+        <div className="cm-undo" role="status">
+          <span>Removed {removed.title}</span>
+          <button
+            onClick={() => {
+              saveProduct(removed.id);
+              setRemoved(null);
+            }}
           >
-            Explore listings
-          </Link>
+            Undo
+          </button>
         </div>
-      ) : null}
-    </PageShell>
+      )}
+      {!savedIds.length ? (
+        <div className="cm-wish-empty">
+          <Icon name="heart" size={32} />
+          <strong>Your wishlist is empty</strong>
+          <p>Tap the heart on a listing to save it here.</p>
+          <Link href="/marketplace">Explore shop</Link>
+        </div>
+      ) : error ? (
+        <p role="alert">
+          Couldn’t load your wishlist.{" "}
+          <button onClick={() => reload((n) => n + 1)}>Try again</button>
+        </p>
+      ) : !list ? (
+        <p role="status">Loading wishlist…</p>
+      ) : (
+        <>
+          <ul>
+            {savedIds.map((id) => {
+              const p = list.get(id);
+              if (!p) return null;
+              return (
+                <li key={id}>
+                  <Link
+                    className="cm-wish-product"
+                    href={"/marketplace/products/" + id}
+                  >
+                    <img
+                      src={p.images?.[0] || "/campusmart-logo.webp"}
+                      alt=""
+                      onError={(e) => {
+                        if (
+                          !e.currentTarget.src.endsWith("/campusmart-logo.webp")
+                        )
+                          e.currentTarget.src = "/campusmart-logo.webp";
+                      }}
+                    />
+                    <div>
+                      <h2>{p.title}</h2>
+                      <small>
+                        {[
+                          p.shopName || p.seller,
+                          p.campusCode || p.sellerCampus,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </small>
+                      <strong>{formatNaira(p.price)}</strong>
+                    </div>
+                  </Link>
+                  <button
+                    aria-label={"Remove " + p.title + " from wishlist"}
+                    onClick={() => {
+                      removeSaved(id);
+                      setRemoved(p);
+                    }}
+                  >
+                    <Icon name="heart" size={21} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {unavailable.length > 0 && (
+            <div className="cm-undo">
+              <span>{unavailable.length} currently unavailable</span>
+              <button
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: "Remove unavailable items?",
+                      description:
+                        "These items could return to the shop later.",
+                      danger: true,
+                    })
+                  )
+                    unavailable.forEach((id) => removeSaved(id));
+                }}
+              >
+                Remove
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </main>
   );
 }

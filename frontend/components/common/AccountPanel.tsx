@@ -7,36 +7,25 @@ import Image from "next/image";
 
 import { useAuth } from "./AuthContext";
 import { toNigeriaE164 } from "@/lib/phone";
-import WalletBalance from "./WalletBalance";
+import Link from "next/link";
 
 import VerificationAppealFlow, {
   type VerificationAppeal,
   type VerificationAppealStatus,
 } from "./VerificationAppealFlow";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const PREFS_KEY = "campusmart-account-preferences";
 
 type StudentVerificationStatus =
-  | "not_started"
-  | "pending"
-  | "verified"
-  | "failed";
+  "not_started" | "pending" | "verified" | "failed";
 
 type VendorAccessStatus =
-  | "active"
-  | "pending_review"
-  | "restricted"
-  | "suspended";
+  "active" | "pending_review" | "restricted" | "suspended";
 
 type VendorVerificationStatus =
-  | "not_started"
-  | "pending"
-  | "verified"
-  | "rejected";
+  "not_started" | "pending" | "verified" | "rejected";
 
 type BackendVendorProfile = {
   id: string;
@@ -67,11 +56,7 @@ type BackendUser = {
     state: string;
     city: string;
     studentVerificationEnabled: boolean;
-    verificationMethod:
-      | "none"
-      | "manual"
-      | "database"
-      | "api";
+    verificationMethod: "none" | "manual" | "database" | "api";
   } | null;
 
   matricNumber?: string | null;
@@ -106,7 +91,7 @@ function statusClass(
     | VendorVerificationStatus
     | VerificationAppealStatus
     | null
-    | undefined
+    | undefined,
 ) {
   switch (status) {
     case "verified":
@@ -140,7 +125,7 @@ function statusLabel(
     | VendorVerificationStatus
     | VerificationAppealStatus
     | null
-    | undefined
+    | undefined,
 ) {
   switch (status) {
     case "not_started":
@@ -176,9 +161,7 @@ function statusLabel(
   }
 }
 
-function appealReasonLabel(
-  reason: VerificationAppeal["reason"]
-) {
+function appealReasonLabel(reason: VerificationAppeal["reason"]) {
   switch (reason) {
     case "record_not_found":
       return "Student record could not be found";
@@ -231,17 +214,16 @@ export default function AccountPanel({
 
   const router = useRouter();
 
-  const [backendUser, setBackendUser] =
-    useState<BackendUser | null>(null);
+  const [backendUser, setBackendUser] = useState<BackendUser | null>(null);
 
-  const [currentAppeal, setCurrentAppeal] =
-    useState<VerificationAppeal | null>(null);
+  const [currentAppeal, setCurrentAppeal] = useState<VerificationAppeal | null>(
+    null,
+  );
 
   const [latestRejectedAppeal, setLatestRejectedAppeal] =
     useState<VerificationAppeal | null>(null);
 
-  const [accountLoading, setAccountLoading] =
-    useState(true);
+  const [accountLoading, setAccountLoading] = useState(true);
 
   const [accountError, setAccountError] = useState("");
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -249,7 +231,7 @@ export default function AccountPanel({
   const [name, setName] = useState(user?.name ?? "");
 
   const [phoneDigits, setPhoneDigits] = useState(
-    nationalPhoneDigits(user?.phone ?? "")
+    nationalPhoneDigits(user?.phone ?? ""),
   );
 
   const [phoneError, setPhoneError] = useState("");
@@ -257,9 +239,18 @@ export default function AccountPanel({
   const [emailUpdates, setEmailUpdates] = useState(true);
   const [orderAlerts, setOrderAlerts] = useState(true);
 
-  const [photo,setPhoto]=useState<File|null>(null);
-  const [preview,showPhoto]=useState("");
-  useEffect(()=>{if(!photo){showPhoto("");return}const url=URL.createObjectURL(photo);showPhoto(url);return ()=>URL.revokeObjectURL(url)},[photo]);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, showPhoto] = useState("");
+  useEffect(() => {
+    if (!photo) {
+      showPhoto("");
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    showPhoto(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+  const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -296,9 +287,7 @@ export default function AccountPanel({
       setAccountLoading(true);
       setAccountError("");
 
-      const token = localStorage.getItem(
-        "campusmart-token"
-      );
+      const token = localStorage.getItem("campusmart-token");
 
       if (!token) {
         setAccountError("Please sign in again.");
@@ -311,59 +300,38 @@ export default function AccountPanel({
           Authorization: `Bearer ${token}`,
         };
 
-        const [
-          accountResponse,
-          appealResponse,
-          historyResponse,
-        ] = await Promise.all([
-          fetch(`${API_URL}/api/auth/me`, {
-            headers,
-            cache: "no-store",
-          }),
-          fetch(
-            `${API_URL}/api/verification/appeals/current`,
-            {
+        const [accountResponse, appealResponse, historyResponse] =
+          await Promise.all([
+            fetch(`${API_URL}/api/auth/me`, {
               headers,
               cache: "no-store",
-            }
-          ),
-          fetch(`${API_URL}/api/verification/appeals`, {
-            headers,
-            cache: "no-store",
-          }),
-        ]);
+            }),
+            fetch(`${API_URL}/api/verification/appeals/current`, {
+              headers,
+              cache: "no-store",
+            }),
+            fetch(`${API_URL}/api/verification/appeals`, {
+              headers,
+              cache: "no-store",
+            }),
+          ]);
 
-        const [
-          accountData,
-          appealData,
-          historyData,
-        ] = await Promise.all([
+        const [accountData, appealData, historyData] = await Promise.all([
           accountResponse.json(),
           appealResponse.json(),
           historyResponse.json(),
         ]);
 
-        if (
-          !accountResponse.ok ||
-          !accountData.success
-        ) {
-          throw new Error(
-            accountData.message ||
-            "Unable to load account."
-          );
+        if (!accountResponse.ok || !accountData.success) {
+          throw new Error(accountData.message || "Unable to load account.");
         }
 
         if (cancelled) return;
 
         setBackendUser(accountData.user);
 
-        if (
-          appealResponse.ok &&
-          appealData.success
-        ) {
-          setCurrentAppeal(
-            appealData.appeal ?? null
-          );
+        if (appealResponse.ok && appealData.success) {
+          setCurrentAppeal(appealData.appeal ?? null);
         } else {
           setCurrentAppeal(null);
         }
@@ -374,10 +342,8 @@ export default function AccountPanel({
           Array.isArray(historyData.appeals)
         ) {
           const rejectedAppeal =
-            (
-              historyData.appeals as VerificationAppeal[]
-            ).find(
-              (appeal) => appeal.status === "rejected"
+            (historyData.appeals as VerificationAppeal[]).find(
+              (appeal) => appeal.status === "rejected",
             ) ?? null;
 
           setLatestRejectedAppeal(rejectedAppeal);
@@ -391,7 +357,7 @@ export default function AccountPanel({
           setAccountError(
             error instanceof Error
               ? error.message
-              : "Unable to load the latest account information."
+              : "Unable to load the latest account information.",
           );
         }
       } finally {
@@ -419,11 +385,7 @@ export default function AccountPanel({
 
     setName(backendUser?.name ?? user.name);
 
-    setPhoneDigits(
-      nationalPhoneDigits(
-        backendUser?.phone ?? user.phone ?? ""
-      )
-    );
+    setPhoneDigits(nationalPhoneDigits(backendUser?.phone ?? user.phone ?? ""));
   }, [
     user?.id,
     user?.name,
@@ -441,9 +403,7 @@ export default function AccountPanel({
 
   useEffect(() => {
     try {
-      const stored = JSON.parse(
-        localStorage.getItem(PREFS_KEY) ?? "{}"
-      ) as {
+      const stored = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}") as {
         emailUpdates?: boolean;
         orderAlerts?: boolean;
       };
@@ -462,9 +422,7 @@ export default function AccountPanel({
    * =====================================================
    */
 
-  const save = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (saving) return;
@@ -476,78 +434,58 @@ export default function AccountPanel({
 
     const cleanName = name.trim();
 
-    if (
-      cleanName.length < 2 ||
-      cleanName.length > 120
-    ) {
-      setSaveError(
-        "Your full name must contain between 2 and 120 characters."
-      );
+    if (cleanName.length < 2 || cleanName.length > 120) {
+      setSaveError("Your full name must contain between 2 and 120 characters.");
       return;
     }
 
-    const normalizedPhone = toNigeriaE164(
-      `+234${phoneDigits}`
-    );
+    const normalizedPhone = toNigeriaE164(`+234${phoneDigits}`);
 
     if (phoneDigits && !normalizedPhone) {
+      event.currentTarget.querySelector("details")?.setAttribute("open", "");
       setPhoneError(
-        "Enter a valid Nigerian mobile number: 10 digits after +234."
+        "Enter a valid Nigerian mobile number: 10 digits after +234.",
       );
       return;
     }
 
-    const token = localStorage.getItem(
-      "campusmart-token"
-    );
+    const token = localStorage.getItem("campusmart-token");
 
     if (!token) {
-      setSaveError(
-        "Your session has expired. Please sign in again."
-      );
+      setSaveError("Your session has expired. Please sign in again.");
       return;
     }
 
     setSaving(true);
 
     try {
-      const form=new FormData(event.currentTarget);
-      if(!studentVerified)form.set("name",cleanName);
-      if(normalizedPhone)form.set("phone",normalizedPhone);
-      if(photo)form.set("avatar",photo);
-      const response = await fetch(
-        `${API_URL}/api/auth/profile`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          body:form,
-        }
-      );
+      const form = new FormData(event.currentTarget);
+      if (!studentVerified) form.set("name", cleanName);
+      if (normalizedPhone) form.set("phone", normalizedPhone);
+      if (photo) form.set("avatar", photo);
+      const response = await fetch(`${API_URL}/api/auth/profile`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: form,
+      });
 
-      const data = await response.json().catch(
-        () => null
-      );
+      const data = await response.json().catch(() => null);
 
-      if (
-        !response.ok ||
-        !data?.success ||
-        !data?.user
-      ) {
-        throw new Error(
-          data?.message || "Unable to save profile."
-        );
+      if (!response.ok || !data?.success || !data?.user) {
+        throw new Error(data?.message || "Unable to save profile.");
       }
 
-      setBackendUser(data.user as BackendUser);setPhoto(null);
+      setBackendUser(data.user as BackendUser);
+      setPhoto(null);
 
       localStorage.setItem(
         PREFS_KEY,
         JSON.stringify({
           emailUpdates,
           orderAlerts,
-        })
+        }),
       );
 
       const sessionResult = await refreshSession();
@@ -559,16 +497,17 @@ export default function AccountPanel({
         });
 
         setSaveWarning(
-          "Name and phone were saved, but your session could not be refreshed. Reload the page to verify your latest account details."
+          "Name and phone were saved, but your session could not be refreshed. Reload the page to verify your latest account details.",
         );
       }
 
+      setDirty(false);
       setSaved(true);
     } catch (error) {
       setSaveError(
         error instanceof Error
           ? error.message
-          : "Unable to save account changes."
+          : "Unable to save account changes.",
       );
     } finally {
       setSaving(false);
@@ -581,9 +520,7 @@ export default function AccountPanel({
    * =====================================================
    */
 
-  const savePassword = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const savePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (passwordSaving) return;
@@ -597,12 +534,9 @@ export default function AccountPanel({
       return;
     }
 
-    if (
-      newPassword.length < 8 ||
-      newPassword.length > 128
-    ) {
+    if (newPassword.length < 8 || newPassword.length > 128) {
       setPasswordMessage(
-        "Use between 8 and 128 characters for your new password."
+        "Use between 8 and 128 characters for your new password.",
       );
       setPasswordError(true);
       return;
@@ -615,9 +549,7 @@ export default function AccountPanel({
     }
 
     if (newPassword === currentPassword) {
-      setPasswordMessage(
-        "Choose a password different from your current one."
-      );
+      setPasswordMessage("Choose a password different from your current one.");
       setPasswordError(true);
       return;
     }
@@ -625,15 +557,10 @@ export default function AccountPanel({
     setPasswordSaving(true);
 
     try {
-      const result = await changePassword(
-        currentPassword,
-        newPassword
-      );
+      const result = await changePassword(currentPassword, newPassword);
 
       if (!result.success) {
-        setPasswordMessage(
-          result.message || "Unable to change password."
-        );
+        setPasswordMessage(result.message || "Unable to change password.");
         setPasswordError(true);
         return;
       }
@@ -646,14 +573,10 @@ export default function AccountPanel({
        * AuthContext has signed out this browser and
        * opened the login modal after backend success.
        */
-      setPasswordMessage(
-        "Password updated. Sign in with your new password."
-      );
+      setPasswordMessage("Password updated. Sign in with your new password.");
       setPasswordError(false);
     } catch {
-      setPasswordMessage(
-        "Unable to change your password. Try again."
-      );
+      setPasswordMessage("Unable to change your password. Try again.");
       setPasswordError(true);
     } finally {
       setPasswordSaving(false);
@@ -674,8 +597,8 @@ export default function AccountPanel({
         </h2>
 
         <p className="mt-3 text-sm leading-7 text-slate-600">
-          Your profile, preferences, orders, and saved
-          listings are available after you sign in.
+          Your profile, preferences, orders, and saved listings are available
+          after you sign in.
         </p>
 
         <button
@@ -707,17 +630,13 @@ export default function AccountPanel({
 
   const location = backendUser?.university
     ? `${backendUser.university.city}, ${backendUser.university.state}`
-    : backendUser?.fallbackCity &&
-        backendUser?.fallbackState
+    : backendUser?.fallbackCity && backendUser?.fallbackState
       ? `${backendUser.fallbackCity}, ${backendUser.fallbackState}`
       : user.fallbackCity && user.fallbackState
         ? `${user.fallbackCity}, ${user.fallbackState}`
         : "";
 
-  const matricNumber =
-    backendUser?.matricNumber ??
-    user.matricNumber ??
-    "";
+  const matricNumber = backendUser?.matricNumber ?? user.matricNumber ?? "";
 
   const studentVerificationStatus =
     backendUser?.studentVerificationStatus ??
@@ -725,17 +644,13 @@ export default function AccountPanel({
     "not_started";
 
   const verificationDisplayStatus:
-    | StudentVerificationStatus
-    | VerificationAppealStatus =
+    StudentVerificationStatus | VerificationAppealStatus =
     studentVerificationStatus === "verified"
       ? "verified"
-      : currentAppeal?.status ??
-        studentVerificationStatus;
+      : (currentAppeal?.status ?? studentVerificationStatus);
 
   const vendorAccessStatus =
-    backendUser?.vendorProfile?.accessStatus ??
-    user.vendorAccessStatus ??
-    null;
+    backendUser?.vendorProfile?.accessStatus ?? user.vendorAccessStatus ?? null;
 
   const vendorVerificationStatus =
     backendUser?.vendorProfile?.vendorVerificationStatus ??
@@ -744,26 +659,16 @@ export default function AccountPanel({
 
   const accountStatus: VendorAccessStatus =
     role === "vendor" &&
-    (
-      vendorAccessStatus === "suspended" ||
-      vendorAccessStatus === "restricted"
-    )
+    (vendorAccessStatus === "suspended" || vendorAccessStatus === "restricted")
       ? vendorAccessStatus
       : "active";
 
   const memberSince =
-    formatDate(backendUser?.createdAt)
-      ?.split(" ")
-      .at(-1) ??
-    "2026";
+    formatDate(backendUser?.createdAt)?.split(" ").at(-1) ?? null;
 
-  const appealDate = formatDate(
-    currentAppeal?.submittedAt
-  );
+  const appealDate = formatDate(currentAppeal?.submittedAt);
 
-  const rejectionDate = formatDate(
-    latestRejectedAppeal?.updatedAt
-  );
+  const rejectionDate = formatDate(latestRejectedAppeal?.updatedAt);
 
   const studentDetailsMissing =
     !backendUser?.universityId &&
@@ -771,19 +676,19 @@ export default function AccountPanel({
     !user.universityId &&
     !user.fallbackUniversityName;
 
-  const studentVerified =
-    studentVerificationStatus === "verified";
+  const studentVerified = studentVerificationStatus === "verified";
 
-  const shopLocked=vendorVerificationStatus==="verified"||Boolean(backendUser?.vendorProfile?.verified??user.vendorVerified);
+  const shopLocked =
+    vendorVerificationStatus === "verified" ||
+    Boolean(backendUser?.vendorProfile?.verified ?? user.vendorVerified);
   const universityListed = Boolean(
-    backendUser?.universityId ?? user.universityId
+    backendUser?.universityId ?? user.universityId,
   );
 
   const appealBeingReviewed =
     currentAppeal !== null &&
     currentAppeal.status !== "draft" &&
-    currentAppeal.status !==
-      "more_information_required";
+    currentAppeal.status !== "more_information_required";
 
   const showRejectionFeedback =
     !accountLoading &&
@@ -792,9 +697,7 @@ export default function AccountPanel({
     latestRejectedAppeal !== null;
 
   const currentBusinessName =
-    backendUser?.vendorProfile?.businessName ??
-    user.businessName ??
-    "";
+    backendUser?.vendorProfile?.businessName ?? user.businessName ?? "";
 
   const currentBusinessDescription =
     backendUser?.vendorProfile?.businessDescription ??
@@ -802,9 +705,7 @@ export default function AccountPanel({
     "";
 
   const currentPickupLocation =
-    backendUser?.vendorProfile?.pickupLocation ??
-    user.pickupLocation ??
-    "";
+    backendUser?.vendorProfile?.pickupLocation ?? user.pickupLocation ?? "";
 
   /*
    * =====================================================
@@ -812,624 +713,234 @@ export default function AccountPanel({
    * =====================================================
    */
 
+  const showStudent =
+    role === "vendor" ||
+    studentVerified ||
+    !!currentAppeal ||
+    studentVerificationStatus !== "not_started";
   return (
-    <div className="grid gap-6 lg:grid-cols-[0.75fr_1.25fr]">
-      <aside className="site-card h-fit p-6 lg:sticky lg:top-24 lg:self-start">
-        <div className="flex items-center gap-4">
-          <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-black text-2xl font-bold text-accent-400">
-            {user.avatarUrl ? (
-              <Image
-                src={user.avatarUrl}
-                alt=""
-                fill
-                sizes="64px"
-                className="object-cover"
-                unoptimized
-              />
-            ) : (
-              (backendUser?.name ?? user.name)
-                .slice(0, 1)
-                .toUpperCase()
-            )}
-          </div>
-
-          <div className="min-w-0">
-            <h2 className="truncate text-xl font-bold text-slate-950">
-              {backendUser?.name ?? user.name}
-            </h2>
-
-            <p className="truncate text-sm text-slate-500">
-              {backendUser?.email ?? user.email}
-            </p>
-          </div>
+    <div className="cm-prefs">
+      <div className="cm-person">
+        <div className="relative overflow-hidden">
+          {user.avatarUrl ? (
+            <Image
+              src={user.avatarUrl}
+              alt=""
+              fill
+              sizes="64px"
+              className="object-cover"
+              unoptimized
+            />
+          ) : (
+            (backendUser?.name ?? user.name).slice(0, 1).toUpperCase()
+          )}
         </div>
-
-        <WalletBalance variant="profile" />
-
-        <div className="mt-6 space-y-3 text-sm">
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <span className="text-slate-500">
-              Account type
-            </span>
-
-            <span className="font-bold text-slate-950">
-              {role === "vendor" ? "Vendor" : "Buyer"}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <span className="text-slate-500">
-              Account status
-            </span>
-
-            <span
-              className={`rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass(
-                accountStatus
-              )}`}
-            >
-              {statusLabel(accountStatus)}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-slate-500">
-              Member since
-            </span>
-
-            <span className="font-bold text-slate-950">
-              {memberSince}
-            </span>
-          </div>
+        <div>
+          <strong>{backendUser?.name ?? user.name}</strong>
+          <small>{backendUser?.email ?? user.email}</small>
+          <small>
+            {role === "vendor" ? "Seller" : "Buyer"} ·{" "}
+            {statusLabel(accountStatus)}
+            {memberSince && " · Since " + memberSince}
+          </small>
         </div>
+      </div>
+      <Link href="/wallet" className="cm-wallet-link">
+        Wallet &amp; transactions
+      </Link>
+      {accountLoading ? (
+        <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+          Loading your latest verification information...
+        </div>
+      ) : null}
 
-        {role === "vendor" &&
-        vendorAccessStatus === "pending_review" ? (
-          <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
-            <p className="text-sm font-bold text-amber-950">
-              Seller access pending
-            </p>
+      {accountError ? (
+        <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
+          {accountError}
+        </div>
+      ) : null}
 
-            <p className="mt-1 text-sm leading-6 text-amber-800">
-              {studentVerificationStatus === "failed"
-                ? "Seller features remain unavailable because your student identity has not yet been verified. You can continue using CampusMart as a buyer and submit a new verification request."
-                : "You can continue using CampusMart as a buyer while your student identity is reviewed. Seller features will remain unavailable until your access is approved."}
-            </p>
-          </div>
-        ) : null}
-
-        <p className="mt-6 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-          Your account type is fixed. University and
-          verification details are protected separately
-          from ordinary profile preferences.
-        </p>
-
-        <button
-          type="button"
-          onClick={() => {
-            logout();
-            router.push("/");
-          }}
-          className="mt-5 w-full rounded-[10px] bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200"
-        >
-          Sign out
-        </button>
-      </aside>
-
-      <div className="space-y-6">
-        {/* ==============================================
-            STUDENT VERIFICATION
-        ============================================== */}
-
-        <section className="site-card p-6 sm:p-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                Trust & identity
-              </p>
-
-              <h2 className="mt-2 text-2xl font-bold text-slate-950">
-                Student verification
-              </h2>
-
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                CampusMart uses your university identity
-                to keep campus marketplaces safer and more
-                trustworthy.
-              </p>
-            </div>
-
-            <span
-              className={`rounded-full border px-3 py-1.5 text-xs font-bold ${statusClass(
-                verificationDisplayStatus
-              )}`}
-            >
-              {statusLabel(verificationDisplayStatus)}
-            </span>
-          </div>
-
-          {accountLoading ? (
-            <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-              Loading your latest verification information...
-            </div>
-          ) : null}
-
-          {accountError ? (
-            <div className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">
-              {accountError}
-            </div>
-          ) : null}
-
-          {!accountLoading ? (
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
-                  University
-                </p>
-
-                <p className="mt-2 font-bold text-slate-950">
-                  {universityName || "Not added yet"}
-                </p>
-
-                {location ? (
-                  <p className="mt-1 text-sm text-slate-500">
-                    {location}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
-                  Matric number
-                </p>
-
-                <p className="mt-2 font-bold text-slate-950">
-                  {matricNumber || "Not provided"}
-                </p>
-
-                <p className="mt-1 text-sm text-slate-500">
-                  Student records are handled separately
-                  from your public profile.
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {studentVerified ? (
-            <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <p className="font-bold text-emerald-950">
-                Student identity verified
-              </p>
-
-              <p className="mt-1 text-sm leading-6 text-emerald-800">
-                CampusMart has verified your student identity.
-              </p>
-
-              {backendUser?.studentVerifiedAt ? (
-                <p className="mt-2 text-xs font-semibold text-emerald-700">
-                  Verified{" "}
-                  {formatDate(
-                    backendUser.studentVerifiedAt
-                  )}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-
-          {showRejectionFeedback &&
-          latestRejectedAppeal ? (
-            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-bold text-red-950">
-                    Student verification was not approved
-                  </p>
-
-                  <p className="mt-1 text-sm leading-6 text-red-800">
-                    CampusMart could not confirm your
-                    student identity from your latest
-                    verification request.
-                  </p>
-                </div>
-
-                <span className="rounded-full border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-700">
-                  Rejected
-                </span>
-              </div>
-
-              {latestRejectedAppeal.decisionReason ? (
-                <div className="mt-4 rounded-xl border border-red-200 bg-white p-4">
-                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-red-600">
-                    Reviewer feedback
-                  </p>
-
-                  <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-6 text-red-950">
-                    {latestRejectedAppeal.decisionReason}
-                  </p>
-                </div>
-              ) : null}
-
-              {rejectionDate ? (
-                <p className="mt-3 text-xs font-semibold text-red-700">
-                  Decision updated {rejectionDate}
-                </p>
-              ) : null}
-
-              <p className="mt-4 text-sm leading-6 text-red-800">
-                You can submit a new verification request
-                with updated or clearer evidence. Review
-                the feedback above before trying again.
-              </p>
-            </div>
-          ) : null}
-
-          {appealBeingReviewed && currentAppeal ? (
-            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="font-bold text-amber-950">
-                    Verification appeal
-                  </p>
-
-                  <p className="mt-1 text-sm font-semibold text-amber-900">
-                    {appealReasonLabel(
-                      currentAppeal.reason
-                    )}
-                  </p>
-                </div>
-
-                <span
-                  className={`rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass(
-                    currentAppeal.status
-                  )}`}
-                >
-                  {statusLabel(currentAppeal.status)}
-                </span>
-              </div>
-
-              <div className="mt-4 space-y-2 text-sm leading-6 text-amber-900">
-                <p>
-                  <span className="font-semibold">
-                    University:
-                  </span>{" "}
-                  {currentAppeal.submittedUniversityName}
-                </p>
-
-                {currentAppeal.submittedMatricNumber ? (
-                  <p>
-                    <span className="font-semibold">
-                      Matric:
-                    </span>{" "}
-                    {currentAppeal.submittedMatricNumber}
-                  </p>
-                ) : null}
-
-                {appealDate ? (
-                  <p>
-                    <span className="font-semibold">
-                      Submitted:
-                    </span>{" "}
-                    {appealDate}
-                  </p>
-                ) : null}
-
-                <p>
-                  <span className="font-semibold">
-                    Evidence:
-                  </span>{" "}
-                  {currentAppeal.evidence.length}{" "}
-                  {currentAppeal.evidence.length === 1
-                    ? "file"
-                    : "files"}
-                </p>
-              </div>
-
-              {currentAppeal.explanation ? (
-                <p className="mt-4 rounded-lg bg-white/70 p-3 text-sm leading-6 text-amber-900">
-                  {currentAppeal.explanation}
-                </p>
-              ) : null}
-
-              <p className="mt-4 text-sm leading-6 text-amber-800">
-                Reviews may take up to 5 working days.
-                You do not need to submit another appeal
-                while this one is open.
-              </p>
-            </div>
-          ) : null}
-
-          {!accountLoading && !studentVerified ? (
-            <div className="mt-5">
-              <VerificationAppealFlow
-                appeal={currentAppeal}
-                universityName={universityName}
-                universityListed={universityListed}
-                studentDetailsMissing={
-                  studentDetailsMissing
-                }
-                studentVerified={studentVerified}
-                onAppealChanged={setCurrentAppeal}
-                onSubmitted={() =>
-                  setRefreshVersion(
-                    (value) => value + 1
-                  )
-                }
-              />
-            </div>
-          ) : null}
-        </section>
-
-        {/* ==============================================
-            SELLER STATUS
-        ============================================== */}
-
-        {role === "vendor" ? (
-          <section className="site-card p-6 sm:p-8">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                Seller trust
-              </p>
-
-              <h2 className="mt-2 text-2xl font-bold text-slate-950">
-                Seller status
-              </h2>
-            </div>
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-slate-950">
-                      Seller access
-                    </p>
-
-                    <p className="mt-1 text-sm leading-6 text-slate-500">
-                      Controls whether you can list and sell
-                      products.
-                    </p>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass(
-                      vendorAccessStatus
-                    )}`}
-                  >
-                    {statusLabel(vendorAccessStatus)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-slate-950">
-                      Vendor verification
-                    </p>
-
-                    <p className="mt-1 text-sm leading-6 text-slate-500">
-                      Stronger identity review for the
-                      Verified Vendor badge.
-                    </p>
-                  </div>
-
-                  <span
-                    className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass(
-                      vendorVerificationStatus
-                    )}`}
-                  >
-                    {statusLabel(
-                      vendorVerificationStatus
-                    )}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <p className="mt-4 text-xs leading-5 text-slate-500">
-              Student verification and vendor verification
-              are separate. Being a verified student does
-              not automatically award the Verified Vendor
-              badge.
-            </p>
-          </section>
-        ) : null}
-
-        {/* ==============================================
-            PROFILE FORM
-        ============================================== */}
-
-        <form
-          onSubmit={save}
-          className="cm20-profile-form site-card space-y-6 p-6 sm:p-8"
-        >
-          <div>
-            <h2 className="text-2xl font-bold text-slate-950">
-              {title}
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {description}
-            </p>
-          </div>
-
-          <div className="grid gap-5 sm:grid-cols-2">
-            <label className="text-sm font-semibold text-slate-700">
-              Full name
-
-              <input
-                value={name} readOnly={studentVerified}
-                required
-                maxLength={120}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  setSaved(false);
-                  setSaveError("");
-                  setSaveWarning("");
-                }}
-                className="cm20-editable mt-2 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none focus:border-black focus:bg-white"
-              />
-            </label>
-
-            <label className="text-sm font-semibold text-slate-700">
-              Email address
-
-              <input
-                value={backendUser?.email ?? user.email}
-                readOnly
-                className="mt-2 w-full cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-slate-500"
-              />
-            </label>
-
-            <div className="text-sm font-semibold text-slate-700">
-              <p>Profile photo</p>
-              {(preview||user.avatarUrl)&&<img src={preview||user.avatarUrl} className="my-2 h-20 w-20 rounded-full object-cover" alt="Profile preview"/>}
-              <input type="file" aria-label="Choose profile photo" accept="image/png,image/jpeg,image/webp" className="block w-full my-2 text-xs" onChange={e=>{const f=e.target.files?.[0];setSaved(false);setSaveError("");if(f&&f.size>5242880){setPhoto(null);e.target.value="";setSaveError("Choose a photo up to 5 MB.");return}setPhoto(f||null)}}/>
-              <small>JPG, PNG or WebP · 5 MB max. Save changes to update.</small>
-            </div>
-            <label className="text-sm font-semibold text-slate-700">
-              University
-
-              <input
-                value={universityName}
-                readOnly
-                className="mt-2 w-full cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-slate-500"
-                placeholder="Not added yet"
-              />
-
-              <span className="mt-1.5 block text-xs font-normal leading-5 text-slate-500">
-                University identity is managed through
-                student verification.
-              </span>
-            </label>
-
-            <div>
-              <label
-                htmlFor="profile-phone"
-                className="block text-sm font-semibold text-slate-700"
-              >
-                Phone number
-              </label>
-
-              <div
-                className={`cm20-profile-phone mt-2 flex min-h-12 overflow-hidden rounded-[10px] border bg-slate-50 focus-within:bg-white ${
-                  phoneError
-                    ? "border-red-400"
-                    : "border-slate-200 focus-within:border-black"
-                }`}
-              >
-                <span className="flex shrink-0 items-center border-r border-slate-200 bg-slate-100 px-3 text-sm font-bold text-slate-800">
-                  +234
-                </span>
-
+      <form
+        onChange={() => {
+          setDirty(true);
+          setSaved(false);
+        }}
+        onSubmit={save}
+        onInvalidCapture={(e) => {
+          const d =
+            e.target instanceof Element ? e.target.closest("details") : null;
+          if (d) d.open = true;
+        }}
+      >
+        <details>
+          <summary>Personal details</summary>
+          <div className="cm-pref-body">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="text-sm font-semibold text-slate-700">
+                Full name
                 <input
-                  id="profile-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  value={phoneDigits}
+                  value={name}
+                  readOnly={studentVerified}
+                  required
+                  maxLength={120}
                   onChange={(event) => {
-                    setPhoneDigits(
-                      nationalPhoneDigits(
-                        event.target.value
-                      )
-                    );
-
-                    setPhoneError("");
+                    setName(event.target.value);
+                    setSaved(false);
                     setSaveError("");
                     setSaveWarning("");
-                    setSaved(false);
                   }}
-                  placeholder="8031234567"
-                  maxLength={15}
-                  aria-invalid={Boolean(phoneError)}
-                  aria-describedby="profile-phone-help"
-                  className="cm20-editable min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none"
+                  className="cm20-editable mt-2 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none focus:border-black focus:bg-white"
                 />
+              </label>
+              <div className="text-sm font-semibold text-slate-700">
+                <p>Profile photo</p>
+                {(preview || user.avatarUrl) && (
+                  <img
+                    src={preview || user.avatarUrl}
+                    className="my-2 h-20 w-20 rounded-full object-cover"
+                    alt="Profile preview"
+                  />
+                )}
+                <input
+                  type="file"
+                  aria-label="Choose profile photo"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="block w-full my-2 text-xs"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    setSaved(false);
+                    setSaveError("");
+                    if (f && f.size > 5242880) {
+                      setPhoto(null);
+                      e.target.value = "";
+                      setSaveError("Choose a photo up to 5 MB.");
+                      return;
+                    }
+                    setPhoto(f || null);
+                  }}
+                />
+                <small>
+                  JPG, PNG or WebP · 5 MB max. Save changes to update.
+                </small>
               </div>
-
-              <p
-                id="profile-phone-help"
-                className={`mt-1.5 text-xs ${
-                  phoneError
-                    ? "text-red-600"
-                    : "text-slate-500"
-                }`}
-              >
-                {phoneError ||
-                  "Enter 10 digits. A leading 0 is automatically removed."}
-              </p>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-500">
-            {studentVerified?"Your verified name is locked. You can still change your photo and phone.":"You can edit your name until student verification."}
-          </p>
-
-          {/* ============================================
-              SELLER DETAILS
-          ============================================ */}
-
-          {role === "vendor" ? (
-            <div className="space-y-4 border-t border-slate-200 pt-6">
               <div>
-                <h3 className="font-bold text-slate-950">
-                  Shop details
-                </h3>
+                <label
+                  htmlFor="profile-phone"
+                  className="block text-sm font-semibold text-slate-700"
+                >
+                  Phone number
+                </label>
 
-                <p className="mt-1 text-xs leading-5 text-slate-500">
-                  Your existing seller information is
-                  loaded from your CampusMart seller profile.
-                </p>
+                <div
+                  className={`cm20-profile-phone mt-2 flex min-h-12 overflow-hidden rounded-[10px] border bg-slate-50 focus-within:bg-white ${
+                    phoneError
+                      ? "border-red-400"
+                      : "border-slate-200 focus-within:border-black"
+                  }`}
+                >
+                  <span className="flex shrink-0 items-center border-r border-slate-200 bg-slate-100 px-3 text-sm font-bold text-slate-800">
+                    +234
+                  </span>
 
-                <p className="mt-2 text-xs font-semibold text-amber-800">
-                  {shopLocked?"Verified shop details are locked.":"You can edit these details until seller verification."}
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    value={phoneDigits}
+                    onChange={(event) => {
+                      setPhoneDigits(nationalPhoneDigits(event.target.value));
+
+                      setPhoneError("");
+                      setSaveError("");
+                      setSaveWarning("");
+                      setSaved(false);
+                    }}
+                    placeholder="8031234567"
+                    maxLength={15}
+                    aria-invalid={Boolean(phoneError)}
+                    aria-describedby="profile-phone-help"
+                    className="cm20-editable min-w-0 flex-1 bg-transparent px-3 py-3 text-sm text-slate-900 outline-none"
+                  />
+                </div>
+
+                <p
+                  id="profile-phone-help"
+                  className={`mt-1.5 text-xs ${
+                    phoneError ? "text-red-600" : "text-slate-500"
+                  }`}
+                >
+                  {phoneError ||
+                    "Enter 10 digits. A leading 0 is automatically removed."}
                 </p>
               </div>
+            </div>
 
+            <p className="text-xs text-slate-500">
+              {studentVerified
+                ? "Your verified name is locked. You can still change your photo and phone."
+                : "You can edit your name until student verification."}
+            </p>
+          </div>
+        </details>
+        {role === "vendor" && (
+          <details>
+            <summary>Shop details</summary>
+            <div className="cm-pref-body">
+              {shopLocked && (
+                <p className="text-sm">
+                  Your shop has a Verified seller badge. Contact support to
+                  change these details.
+                </p>
+              )}
               <label className="block text-sm font-semibold text-slate-700">
                 Shop or business name
-
                 <input
-                  key={currentBusinessName} defaultValue={currentBusinessName} name="businessName" disabled={shopLocked} required
+                  key={currentBusinessName}
+                  defaultValue={currentBusinessName}
+                  name="businessName"
+                  disabled={shopLocked}
+                  required
                   className="mt-2 w-full disabled:cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
 
               <label className="block text-sm font-semibold text-slate-700">
                 What do you sell?
-
                 <textarea
                   rows={3}
-                  key={currentBusinessDescription} defaultValue={currentBusinessDescription} name="businessDescription" disabled={shopLocked} required
+                  key={currentBusinessDescription}
+                  defaultValue={currentBusinessDescription}
+                  name="businessDescription"
+                  disabled={shopLocked}
+                  required
                   className="mt-2 w-full disabled:cursor-not-allowed resize-y rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
 
               <label className="block text-sm font-semibold text-slate-700">
                 Usual campus pickup point
-
                 <input
-                  key={currentPickupLocation} defaultValue={currentPickupLocation} name="pickupLocation" disabled={shopLocked} required
+                  key={currentPickupLocation}
+                  defaultValue={currentPickupLocation}
+                  name="pickupLocation"
+                  disabled={shopLocked}
+                  required
                   className="mt-2 w-full disabled:cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
             </div>
-          ) : null}
-
-          {/* ============================================
-              NOTIFICATIONS
-          ============================================ */}
-
-          <div className="border-t border-slate-200 pt-6">
-            <h3 className="font-bold text-slate-950">
-              Notifications
-            </h3>
-
+          </details>
+        )}
+        <details>
+          <summary>Notifications</summary>
+          <div className="cm-pref-body">
             <p className="mt-1 text-xs text-slate-500">
               These preferences are stored in this browser.
             </p>
 
             <div className="mt-4 space-y-3">
-              <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 text-sm">
+              <label className="flex items-center justify-between gap-4 py-2 text-sm">
                 <span>
                   <span className="block font-bold text-slate-950">
                     Email updates
@@ -1451,7 +962,7 @@ export default function AccountPanel({
                 />
               </label>
 
-              <label className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4 text-sm">
+              <label className="flex items-center justify-between gap-4 py-2 text-sm">
                 <span>
                   <span className="block font-bold text-slate-950">
                     Order alerts
@@ -1474,67 +985,52 @@ export default function AccountPanel({
               </label>
             </div>
           </div>
+        </details>
+        {saveError ? (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+          >
+            {saveError}
+          </div>
+        ) : null}
 
-          {saveError ? (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
-            >
-              {saveError}
-            </div>
-          ) : null}
+        {saveWarning ? (
+          <div
+            role="status"
+            className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"
+          >
+            {saveWarning}
+          </div>
+        ) : null}
 
-          {saveWarning ? (
-            <div
-              role="status"
-              className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900"
-            >
-              {saveWarning}
-            </div>
-          ) : null}
-
+        {dirty && (
           <div className="flex items-center gap-4">
             <button
               type="submit"
               disabled={saving || accountLoading}
               className="rounded-[10px] bg-accent-400 px-5 py-3 text-sm font-bold text-black disabled:disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {saving
-                ? "Saving..."
-                : saved
-                  ? "Saved"
-                  : "Save changes"}
+              {saving ? "Saving..." : saved ? "Saved" : "Save changes"}
             </button>
-
-            {saved ? (
-              <span
-                role="status"
-                className="text-sm font-semibold text-emerald-700"
-              >
-                Profile saved.
-              </span>
-            ) : null}
           </div>
-        </form>
+        )}
+        {saved ? (
+          <span
+            role="status"
+            className="text-sm font-semibold text-emerald-700"
+          >
+            Profile saved.
+          </span>
+        ) : null}
+      </form>
 
-        {/* ==============================================
-            CHANGE PASSWORD
-        ============================================== */}
-
-        <form
-          onSubmit={savePassword}
-          className="site-card space-y-4 p-6"
-        >
-          <div>
-            <h2 className="text-lg font-bold text-slate-950">
-              Change password
-            </h2>
-
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Changing your password signs out all
-              existing CampusMart sessions.
-            </p>
-          </div>
+      <details>
+        <summary>Change password</summary>
+        <form onSubmit={savePassword} className="cm-pref-body">
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Changing your password signs out all existing CampusMart sessions.
+          </p>
 
           <div className="grid gap-4 sm:grid-cols-3">
             <input
@@ -1591,9 +1087,7 @@ export default function AccountPanel({
             <p
               role={passwordError ? "alert" : "status"}
               className={`text-sm font-semibold ${
-                passwordError
-                  ? "text-red-700"
-                  : "text-emerald-700"
+                passwordError ? "text-red-700" : "text-emerald-700"
               }`}
             >
               {passwordMessage}
@@ -1605,12 +1099,204 @@ export default function AccountPanel({
             disabled={passwordSaving}
             className="w-fit rounded-[10px] border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-50 disabled:disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {passwordSaving
-              ? "Updating password..."
-              : "Update password"}
+            {passwordSaving ? "Updating password..." : "Update password"}
           </button>
         </form>
-      </div>
+      </details>
+      <h2>Campus &amp; account</h2>
+      {universityName && (
+        <div className="cm-uni">
+          <strong>{universityName}</strong>
+          {location && <small>{location}</small>}
+        </div>
+      )}
+      {showStudent && (
+        <>
+          <div className="cm-state">
+            Student identity{" "}
+            <span className={statusClass(verificationDisplayStatus)}>
+              {statusLabel(verificationDisplayStatus)}
+            </span>
+          </div>
+          {matricNumber && (
+            <div className="cm-state">
+              Matric number{" "}
+              <strong>
+                {matricNumber.length > 4
+                  ? "••••" + matricNumber.slice(-4)
+                  : "On file"}
+              </strong>
+            </div>
+          )}
+          {studentVerified && backendUser?.studentVerifiedAt && (
+            <small>Verified {formatDate(backendUser.studentVerifiedAt)}</small>
+          )}
+          {showRejectionFeedback && latestRejectedAppeal ? (
+            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-bold text-red-950">
+                    Student verification was not approved
+                  </p>
+
+                  <p className="mt-1 text-sm leading-6 text-red-800">
+                    CampusMart could not confirm your student identity from your
+                    latest verification request.
+                  </p>
+                </div>
+
+                <span className="rounded-full border border-red-200 bg-white px-2.5 py-1 text-xs font-bold text-red-700">
+                  Rejected
+                </span>
+              </div>
+
+              {latestRejectedAppeal.decisionReason ? (
+                <div className="mt-4 rounded-xl border border-red-200 bg-white p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-red-600">
+                    Reviewer feedback
+                  </p>
+
+                  <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-6 text-red-950">
+                    {latestRejectedAppeal.decisionReason}
+                  </p>
+                </div>
+              ) : null}
+
+              {rejectionDate ? (
+                <p className="mt-3 text-xs font-semibold text-red-700">
+                  Decision updated {rejectionDate}
+                </p>
+              ) : null}
+
+              <p className="mt-4 text-sm leading-6 text-red-800">
+                You can submit a new verification request with updated or
+                clearer evidence. Review the feedback above before trying again.
+              </p>
+            </div>
+          ) : null}
+
+          {appealBeingReviewed && currentAppeal ? (
+            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-bold text-amber-950">
+                    Verification appeal
+                  </p>
+
+                  <p className="mt-1 text-sm font-semibold text-amber-900">
+                    {appealReasonLabel(currentAppeal.reason)}
+                  </p>
+                </div>
+
+                <span
+                  className={`rounded-full border px-2.5 py-1 text-xs font-bold ${statusClass(
+                    currentAppeal.status,
+                  )}`}
+                >
+                  {statusLabel(currentAppeal.status)}
+                </span>
+              </div>
+
+              <div className="mt-4 space-y-2 text-sm leading-6 text-amber-900">
+                <p>
+                  <span className="font-semibold">University:</span>{" "}
+                  {currentAppeal.submittedUniversityName}
+                </p>
+
+                {currentAppeal.submittedMatricNumber ? (
+                  <p>
+                    <span className="font-semibold">Matric:</span>{" "}
+                    {currentAppeal.submittedMatricNumber}
+                  </p>
+                ) : null}
+
+                {appealDate ? (
+                  <p>
+                    <span className="font-semibold">Submitted:</span>{" "}
+                    {appealDate}
+                  </p>
+                ) : null}
+
+                <p>
+                  <span className="font-semibold">Evidence:</span>{" "}
+                  {currentAppeal.evidence.length}{" "}
+                  {currentAppeal.evidence.length === 1 ? "file" : "files"}
+                </p>
+              </div>
+
+              {currentAppeal.explanation ? (
+                <p className="mt-4 rounded-lg bg-white/70 p-3 text-sm leading-6 text-amber-900">
+                  {currentAppeal.explanation}
+                </p>
+              ) : null}
+
+              <p className="mt-4 text-sm leading-6 text-amber-800">
+                Reviews may take up to 5 working days. You do not need to submit
+                another appeal while this one is open.
+              </p>
+            </div>
+          ) : null}
+
+          {!accountLoading && !studentVerified && (
+            <details>
+              <summary>Student verification</summary>
+              <div className="cm-pref-body">
+                <VerificationAppealFlow
+                  appeal={currentAppeal}
+                  universityName={universityName}
+                  universityListed={universityListed}
+                  studentDetailsMissing={studentDetailsMissing}
+                  studentVerified={studentVerified}
+                  onAppealChanged={setCurrentAppeal}
+                  onSubmitted={() => setRefreshVersion((value) => value + 1)}
+                />
+              </div>
+            </details>
+          )}
+        </>
+      )}
+      {role === "vendor" && (
+        <>
+          <div id="seller-access" className="cm-state scroll-mt-24">
+            Seller access
+            <span className={statusClass(vendorAccessStatus)}>
+              {statusLabel(vendorAccessStatus)}
+            </span>
+          </div>
+          {vendorAccessStatus === "active" && studentVerified && (
+            <small>
+              Your student identity is verified. No extra badge is required to
+              list.
+            </small>
+          )}
+          {(shopLocked ||
+            vendorVerificationStatus === "pending" ||
+            vendorVerificationStatus === "rejected") && (
+            <div className="cm-state">
+              Verified seller badge
+              <span
+                className={statusClass(
+                  shopLocked ? "verified" : vendorVerificationStatus,
+                )}
+              >
+                {statusLabel(
+                  shopLocked ? "verified" : vendorVerificationStatus,
+                )}
+              </span>
+            </div>
+          )}
+        </>
+      )}
+      <button
+        type="button"
+        className="cm-exit"
+        onClick={() => {
+          logout();
+          router.push("/");
+        }}
+      >
+        Sign out
+      </button>
     </div>
   );
 }

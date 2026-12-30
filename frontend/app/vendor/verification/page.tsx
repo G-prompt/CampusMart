@@ -1,5 +1,5 @@
-import PageShell from "@/components/common/PageShell";
+import { redirect } from "next/navigation";
 
 export default function Page() {
-  return <PageShell title="Vendor verification" description="Complete verification to unlock marketplace features." />;
+  redirect("/profile/settings#seller-access");
 }

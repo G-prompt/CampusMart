@@ -1,3 +1,4 @@
+import { archiveCutoff, visibleToSeller, canRestore } from "../services/listingRetention";
 import {mode} from "../services/mode";
 
 import { Request, Response } from "express";
@@ -248,6 +249,7 @@ export const getVendorProducts = async (
     const products = await prisma.product.findMany({
       where: {
         vendorId: req.user.id,
+        ...visibleToSeller(),
       },
       include: vendorInclude,
       orderBy: {
@@ -595,6 +597,7 @@ export const updateProduct = async (
     const existingProduct = await prisma.product.findUnique({
       where: {
         id,
+        ...visibleToSeller(),
       },
       select: {
         id: true,
@@ -789,6 +792,7 @@ export const updateProduct = async (
     const updatedProduct = await prisma.product.update({
       where: {
         id,
+        vendorId: req.user.id, ...visibleToSeller(),
       },
       data: updateData,
       include: vendorInclude,
@@ -800,6 +804,9 @@ export const updateProduct = async (
       product: productResponse(updatedProduct),
     });
   } catch (error) {
+    if ((error as {code?:string})?.code === "P2025") {
+      return res.status(409).json({success:false,message:"Listing expired or changed. Refresh your listings."});
+    }
     console.error("Update product error:", error);
 
     return res.status(500).json({
@@ -840,7 +847,7 @@ export const deleteProduct = async (
       include: vendorInclude,
     });
 
-    if (!product) {
+    if (!product || (product.isArchived && !product.moderationHiddenAt && product.archivedAt && product.archivedAt <= archiveCutoff())) {
       return res.status(404).json({
         success: false,
         message: "Product not found.",
@@ -865,6 +872,7 @@ export const deleteProduct = async (
     const archivedProduct = await prisma.product.update({
       where: {
         id,
+        vendorId: req.user.id, isArchived: false, moderationHiddenAt: null,
       },
       data: {
         isArchived: true,
@@ -879,6 +887,9 @@ export const deleteProduct = async (
       product: productResponse(archivedProduct),
     });
   } catch (error) {
+    if ((error as {code?:string})?.code === "P2025") {
+      return res.status(409).json({success:false,message:"Listing expired or changed. Refresh your listings."});
+    }
     console.error("Archive product error:", error);
 
     return res.status(500).json({
@@ -922,7 +933,7 @@ export const restoreProduct = async (
       include: vendorInclude,
     });
 
-    if (!product) {
+    if (!product || (product.isArchived && !product.moderationHiddenAt && product.archivedAt && product.archivedAt <= archiveCutoff())) {
       return res.status(404).json({
         success: false,
         message: "Product not found.",
@@ -956,6 +967,7 @@ export const restoreProduct = async (
     const restoredProduct = await prisma.product.update({
       where: {
         id,
+        vendorId: req.user.id, ...canRestore(),
       },
       data: {
         isArchived: false,
@@ -970,6 +982,9 @@ export const restoreProduct = async (
       product: productResponse(restoredProduct),
     });
   } catch (error) {
+    if ((error as {code?:string})?.code === "P2025") {
+      return res.status(409).json({success:false,message:"Listing expired or changed. Refresh your listings."});
+    }
     console.error("Restore product error:", error);
 
     return res.status(500).json({
