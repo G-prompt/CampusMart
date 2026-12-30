@@ -6,6 +6,7 @@ import type {
   AuthenticatedRequest,
 } from "../middleware/auth.middleware";
 
+import { publicCampusFilter } from "../lib/publicCampus";
 import { prisma } from "../lib/prisma";
 import { normalizeSignupPhone } from "../lib/phone";
 import { getSessionVersion } from "../lib/sessionVersion";
@@ -119,9 +120,6 @@ export const register = async (
       bio,
       universityId,
       matricNumber,
-      fallbackUniversityName,
-      fallbackState,
-      fallbackCity,
       businessName,
       businessDescription,
       pickupLocation,
@@ -135,17 +133,8 @@ export const register = async (
     const cleanUniversityId =
       cleanOptionalText(universityId);
 
-    const cleanFallbackUniversityName =
-      cleanOptionalText(fallbackUniversityName);
-
-    const cleanFallbackState =
-      cleanOptionalText(fallbackState);
-
-    const cleanFallbackCity =
-      cleanOptionalText(fallbackCity);
-
     const cleanMatricNumber =
-      cleanOptionalText(matricNumber);
+      role === "vendor" ? cleanOptionalText(matricNumber) : null;
 
     if (!cleanName || !cleanEmail || !password) {
       return res.status(400).json({
@@ -190,7 +179,7 @@ export const register = async (
       role === "vendor" ? UserRole.vendor : UserRole.client;
 
     const isNotStudent =
-      cleanUniversityId === "not_student";
+      !cleanUniversityId || cleanUniversityId === "not_student" || cleanUniversityId.toLowerCase() === "other";
 
     if (isNotStudent && userRole === UserRole.vendor) {
       return res.status(400).json({
@@ -200,10 +189,6 @@ export const register = async (
           "Seller registration requires a university.",
       });
     }
-
-    const selectedOther =
-      !cleanUniversityId ||
-      cleanUniversityId.toLowerCase() === "other";
 
     let university: {
       id: string;
@@ -224,10 +209,11 @@ export const register = async (
       matricFormatHint: string | null;
     } | null = null;
 
-    if (!selectedOther && !isNotStudent) {
+    if (!isNotStudent) {
       university = await prisma.university.findFirst({
         where: {
           id: cleanUniversityId!,
+          ...publicCampusFilter,
           active: true,
         },
         select: {
@@ -255,23 +241,9 @@ export const register = async (
       }
     }
 
-    if (selectedOther && !isNotStudent) {
-      if (
-        !cleanFallbackUniversityName ||
-        !cleanFallbackState ||
-        !cleanFallbackCity
-      ) {
-        return res.status(400).json({
-          success: false,
-          message:
-            "Enter your university name, state and city or area.",
-        });
-      }
-    }
-
     let normalizedMatricNumber: string | null = null;
 
-    if (university && !cleanMatricNumber) {
+    if (userRole === UserRole.vendor && university && !cleanMatricNumber) {
       return res.status(400).json({
         success: false,
         message:
@@ -298,11 +270,6 @@ export const register = async (
 
       normalizedMatricNumber =
         matricResult.normalizedMatricNumber;
-    }
-
-    if (selectedOther && cleanMatricNumber) {
-      normalizedMatricNumber =
-        normalizeMatricNumber(cleanMatricNumber);
     }
 
     const cleanBusinessName =
@@ -389,11 +356,7 @@ export const register = async (
       }
     }
 
-    const legacyCampus = university
-      ? university.name
-      : isNotStudent
-        ? null
-        : cleanFallbackUniversityName!;
+    const legacyCampus = university?.name ?? null;
 
     const passwordHash = await bcrypt.hash(password, 12);
 
@@ -423,20 +386,9 @@ export const register = async (
         studentVerificationStatus:
           StudentVerificationStatus.not_started,
 
-        fallbackUniversityName:
-          university || isNotStudent
-            ? null
-            : cleanFallbackUniversityName,
-
-        fallbackState:
-          university || isNotStudent
-            ? null
-            : cleanFallbackState,
-
-        fallbackCity:
-          university || isNotStudent
-            ? null
-            : cleanFallbackCity,
+        fallbackUniversityName: null,
+        fallbackState: null,
+        fallbackCity: null,
 
         vendorProfile:
           userRole === UserRole.vendor &&
@@ -460,9 +412,7 @@ export const register = async (
 
     const registrationMessage =
       userRole === UserRole.vendor
-        ? university
-          ? "Account created successfully. Your student details need to be verified before seller access is activated."
-          : "Account created successfully. Your seller access is under review because your university is not currently listed."
+        ? "Account created. Verify your student details to activate seller access."
         : "Account created successfully.";
 
     return res.status(201).json({
@@ -733,6 +683,7 @@ export const updateStudentDetails = async (
       university = await prisma.university.findFirst({
         where: {
           id: cleanUniversityId!,
+          ...publicCampusFilter,
           active: true,
         },
         select: {

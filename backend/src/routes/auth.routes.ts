@@ -25,6 +25,8 @@ import {
 } from "../middleware/auth.middleware";
 
 const router = Router();
+import recoveryRoutes from "./recovery.routes";
+router.use(recoveryRoutes);
 
 /*
  * =======================================================

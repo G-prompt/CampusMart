@@ -1,5 +1,6 @@
 "use client";
 
+import SellerSchool from "@/components/common/SellerSchool";
 import Link from "next/link";
 
 import {
@@ -138,6 +139,7 @@ export default function Page() {
     );
   }, [
     user?.id,
+    user?.matricNumber,
   ]);
 
   /*
@@ -886,27 +888,8 @@ export default function Page() {
                 shop.
               </p>
 
-              {!hasUniversityDetails ? (
-                <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                  <p className="text-sm font-bold text-amber-950">
-                    University details
-                    needed first
-                  </p>
-
-                  <p className="mt-1 text-xs leading-5 text-amber-800">
-                    Add your university
-                    information before
-                    starting seller
-                    setup.
-                  </p>
-
-                  <Link
-                    href="/profile"
-                    className="mt-4 inline-flex rounded-[10px] bg-accent-400 px-4 py-2.5 text-sm font-bold text-black"
-                  >
-                    Complete account
-                  </Link>
-                </div>
+              {!studentVerified && (!hasListedUniversity || !user.matricNumber) ? (
+                <SellerSchool />
               ) : (
                 <button
                   type="button"

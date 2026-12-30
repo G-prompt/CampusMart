@@ -8,7 +8,7 @@ import {
 } from "react";
 
 import { formatNigerianNationalInput, toNigeriaE164 } from "@/lib/phone";
-import { NIGERIA_LOCATIONS, NIGERIAN_STATES } from "@/lib/nigeriaLocations";
+import { NIGERIAN_STATES } from "@/lib/nigeriaLocations";
 import { institutionSearchScore, institutionDisplayCode } from "@/lib/institutionSearch";
 
 import {
@@ -22,8 +22,6 @@ const API_URL =
     .NEXT_PUBLIC_API_URL ||
   "http://localhost:5000";
 
-const OTHER_UNIVERSITY =
-  "other";
 const NOT_A_STUDENT = "not_student";
 
 
@@ -145,21 +143,6 @@ export default function AuthModal() {
     Boolean(universitySearch.trim() || universityStateFilter);
 
   const [
-    fallbackUniversityName,
-    setFallbackUniversityName,
-  ] = useState("");
-
-  const [
-    fallbackState,
-    setFallbackState,
-  ] = useState("");
-
-  const [
-    fallbackCity,
-    setFallbackCity,
-  ] = useState("");
-
-  const [
     matricNumber,
     setMatricNumber,
   ] = useState("");
@@ -246,7 +229,7 @@ export default function AuthModal() {
       ]
     );
 
-  const isOtherUniversity = universityChoice === OTHER_UNIVERSITY;
+
   const isNotStudent = universityChoice === NOT_A_STUDENT;
 
   useEffect(() => {
@@ -333,7 +316,7 @@ export default function AuthModal() {
 
           if (!cancelled) {
             setUniversitiesError(
-              "We could not load the university list. You can try again or choose University not listed."
+              "Campus list unavailable. Try again later or continue as a buyer without a campus."
             );
           }
         } finally {
@@ -410,18 +393,6 @@ export default function AuthModal() {
     setShowUniversitySuggestions(false);
     setActiveSuggestionIndex(0);
 
-    setFallbackUniversityName(
-      ""
-    );
-
-    setFallbackState(
-      ""
-    );
-
-    setFallbackCity(
-      ""
-    );
-
     setMatricNumber(
       ""
     );
@@ -466,6 +437,8 @@ export default function AuthModal() {
   const switchRole = (
     role: Role
   ) => {
+    if (isNotStudent) handleUniversityChange("");
+    setMatricNumber("");
     setSelectedRole(
       role
     );
@@ -496,18 +469,6 @@ export default function AuthModal() {
     );
     setShowUniversitySuggestions(false);
     setActiveSuggestionIndex(0);
-
-    setFallbackUniversityName(
-      ""
-    );
-
-    setFallbackState(
-      ""
-    );
-
-    setFallbackCity(
-      ""
-    );
 
     setMatricNumber(
       ""
@@ -565,61 +526,12 @@ export default function AuthModal() {
         return;
       }
 
-      if (
-        !universityChoice
-      ) {
-        setError(
-          "Search and select your institution, or choose an option under Other."
-        );
-
+      if (!selectedUniversity && !isNotStudent && (selectedRole === "vendor" || universitySearch.trim())) {
+        setError("Choose a campus from the results" + (selectedRole === "vendor" ? "." : " or clear your search to skip."));
         return;
       }
-
-      if (
-        !isOtherUniversity &&
-        !isNotStudent &&
-        !selectedUniversity
-      ) {
-        setError(
-          "Please choose an institution from the matching results."
-        );
-
-        return;
-      }
-
-      if (
-        isOtherUniversity &&
-        !fallbackUniversityName.trim()
-      ) {
-        setError(
-          "Enter the name of your university."
-        );
-
-        return;
-      }
-
-      if (
-        isOtherUniversity &&
-        (!fallbackState ||
-          !fallbackCity.trim())
-      ) {
-        setError(
-          "Select your state and enter your city or area."
-        );
-
-        return;
-      }
-
-      if (
-        selectedUniversity &&
-        !matricNumber.trim()
-      ) {
-        setError(
-          selectedUniversity
-            ? `Enter your ${selectedUniversity.shortName} matric number.`
-            : "Enter your matric number."
-        );
-
+      if (selectedRole === "vendor" && !matricNumber.trim()) {
+        setError("Enter your matric number to apply as a seller.");
         return;
       }
 
@@ -655,30 +567,8 @@ export default function AuthModal() {
 
             bio: "",
 
-            universityId:
-              (isOtherUniversity || isNotStudent)
-                ? null
-                : universityChoice,
-
-            matricNumber:
-              !isOtherUniversity
-                ? matricNumber
-                : "",
-
-            fallbackUniversityName:
-              isOtherUniversity
-                ? fallbackUniversityName
-                : "",
-
-            fallbackState:
-              isOtherUniversity
-                ? fallbackState
-                : "",
-
-            fallbackCity:
-              isOtherUniversity
-                ? fallbackCity
-                : "",
+            universityId: selectedUniversity?.id ?? NOT_A_STUDENT,
+            matricNumber: selectedRole === "vendor" ? matricNumber : undefined,
 
             businessName:
               selectedRole ===
@@ -794,7 +684,7 @@ export default function AuthModal() {
             {mode ===
             "login"
               ? "Sign in to continue buying and selling on campus."
-              : "Join your university marketplace and discover students around you."}
+              : "Buy and sell around campus."}
           </p>
 
           {mode ===
@@ -884,15 +774,10 @@ export default function AuthModal() {
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div>
                     <p className="text-sm font-bold text-black">
-                      Your university
+                      {selectedRole === "vendor" ? "Your university" : "Preferred campus (optional)"}
                     </p>
-
                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                      We use this to
-                      keep your
-                      marketplace
-                      relevant to your
-                      campus.
+                      {selectedRole === "vendor" ? "Choose your school for seller verification." : "See nearby listings first. You can shop without being a student."}
                     </p>
                   </div>
 
@@ -923,7 +808,7 @@ export default function AuthModal() {
                     }}
                   >
                     <p className="text-sm font-semibold text-slate-700">
-                      Search and choose your institution
+                      Search by campus name or abbreviation
                     </p>
                     {selectedUniversity ? (
                       <div className="mt-1.5 flex items-center justify-between gap-2 rounded-[10px] border border-emerald-200 bg-emerald-50 px-3 py-3">
@@ -1066,22 +951,15 @@ export default function AuthModal() {
                     )}
                   </div>
 
-                  <label className="mt-3 block text-sm font-semibold text-slate-700">
-                    Other
-                    <select
-                      name="otherInstitutionChoice"
-                      value={isOtherUniversity || isNotStudent ? universityChoice : ""}
-                      onChange={(event) => {
-                        handleUniversityChange(event.target.value);
-                        setUniversitySearch("");
-                      }}
-                      className="mt-1.5 w-full rounded-[10px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-black"
-                    >
-                      <option value="">Select only if needed</option>
-                      <option value={NOT_A_STUDENT}>I am not a student</option>
-                      <option value={OTHER_UNIVERSITY}>My university isn't listed</option>
-                    </select>
-                  </label>
+                  {selectedRole === "client" && (
+                    <label className="mt-3 flex items-center gap-2 text-sm text-slate-700">
+                      <input type="checkbox" checked={isNotStudent} onChange={e=>{
+                        handleUniversityChange(e.target.checked ? NOT_A_STUDENT : "");
+                        setUniversitySearch(""); setUniversityStateFilter("");
+                      }} />
+                      I’m not a student / skip campus
+                    </label>
+                  )}
 
                   {universitiesError ? (
                     <p className="mt-2 text-xs font-medium leading-5 text-amber-700">
@@ -1091,160 +969,8 @@ export default function AuthModal() {
                     </p>
                   ) : null}
 
-                  {selectedUniversity ? (
-                    <div className="mt-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5">
-                      <p className="text-xs font-semibold text-slate-700">
-                        {
-                          selectedUniversity.city
-                        }
-                        ,{" "}
-                        {
-                          selectedUniversity.state
-                        }
-                      </p>
-
-                      {selectedRole ===
-                      "vendor" ? (
-                        <p className="mt-1 text-xs leading-5 text-slate-500">
-                          Your student
-                          details will
-                          be associated
-                          with this
-                          university for
-                          verification.
-                        </p>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {isOtherUniversity ? (
-                    <div className="mt-4 space-y-4">
-                      <label className="block text-sm font-semibold text-slate-700">
-                        University name
-
-                        <input
-                          type="text"
-                          name="fallbackUniversityName"
-                          autoComplete="organization"
-                          required
-                          value={
-                            fallbackUniversityName
-                          }
-                          onChange={(
-                            event
-                          ) =>
-                            setFallbackUniversityName(
-                              event
-                                .target
-                                .value
-                            )
-                          }
-                          className="mt-1.5 w-full rounded-[10px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-black focus:ring-2 focus:ring-accent-200"
-                          placeholder="Enter your university"
-                        />
-                      </label>
-
-                      <label className="block text-sm font-semibold text-slate-700">
-                        State
-
-                        <select
-                          name="fallbackState"
-                          required
-                          value={
-                            fallbackState
-                          }
-                          onChange={(
-                            event
-                          ) =>
-                            (setFallbackState(event.target.value), setFallbackCity(""))
-                          }
-                          className="mt-1.5 w-full rounded-[10px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-black focus:ring-2 focus:ring-accent-200"
-                        >
-                          <option value="">
-                            Select
-                            state
-                          </option>
-
-                          {NIGERIAN_STATES.map(
-                            (
-                              state
-                            ) => (
-                              <option
-                                key={
-                                  state
-                                }
-                                value={
-                                  state
-                                }
-                              >
-                                {
-                                  state
-                                }
-                              </option>
-                            )
-                          )}
-                        </select>
-                      </label>
-
-                      <label className="block text-sm font-semibold text-slate-700">
-                        City or area
-
-                        <input
-                          type="text"
-                          name="fallbackCity"
-                          autoComplete="address-level2"
-                          required
-                          value={
-                            fallbackCity
-                          }
-                          onChange={(
-                            event
-                          ) =>
-                            setFallbackCity(
-                              event
-                                .target
-                                .value
-                            )
-                          }
-                          className="mt-1.5 w-full rounded-[10px] border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-black focus:ring-2 focus:ring-accent-200"
-                          placeholder="Select a city, or enter another"
-                          list="signup-city-list"
-                        />
-                        <datalist id="signup-city-list">
-                          {(NIGERIA_LOCATIONS[fallbackState] || []).map(city => <option key={city} value={city} />)}
-                        </datalist>
-                      </label>
-
-                      {selectedRole ===
-                      "vendor" ? (
-                        <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3">
-                          <p className="text-xs font-bold text-amber-900">
-                            Seller review
-                            required
-                          </p>
-
-                          <p className="mt-1 text-xs leading-5 text-amber-800">
-                            Because your
-                            university is
-                            not yet listed,
-                            you can create
-                            your CampusMart
-                            account and buy
-                            normally, but
-                            selling will be
-                            unavailable
-                            until CampusMart
-                            reviews your
-                            seller access.
-                          </p>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-
-                  {!isOtherUniversity &&
-                  selectedUniversity ? (
-                    <label className="mt-4 block text-sm font-semibold text-slate-700">
+                  {selectedRole === "vendor" && selectedUniversity ? (
+                    <label className="mt-3 block text-sm font-semibold text-slate-700">
                       Matric number
 
                       <input
@@ -1470,7 +1196,7 @@ export default function AuthModal() {
                   )
                 }
                 className="mt-1.5 w-full rounded-[10px] border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-black focus:bg-white focus:ring-2 focus:ring-accent-200"
-                placeholder="student@example.com"
+                placeholder="you@example.com"
               />
             </label>
 
@@ -1533,6 +1259,8 @@ export default function AuthModal() {
               </div>
             </label>
 
+            {mode === "login" && <a href="/auth/forgot-password" onClick={closeAuth} className="block text-right text-sm font-bold underline underline-offset-4">Forgot password?</a>}
+
             {error ? (
               <p
                 className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-600"
@@ -1557,10 +1285,6 @@ export default function AuthModal() {
                 : mode ===
                   "login"
                   ? "Sign in"
-                  : selectedRole ===
-                      "vendor" &&
-                    isOtherUniversity
-                    ? "Create account for review"
                     : "Create account"}
             </button>
           </form>

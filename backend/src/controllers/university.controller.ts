@@ -8,6 +8,7 @@ import {
   NotificationType,
 } from "../generated/prisma/client";
 
+import { publicCampusFilter } from "../lib/publicCampus";
 import { prisma } from "../lib/prisma";
 import { validAcceptedMatricFormats } from "../lib/studentVerification";
 
@@ -371,6 +372,7 @@ export const getUniversities = async (req: Request, res: Response) => {
   try {
     const universities = await prisma.university.findMany({
       where: {
+        ...publicCampusFilter,
         active: true,
       },
 

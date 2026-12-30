@@ -1,5 +1,4 @@
-import PageShell from "@/components/common/PageShell";
-
+import PasswordRecovery from "@/components/common/PasswordRecovery";
 export default function Page() {
-  return <PageShell title="Reset password" description="Choose a new secure password." />;
+  return <PasswordRecovery reset={true} />;
 }

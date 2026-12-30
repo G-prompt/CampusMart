@@ -453,7 +453,7 @@ export function AuthProvider({
               : "",
 
           universityId: data.universityId,
-          matricNumber: data.matricNumber?.trim() || "",
+          ...(data.role === "vendor" ? { matricNumber: data.matricNumber?.trim() || "" } : {}),
 
           fallbackUniversityName: data.universityId
             ? ""
