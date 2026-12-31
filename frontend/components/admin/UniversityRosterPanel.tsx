@@ -729,6 +729,7 @@ export default function UniversityRosterPanel({
         null
       );
 
+      setCurrentStudentsOnly(false);
       if (!file) {
         setSelectedFile(
           null
@@ -1322,7 +1323,7 @@ export default function UniversityRosterPanel({
 
                   <div className="rounded-xl bg-slate-100 p-4">
                     <p className="text-xs font-semibold text-slate-600">
-                      Inactive students
+                      Inactive or unverified
                     </p>
 
                     <p className="mt-1 text-xl font-black text-slate-900">
@@ -1401,24 +1402,10 @@ export default function UniversityRosterPanel({
               </h3>
 
               <p className="mt-2 text-sm leading-6 text-slate-500">
-                Required: matric number and either a full name or separate first/last names. Student status is recommended but can be covered by an attested current-student roster.
-                {" "}
-                <span className="font-mono font-semibold">
-                  matric_number
-                </span>
-                ,{" "}
-                <span className="font-mono font-semibold">
-                  full_name
-                </span>
-                ,{" "}
-                <span className="font-mono font-semibold">
-                  student_status
-                </span>
-                .{" "}
-                <span className="font-mono font-semibold">
-                  institutional_email
-                </span>{" "}
-                is optional.
+                Upload a comma, semicolon or tab-separated CSV. Use Matric Number, Mat_no or Matric No.
+                Name or Full Name can hold two or more names. Separate first and last names also work.
+                Blank headings, phone numbers, personal email columns and other unrelated fields are ignored.
+                Label university email addresses institutional_email.
               </p>
             </div>
 
@@ -1497,7 +1484,7 @@ export default function UniversityRosterPanel({
                 setCurrentStudentsOnly(event.target.checked);
                 setPreview(null);
               }} className="mt-0.5" />
-              <span><strong>Official current students only.</strong> Tick only if the university has confirmed this roster contains current students. Required when no status column exists. Inactive/withdrawn status values are never overridden. This declaration is saved with the import.</span>
+              <span><strong>Official current students only.</strong> Tick only if the university has confirmed this roster contains current students. Leave unchecked for waitlists. Without a status column, these entries stay unverified. Inactive/withdrawn status values are never overridden. This declaration is saved with the import.</span>
             </label>
 
             {preview ? (
@@ -1534,6 +1521,15 @@ export default function UniversityRosterPanel({
                   </p>
                 </div>
 
+                {preview.headers.length > 0 && (
+                  <div className="mt-3 rounded-lg border p-3 text-xs">
+                    <strong>Detected fields</strong>
+                    <p className="mt-1">{preview.headers.map(field => field.replace(/_/g, " ")).join(" · ")}</p>
+                    {!preview.headers.includes("student_status") && !currentStudentsOnly && (
+                      <p className="mt-2 text-amber-900">No student status supplied. These records cannot automatically verify students.</p>
+                    )}
+                  </div>
+                )}
                 {preview.overlap && <div className="mt-4 grid gap-2 sm:grid-cols-3">
                   <div className="rounded-lg bg-emerald-50 p-3 text-xs"><strong className="block text-lg text-emerald-900">{preview.overlap.newMatricNumbers}</strong> New matric numbers</div>
                   <div className="rounded-lg bg-slate-100 p-3 text-xs"><strong className="block text-lg">{preview.overlap.alreadyInOtherSources}</strong> Already in active sources</div>
@@ -1579,7 +1575,7 @@ export default function UniversityRosterPanel({
 
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <p className="text-xs text-slate-500">
-                      Inactive
+                      Inactive or unverified
                     </p>
 
                     <p className="mt-1 text-xl font-black text-slate-900">
@@ -1964,7 +1960,7 @@ export default function UniversityRosterPanel({
                               item.inactiveRecordCount
                             }
                           </span>{" "}
-                          inactive
+                          inactive or unverified
                         </div>
 
                         <div className="rounded-lg bg-slate-50 p-3 text-slate-600">
@@ -1984,7 +1980,7 @@ export default function UniversityRosterPanel({
                           ) : <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">Not certified</span>}
                         </div>
                         {item.status === "active" && <div className="flex gap-2">
-                          {!item.trustedForAutomatedVerification && <button type="button" onClick={() => {setSourceAction({id:item.id,action:"certify"});setSourceReason("");setSourceConfirmed(false);}}
+                          {item.activeRecordCount > 0 && !item.trustedForAutomatedVerification && <button type="button" onClick={() => {setSourceAction({id:item.id,action:"certify"});setSourceReason("");setSourceConfirmed(false);}}
                             className="rounded-lg border border-slate-300 px-3 py-2 font-semibold">Certify source</button>}
                           <button type="button" onClick={() => {setSourceAction({id:item.id,action:"archive"});setSourceReason("");setSourceConfirmed(false);}}
                             className="rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-800">Archive</button>

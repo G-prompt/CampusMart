@@ -36,7 +36,7 @@ import {
  *
  * institutional_email
  *
- * Other columns are rejected instead of silently imported.
+ * Strict mode rejects extras. Flexible imports project only recognised fields.
  * This helps enforce data minimisation.
  */
 export const REQUIRED_ROSTER_HEADERS = [
@@ -633,7 +633,7 @@ export function isValidInstitutionalEmail(
  */
 function parseCsv(
   csvText:
-    string
+    string, delimiter = ","
 ): ParsedCsv {
   const rows:
     string[][] =
@@ -687,7 +687,7 @@ function parseCsv(
     if (
       !insideQuotes &&
       character ===
-        ","
+        delimiter
     ) {
       row.push(
         field
@@ -820,8 +820,36 @@ const HEADER_ALIASES: Record<string,string> = {
   surname:"last_name", last_name:"last_name", lastname:"last_name", family_name:"last_name",
   status:"student_status", enrollment_status:"student_status", enrolment_status:"student_status",
   current_status:"student_status", active_status:"student_status",
-  student_email:"institutional_email", school_email:"institutional_email", email_address:"institutional_email",
+  student_email:"institutional_email", school_email:"institutional_email",
+  university_email:"institutional_email", institutional_email_address:"institutional_email",
+  names:"full_name", student_full_name:"full_name", name_of_student:"full_name",
+  full_name_of_student:"full_name", students_name:"full_name", full_name_s:"full_name",
+  other_name:"middle_name", given_names:"first_name", sur_name:"last_name",
+  registration_no:"matric_number", reg_no:"matric_number", student_no:"matric_number",
 };
+
+// Only map known labels. Never infer identity fields from sample cell values.
+const flexibleLabels = new Map<string,string>();
+const headerKey = (label: string) => normalizeRosterHeader(label)
+  .replace(/[\s_./()#:'’‐-―*-]+/gu, "");
+for (const key of ALLOWED_ROSTER_HEADERS) flexibleLabels.set(headerKey(key), key);
+for (const [key, field] of Object.entries(HEADER_ALIASES)) flexibleLabels.set(headerKey(key), field);
+for (const prefix of ["mat", "matric", "matirc", "matriculation", "matriculaton"]) {
+  for (const suffix of ["no", "num", "number", "id"]) {
+    flexibleLabels.set(prefix + suffix, "matric_number");
+  }
+}
+for (const label of ["matric", "matirc", "matriculation"]) flexibleLabels.set(label, "matric_number");
+
+// Excel and Sheets exports sometimes use a semicolon or tab separator.
+function rosterDelimiter(text: string) {
+  let quoted = false;
+  for (const ch of text) {
+    if (ch === '"') quoted = !quoted;
+    if (!quoted && [",", ";", "\t"].includes(ch)) return ch;
+  }
+  return ",";
+}
 
 export function parseUniversityRosterCsv(
   csvText: string,
@@ -881,9 +909,7 @@ export function parseUniversityRosterCsv(
   }
 
   const parsed =
-    parseCsv(
-      csvText
-    );
+    parseCsv(csvText, options.flexibleHeaders ? rosterDelimiter(csvText) : ",");
 
   if (
     parsed.error
@@ -938,10 +964,13 @@ export function parseUniversityRosterCsv(
     };
   }
 
-  const headers = rawHeaders.map((header) => {
-    const clean = normalizeRosterHeader(header);
-    return options.flexibleHeaders ? (HEADER_ALIASES[clean] || clean) : clean;
-  });
+  const columns = rawHeaders.map((label, index) => ({
+    field: options.flexibleHeaders
+      ? flexibleLabels.get(headerKey(label)) || ""
+      : normalizeRosterHeader(label),
+    index,
+  })).filter(column => !options.flexibleHeaders || column.field);
+  const headers = columns.map(column => column.field);
 
   const fileErrors:
     UniversityRosterFileError[] =
@@ -1009,9 +1038,6 @@ export function parseUniversityRosterCsv(
        !(seenHeaders.has("first_name") && seenHeaders.has("last_name"))) {
       fileErrors.push({code:"MISSING_REQUIRED_HEADER",message:"Use a full_name column or first_name plus last_name."});
     }
-    if (!seenHeaders.has("student_status") && !options.currentStudentsOnly) {
-      fileErrors.push({code:"MISSING_REQUIRED_HEADER",message:"No student status column. Tick 'Official current students only' if the university has confirmed this roster contains only current students."});
-    }
   }
   for (const requiredHeader of requiredHeaders) {
     if (
@@ -1077,17 +1103,7 @@ export function parseUniversityRosterCsv(
       number
     >();
 
-  headers.forEach(
-    (
-      header,
-      index
-    ) => {
-      headerIndex.set(
-        header,
-        index
-      );
-    }
-  );
+  for (const { field, index } of columns) headerIndex.set(field, index);
 
   const matricIndex =
     headerIndex.get(
@@ -1137,10 +1153,13 @@ export function parseUniversityRosterCsv(
     const sourceRowNumber =
       index + 2;
 
-    if (
-      row.length !==
-      headers.length
-    ) {
+    // Ignore omitted trailing extras, never shift data to fill missing cells.
+    if (options.flexibleHeaders) {
+      while (row.length > rawHeaders.length && !row[row.length - 1].trim()) row.pop();
+    }
+    const shortExtras = options.flexibleHeaders && row.length < rawHeaders.length &&
+      columns.every(column => column.index < row.length);
+    if (row.length !== rawHeaders.length && !shortExtras) {
       rejectedRows.push({
         sourceRowNumber,
 
@@ -1148,7 +1167,7 @@ export function parseUniversityRosterCsv(
           "COLUMN_COUNT_MISMATCH",
 
         message:
-          `Row ${sourceRowNumber} contains ${row.length} columns but the header contains ${headers.length}.`,
+          `Row ${sourceRowNumber} contains ${row.length} columns but the header contains ${rawHeaders.length}.`,
       });
 
       continue;
@@ -1279,7 +1298,8 @@ export function parseUniversityRosterCsv(
       continue;
     }
 
-    const studentStatus =
+    const unverified = options.flexibleHeaders && statusIndex === undefined && !options.currentStudentsOnly;
+    const studentStatus = unverified ? "unverified" :
       (
         (statusIndex !== undefined ? row[statusIndex] : null) ||
         (statusIndex === undefined && options.currentStudentsOnly ? "active" : "")
@@ -1308,7 +1328,7 @@ export function parseUniversityRosterCsv(
       continue;
     }
 
-    const interpretedStatus =
+    const interpretedStatus = unverified ? { valid: true, isActiveStudent: false } :
       interpretRosterStudentStatus(
         studentStatus
       );
