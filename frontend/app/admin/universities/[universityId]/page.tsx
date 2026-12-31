@@ -1266,7 +1266,7 @@ onClick={()=>{setActiveTab(value);requestAnimationFrame(()=>document.getElementB
                 saveUniversity
               }
             >
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+              <div className={activeTab==="roster"?"min-w-0":"grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"}>
                 <div className="space-y-4">
                   {activeTab === "overview" && (
                     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -1808,7 +1808,7 @@ Manual review lets staff check student documents. For automatic checks, first ce
                    * to maintain.
                    */}
                   {activeTab === "roster" && (
-                  <UniversityRosterPanel
+                  <UniversityRosterPanel key={university.id}
                     universityId={university.id}
                     onCertificationChanged={() => {
                       void refreshRosterCertification();
@@ -1921,13 +1921,7 @@ Use a made-up example. Students may see this hint.
                   )}
                 </div>
 
-                <div className="space-y-4">
-                  {activeTab === "roster" && (
-                    <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-4 text-sm text-cyan-900">
-                      <p className="font-bold">Roster imports save separately</p>
-                      <p className="mt-1 text-xs leading-5">Upload and review roster data here. Importing a roster does not activate automatic identity verification.</p>
-                    </div>
-                  )}
+                <div className={activeTab==="roster"?"hidden":"space-y-4"}>
                   {activeTab === "overview" && (
                   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">

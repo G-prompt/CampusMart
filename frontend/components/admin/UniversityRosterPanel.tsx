@@ -1,4 +1,6 @@
 "use client";
+import RosterReviewPanel,{ downloadIssues } from "./RosterReviewPanel";
+import {reviewRoster,type Review,type Correction} from "./rosterReview";
 import { useCampusMartConfirm } from "@/components/common/CampusMartConfirm";
 
 
@@ -665,6 +667,15 @@ export default function UniversityRosterPanel({
     loadRosterData,
   ]);
 
+  const [review,setReview]=useState<Review|null>(null);
+  const [held,setHeld]=useState<Review|null>(null);
+  const [prepared,setPrepared]=useState<File|null>(null);
+  const [editing,setEditing]=useState(false);
+  const corrections=useRef<Record<number,Correction>>({});
+  const resetReview=()=>{
+    setReview(null);setEditing(false);setPrepared(null);setPreview(null);
+    corrections.current={};
+  };
   const canImport =
     useMemo(
       () => {
@@ -688,6 +699,7 @@ export default function UniversityRosterPanel({
 
   const clearSelection =
     () => {
+      resetReview();setCurrentStudentsOnly(false);
       setSelectedFile(
         null
       );
@@ -729,7 +741,7 @@ export default function UniversityRosterPanel({
         null
       );
 
-      setCurrentStudentsOnly(false);
+      resetReview();setCurrentStudentsOnly(false);
       if (!file) {
         setSelectedFile(
           null
@@ -793,7 +805,7 @@ export default function UniversityRosterPanel({
   const [currentStudentsOnly, setCurrentStudentsOnly] = useState(false);
 
   const previewRoster =
-    async () => {
+    async (edits=corrections.current) => {
       if (
         !selectedFile
       ) {
@@ -824,13 +836,15 @@ export default function UniversityRosterPanel({
       );
 
       try {
-        const formData =
-          new FormData();
-
-        formData.append(
-          "file",
-          selectedFile
-        );
+        setPreview(null);setPrepared(null);
+        const next=reviewRoster(await selectedFile.text(),currentStudentsOnly,edits);
+        corrections.current=edits;
+        setReview(next);
+        if(!next.ready)return;
+        const clean=new File([next.csv],selectedFile.name,{type:"text/csv"});
+        if(clean.size>10*1024*1024)throw Error("Split this roster into smaller files. The prepared CSV exceeds 10 MB.");
+        const formData=new FormData();
+        formData.append("file",clean);
         formData.append("currentStudentsOnly", currentStudentsOnly ? "true" : "false");
 
         const response =
@@ -878,22 +892,10 @@ export default function UniversityRosterPanel({
           );
         }
 
-        setPreview(
-          data.preview as
-            RosterPreview
-        );
-
-        if (
-          data.preview.valid
-        ) {
-          setNotice(
-            "Roster passed validation. Review the counts and import metadata before activating it."
-          );
-        } else {
-          setNotice(
-            ""
-          );
-        }
+        if(!data.preview.valid || data.preview.acceptedRecordCount!==next.ready || data.preview.activeRecordCount!==next.active || data.preview.rejectedRowCount!==0)
+          throw Error("The server could not confirm the prepared rows. Check the roster and preview again.");
+        setPrepared(clean);
+        setPreview(data.preview as RosterPreview);
       } catch (
         requestError
       ) {
@@ -928,7 +930,7 @@ export default function UniversityRosterPanel({
       }
 
       if (
-        !preview?.valid
+        !preview?.valid || !prepared || !review || editing || previewing
       ) {
         setError(
           "Preview the roster and resolve all validation errors before importing."
@@ -998,7 +1000,7 @@ export default function UniversityRosterPanel({
         }
       }
 
-      const confirmation = "Import and activate this independent roster source? Existing active CSVs will be preserved. This upload alone does not authorise automatic student verification.";
+      const confirmation = `Import ${review.ready} of ${review.total} rows? ${review.issues.length} held for review will be excluded. Existing sources stay in place. Automatic verification requires separate certification.`;
 
       if (
         !await campusMartConfirm({ title: "Confirm action", description: confirmation, danger: false })
@@ -1031,7 +1033,7 @@ export default function UniversityRosterPanel({
 
         formData.append(
           "file",
-          selectedFile
+          prepared
         );
         formData.append("currentStudentsOnly", currentStudentsOnly ? "true" : "false");
 
@@ -1116,11 +1118,9 @@ export default function UniversityRosterPanel({
           );
         }
 
-        setNotice(
-          data.message ||
-            "University roster imported successfully."
-        );
-
+        setNotice(`Imported ${review.ready} rows. ${review.issues.length} excluded. Existing sources preserved.`);
+        setHeld(review.issues.length?review:null);
+        resetReview();setCurrentStudentsOnly(false);
         setSelectedFile(
           null
         );
@@ -1200,41 +1200,15 @@ export default function UniversityRosterPanel({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div>
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-          University data source
-        </p>
-
-        <h2 className="mt-2 text-xl font-bold text-slate-950">
-          Student roster import
-        </h2>
-        <div className="my-5 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-950">
-          <strong>Multiple roster sources.</strong> Each CSV stays active independently until archived.
-          Use the source list below to certify a genuine institution, faculty or departmental register.
-          A certified departmental source only confirms identities actually present in that source.
-          Disagreements between trusted sources require manual investigation.
-        </div>
-
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-500">
-          Import a private university-supplied CSV for
-          automated student verification. CampusMart
-          validates the entire roster before activation
-          and does not expose individual roster records
-          through this Admin page.
-        </p>
-      </div>
-
-      <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4">
-        <p className="text-sm font-bold text-amber-950">
-          Imported CSVs require separate source certification
-        </p>
-
-        <p className="mt-1 text-sm leading-6 text-amber-800">
-          Uploading a CSV preserves existing sources. Only specifically approved, current rosters are used automatically. Any conflicting student details stop automatic approval.
-        </p>
-      </div>
-
+    <section className="min-w-0 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-xl font-extrabold text-[#331524]">Student rosters</h2>
+        <p className="mt-1 text-sm text-stone-600">Review entries, fix mistakes or import only the ready rows.</p></div>
+        <span className="rounded-full bg-[#f6edf1] px-3 py-1.5 text-xs font-bold text-[#601e38]">{history.filter(h=>h.status==="active").length} active sources</span>
+      </header>
+      {held && <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-stone-600">Last import · {held.issues.length} excluded. Save them before leaving.
+      <button className="font-bold underline" type="button" onClick={()=>downloadIssues(held)}>Download rejected CSV</button>
+      <button type="button" onClick={()=>setHeld(null)}>Dismiss</button></div>}
       {error ? (
         <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold leading-6 text-red-700">
           {error}
@@ -1257,442 +1231,31 @@ export default function UniversityRosterPanel({
         </div>
       ) : (
         <>
-          <div className="mt-6 rounded-xl border border-slate-200 p-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
-                  Current source
-                </p>
-
-                <h3 className="mt-2 text-lg font-bold text-slate-950">
-                  Most recent active source ({history.filter(item => item.status === "active").length} active)
-                </h3>
+          <div className="mt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#bc98a8] bg-[#fcf8fa] p-4">
+              <div className="min-w-0 flex-1">
+                <h3 className="break-all text-sm font-bold text-[#521831]">{selectedFile?selectedFile.name:"Choose a student CSV"}</h3>
+                <p className="mt-1 text-xs leading-5 text-stone-600">{selectedFile?formatFileSize(selectedFile.size):"Include a matric number and full name or separate names. Extra columns are ignored. Up to 10 MB."}</p>
               </div>
-
-              {activeRoster ? (
-                <span
-                  className={`rounded-full border px-3 py-1.5 text-xs font-bold ${statusClasses(
-                    activeRoster.status
-                  )}`}
-                >
-                  {statusLabel(
-                    activeRoster.status
-                  )}
-                </span>
-              ) : null}
+              <input hidden ref={fileInputRef} type="file" accept=".csv,text/csv" onChange={e=>chooseFile(e.target.files?.[0]??null)}/>
+              {selectedFile?<div className="flex flex-wrap gap-2">
+                <button type="button" disabled={previewing||importing} className="rounded-lg border bg-white px-3 py-2 text-xs font-semibold" onClick={clearSelection}>Clear</button>
+                <button type="button" disabled={previewing||importing||editing} onClick={()=>void previewRoster()} className="rounded-lg bg-[#601e38] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{previewing?"Checking…":review?"Recheck":"Preview roster"}</button>
+              </div>:<button type="button" className="rounded-lg bg-[#601e38] px-4 py-2 text-sm font-bold text-white" onClick={()=>fileInputRef.current?.click()}>Choose CSV</button>}
             </div>
-
-            {activeRoster ? (
-              <div className="mt-5">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-xs font-semibold text-slate-500">
-                      Academic session
-                    </p>
-
-                    <p className="mt-1 font-bold text-slate-950">
-                      {
-                        activeRoster.academicSession
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-slate-50 p-4">
-                    <p className="text-xs font-semibold text-slate-500">
-                      Total records
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-slate-950">
-                      {
-                        activeRoster.recordCount
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-emerald-50 p-4">
-                    <p className="text-xs font-semibold text-emerald-700">
-                      Active students
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-emerald-900">
-                      {
-                        activeRoster.activeRecordCount
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl bg-slate-100 p-4">
-                    <p className="text-xs font-semibold text-slate-600">
-                      Inactive or unverified
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-slate-900">
-                      {
-                        activeRoster.inactiveRecordCount
-                      }
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                      Issuer
-                    </p>
-
-                    <p className="mt-1 font-semibold text-slate-800">
-                      {
-                        activeRoster.sourceIssuer
-                      }
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                      File
-                    </p>
-
-                    <p className="mt-1 break-all font-semibold text-slate-800">
-                      {
-                        activeRoster.originalFileName
-                      }
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                      Valid from
-                    </p>
-
-                    <p className="mt-1 font-semibold text-slate-800">
-                      {formatDate(
-                        activeRoster.validFrom
-                      )}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
-                      Expires
-                    </p>
-
-                    <p className="mt-1 font-semibold text-slate-800">
-                      {formatDate(
-                        activeRoster.expiresAt
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-                No active roster sources are currently available.
-              </div>
-            )}
-          </div>
-
-          <div className="mt-6 rounded-xl border border-slate-200 p-5">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
-                New import
-              </p>
-
-              <h3 className="mt-2 text-lg font-bold text-slate-950">
-                Upload roster CSV
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                Upload a comma, semicolon or tab-separated CSV. Use Matric Number, Mat_no or Matric No.
-                Name or Full Name can hold two or more names. Separate first and last names also work.
-                Blank headings, phone numbers, personal email columns and other unrelated fields are ignored.
-                Label university email addresses institutional_email.
-              </p>
-            </div>
-
-            <div className="mt-5">
-              <input
-                ref={
-                  fileInputRef
-                }
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(
-                  event
-                ) =>
-                  chooseFile(
-                    event.target
-                      .files?.[0] ??
-                      null
-                  )
-                }
-                className="block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-700 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-4 file:py-2 file:text-sm file:font-bold file:text-white"
-              />
-            </div>
-
-            {selectedFile ? (
-              <div className="mt-4 flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="break-all text-sm font-bold text-slate-900">
-                    {
-                      selectedFile.name
-                    }
-                  </p>
-
-                  <p className="mt-1 text-xs text-slate-500">
-                    {formatFileSize(
-                      selectedFile.size
-                    )}
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={
-                      previewing ||
-                      importing
-                    }
-                    onClick={
-                      clearSelection
-                    }
-                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 disabled:opacity-50"
-                  >
-                    Clear
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={
-                      previewing ||
-                      importing
-                    }
-                    onClick={() =>
-                      void previewRoster()
-                    }
-                    className="rounded-lg bg-slate-950 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-                  >
-                    {previewing
-                      ? "Validating..."
-                      : "Preview roster"}
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            <label className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-              <input type="checkbox" checked={currentStudentsOnly} onChange={event => {
-                setCurrentStudentsOnly(event.target.checked);
-                setPreview(null);
-              }} className="mt-0.5" />
-              <span><strong>Official current students only.</strong> Tick only if the university has confirmed this roster contains current students. Leave unchecked for waitlists. Without a status column, these entries stay unverified. Inactive/withdrawn status values are never overridden. This declaration is saved with the import.</span>
-            </label>
-
-            {preview ? (
-              <div className="mt-5">
-                <div
-                  className={`rounded-xl border p-4 ${
-                    preview.valid
-                      ? "border-emerald-200 bg-emerald-50"
-                      : "border-red-200 bg-red-50"
-                  }`}
-                >
-                  <p
-                    className={`font-bold ${
-                      preview.valid
-                        ? "text-emerald-900"
-                        : "text-red-900"
-                    }`}
-                  >
-                    {preview.valid
-                      ? "Roster passed validation"
-                      : "Roster cannot be imported yet"}
-                  </p>
-
-                  <p
-                    className={`mt-1 text-sm leading-6 ${
-                      preview.valid
-                        ? "text-emerald-700"
-                        : "text-red-700"
-                    }`}
-                  >
-                    {preview.valid
-                      ? "Every row passed CampusMart's roster validation."
-                      : "Correct the CSV and preview it again before importing."}
-                  </p>
-                </div>
-
-                {preview.headers.length > 0 && (
-                  <div className="mt-3 rounded-lg border p-3 text-xs">
-                    <strong>Detected fields</strong>
-                    <p className="mt-1">{preview.headers.map(field => field.replace(/_/g, " ")).join(" · ")}</p>
-                    {!preview.headers.includes("student_status") && !currentStudentsOnly && (
-                      <p className="mt-2 text-amber-900">No student status supplied. These records cannot automatically verify students.</p>
-                    )}
-                  </div>
-                )}
-                {preview.overlap && <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-lg bg-emerald-50 p-3 text-xs"><strong className="block text-lg text-emerald-900">{preview.overlap.newMatricNumbers}</strong> New matric numbers</div>
-                  <div className="rounded-lg bg-slate-100 p-3 text-xs"><strong className="block text-lg">{preview.overlap.alreadyInOtherSources}</strong> Already in active sources</div>
-                  <div className="rounded-lg bg-amber-50 p-3 text-xs"><strong className="block text-lg text-amber-900">{preview.overlap.conflicts}</strong> Conflicting records</div>
-                </div>}
-                <p className="mt-2 text-xs text-slate-500">Overlapping student records remain linked to both sources. Conflicts block automatic approval until investigated.</p>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <div className="rounded-xl border border-slate-200 p-4">
-                    <p className="text-xs text-slate-500">
-                      CSV rows
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-slate-950">
-                      {
-                        preview.totalDataRows
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 p-4">
-                    <p className="text-xs text-slate-500">
-                      Accepted
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-slate-950">
-                      {
-                        preview.acceptedRecordCount
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                    <p className="text-xs text-emerald-700">
-                      Active
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-emerald-900">
-                      {
-                        preview.activeRecordCount
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <p className="text-xs text-slate-500">
-                      Inactive or unverified
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-slate-900">
-                      {
-                        preview.inactiveRecordCount
-                      }
-                    </p>
-                  </div>
-
-                  <div
-                    className={`rounded-xl border p-4 ${
-                      preview.rejectedRowCount >
-                      0
-                        ? "border-red-200 bg-red-50"
-                        : "border-slate-200"
-                    }`}
-                  >
-                    <p className="text-xs text-slate-500">
-                      Rejected
-                    </p>
-
-                    <p className="mt-1 text-xl font-black text-slate-950">
-                      {
-                        preview.rejectedRowCount
-                      }
-                    </p>
-                  </div>
-                </div>
-
-                {preview.fileErrors.length >
-                0 ? (
-                  <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4">
-                    <p className="text-sm font-bold text-red-900">
-                      File problems
-                    </p>
-
-                    <div className="mt-3 space-y-2">
-                      {preview.fileErrors.map(
-                        (
-                          fileError,
-                          index
-                        ) => (
-                          <p
-                            key={`${fileError.code}-${index}`}
-                            className="text-sm leading-6 text-red-700"
-                          >
-                            {
-                              fileError.message
-                            }
-                          </p>
-                        )
-                      )}
-                    </div>
-                  </div>
-                ) : null}
-
-                {preview.rejectedRows.length >
-                0 ? (
-                  <div className="mt-4 overflow-hidden rounded-xl border border-red-200">
-                    <div className="border-b border-red-200 bg-red-50 px-4 py-3">
-                      <p className="text-sm font-bold text-red-900">
-                        Rejected rows
-                      </p>
-                    </div>
-
-                    <div className="max-h-72 overflow-y-auto">
-                      {preview.rejectedRows.map(
-                        (
-                          row,
-                          index
-                        ) => (
-                          <div
-                            key={`${row.sourceRowNumber}-${row.code}-${index}`}
-                            className="border-b border-slate-100 px-4 py-3 last:border-b-0"
-                          >
-                            <p className="text-sm font-bold text-slate-900">
-                              Row{" "}
-                              {
-                                row.sourceRowNumber
-                              }
-                              {" · "}
-                              {
-                                row.code
-                              }
-                            </p>
-
-                            <p className="mt-1 text-sm leading-6 text-slate-600">
-                              {
-                                row.message
-                              }
-                            </p>
-                          </div>
-                        )
-                      )}
-                    </div>
-
-                    {preview.rejectedRowsTruncated ? (
-                      <div className="border-t border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
-                        Only the first 100 rejected rows
-                        are shown.
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
+            {selectedFile&&<label className="mt-3 flex cursor-pointer items-start gap-2 text-xs leading-5 text-stone-600">
+              <input className="mt-1 accent-[#601e38]" type="checkbox" checked={currentStudentsOnly} disabled={previewing||importing||editing} onChange={e=>{setCurrentStudentsOnly(e.target.checked);setPreview(null);setPrepared(null);setReview(null)}}/>
+              <span><strong>Official current students only.</strong> Select only with university confirmation. Leave unchecked for waitlists.</span>
+            </label>}
+            {review&&<RosterReviewPanel review={review} busy={previewing||importing} official={currentStudentsOnly} onEdit={setEditing} confirmed={!!preview?.valid} overlap={preview?.overlap} save={(n,v)=>void previewRoster({...corrections.current,[n]:v})}/>}
             {preview?.valid ? (
               <div className="mt-6 border-t border-slate-200 pt-6">
                 <p className="text-sm font-bold text-slate-950">
-                  Import metadata
+                  Source details
                 </p>
 
                 <p className="mt-1 text-sm leading-6 text-slate-500">
-                  Record who supplied this roster and how
-                  long CampusMart should consider it
-                  current.
+                  Session and issuer are required. Automatic verification requires separate certification.
                 </p>
 
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -1839,17 +1402,17 @@ export default function UniversityRosterPanel({
                 <button
                   type="button"
                   disabled={
-                    !canImport ||
+                    !canImport || editing || previewing || !prepared ||
                     importing
                   }
                   onClick={() =>
                     void importRoster()
                   }
-                  className="mt-5 w-full rounded-xl bg-slate-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="mt-5 w-full rounded-xl bg-[#601e38] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#48162a] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {importing
                     ? "Importing roster..."
-                    : "Import and add roster source"}
+                    : `Import ${preview.acceptedRecordCount} valid records`}
                 </button>
               </div>
             ) : null}
