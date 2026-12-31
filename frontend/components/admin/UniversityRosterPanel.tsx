@@ -344,7 +344,7 @@ function statusLabel(
 ) {
   switch (status) {
     case "active":
-      return "Active";
+      return "Imported";
 
     case "archived":
       return "Archived";
@@ -1204,7 +1204,7 @@ export default function UniversityRosterPanel({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-extrabold text-[#331524]">Student rosters</h2>
         <p className="mt-1 text-sm text-stone-600">Review entries, fix mistakes or import only the ready rows.</p></div>
-        <span className="rounded-full bg-[#f6edf1] px-3 py-1.5 text-xs font-bold text-[#601e38]">{history.filter(h=>h.status==="active").length} active sources</span>
+        <span className="rounded-full bg-[#f6edf1] px-3 py-1.5 text-xs font-bold text-[#601e38]">{history.filter(h=>h.status==="active").length} active {history.filter(h=>h.status==='active').length===1?'source':'sources'}</span>
       </header>
       {held && <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-stone-600">Last import · {held.issues.length} excluded. Save them before leaving.
       <button className="font-bold underline" type="button" onClick={()=>downloadIssues(held)}>Download rejected CSV</button>
@@ -1543,12 +1543,14 @@ export default function UniversityRosterPanel({
                           ) : <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">Not certified</span>}
                         </div>
                         {item.status === "active" && <div className="flex gap-2">
-                          {item.activeRecordCount > 0 && !item.trustedForAutomatedVerification && <button type="button" onClick={() => {setSourceAction({id:item.id,action:"certify"});setSourceReason("");setSourceConfirmed(false);}}
+                          {item.activeRecordCount > 0 && (!item.validFrom||Date.parse(item.validFrom)<=Date.now()) && (!item.expiresAt||Date.parse(item.expiresAt)>Date.now()) && !item.trustedForAutomatedVerification && <button type="button" onClick={() => {setSourceAction({id:item.id,action:"certify"});setSourceReason("");setSourceConfirmed(false);}}
                             className="rounded-lg border border-slate-300 px-3 py-2 font-semibold">Certify source</button>}
                           <button type="button" onClick={() => {setSourceAction({id:item.id,action:"archive"});setSourceReason("");setSourceConfirmed(false);}}
                             className="rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-800">Archive</button>
                         </div>}
                       </div>
+                      {item.status==="active"&&item.activeRecordCount===0&&<p className="mt-3 rounded-lg bg-stone-50 p-3 text-xs leading-5 text-stone-700">This list has no confirmed current students. Use manual review for waitlists. Automatic checks require an official current-student register.</p>}
+                      {item.status==="active"&&item.activeRecordCount>0&&((item.validFrom&&Date.parse(item.validFrom)>Date.now())||(item.expiresAt&&Date.parse(item.expiresAt)<=Date.now()))&&<p className="mt-3 text-xs text-amber-900">Outside the valid dates for automatic checks.</p>}
                       {sourceAction?.id === item.id && <div className="mt-3 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
                         <div className="font-bold">{sourceAction.action === "archive" ? "Archive this source" : "Approve trusted student register"}</div>
                         {sourceAction.action === "certify" && <>
@@ -1557,7 +1559,7 @@ export default function UniversityRosterPanel({
                             <option value="department">Department</option><option value="faculty">Faculty</option><option value="institution">Whole institution</option>
                           </select>
                           {sourceScope !== "institution" && <input value={sourceUnit} onChange={e => setSourceUnit(e.target.value)} placeholder="Official department or faculty name" className="w-full rounded-lg border border-slate-300 bg-white p-2"/>}
-                          <p className="text-xs text-amber-900">Certification requires evidence of an official current-student source. Class attendance alone is not enough.</p>
+                          <p className="text-xs text-amber-900">Certifying this source immediately turns on automatic checks for covered students. Confirm only with evidence from the university. Waitlists and attendance lists do not qualify.</p>
                         </>}
                         <textarea value={sourceReason} onChange={e => setSourceReason(e.target.value)} rows={2} placeholder="Source authority, evidence, reason (minimum 20 characters)" className="w-full rounded-lg border border-slate-300 bg-white p-2"/>
                         <label className="flex items-start gap-2 text-xs"><input type="checkbox" checked={sourceConfirmed} onChange={e => setSourceConfirmed(e.target.checked)}/>

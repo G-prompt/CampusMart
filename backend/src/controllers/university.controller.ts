@@ -1377,14 +1377,20 @@ export const updateUniversity = async (
       verificationConfiguration = disabledVerificationConfiguration();
     }
 
+    const checkedAt = new Date();
     const trustedRosterReady = (await prisma.universityRosterImport.count({
       where: {
         universityId: existing.id,
         status: "active",
-        rosterScope: "institution",
+        rosterScope: {in: ["institution","faculty","department"]},
         trustedForAutomatedVerification: true,
+        activeRecordCount: {gt: 0},
+        AND: [
+          {OR: [{validFrom: null}, {validFrom: {lte: checkedAt}}]},
+          {OR: [{expiresAt: null}, {expiresAt: {gt: checkedAt}}]},
+        ],
       },
-    })) === 1;
+    })) > 0;
     const verificationError = validateVerificationConfiguration(
       studentVerificationEnabled,
       verificationConfiguration,

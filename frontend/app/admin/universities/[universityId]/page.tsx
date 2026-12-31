@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -491,34 +492,38 @@ export default function AdminUniversityPage() {
   // Manage one university function at a time, without losing unsaved form state.
   const [activeTab, setActiveTab] =
     useState<"overview" | "details" | "verification" | "roster" | "matric">("overview");
-  useEffect(()=>{if(new URLSearchParams(location.search).get("tab")==="verification")setActiveTab("verification")},[])
-
-  // An active, certified source may have institution, faculty, or department scope.
-  // All scopes are subject to server-side matric/name/status checks.
-  const [rosterCertified, setRosterCertified] = useState(false);
-
-  const refreshRosterCertification = useCallback(async () => {
-    if (!universityId) return;
-    try {
-      const token = sessionStorage.getItem(ADMIN_TOKEN_KEY);
-      if (!token) { setRosterCertified(false); return; }
-      const response = await fetch(
-        `${API_URL}/api/admin/universities/${universityId}/rosters/active`,
-        { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
-      );
-      if (!response.ok) { setRosterCertified(false); return; }
-      const data = await response.json();
-      setRosterCertified(Boolean(
-        data?.success &&
-        Array.isArray(data?.activeRosters) &&
-        data.activeRosters.some((source: {status:string;trustedForAutomatedVerification:boolean}) =>
-          source.status === "active" && source.trustedForAutomatedVerification === true)
-      ));
-    } catch {
-      // Fail closed if we cannot confirm trust on the server.
-      setRosterCertified(false);
-    }
-  }, [universityId]);
+  useEffect(()=>{
+    const tab=new URLSearchParams(location.search).get("tab");
+    if(tab==="verification"||tab==="roster"||tab==="details"||tab==="matric")setActiveTab(tab);
+  },[]);
+  type Source={status:string;trustedForAutomatedVerification:boolean;rosterScope:string;activeRecordCount:number;recordCount:number;validFrom?:string|null;expiresAt?:string|null};
+  const [sources,setSources]=useState<Source[]|null>(null);
+  const requestId=useRef(0);
+  const [sourceError,setSourceError]=useState(false);
+  const refreshRosterCertification=useCallback(async()=>{
+    const seq=++requestId.current;
+    setSources(null);setSourceError(false);
+    try{
+      const token=sessionStorage.getItem(ADMIN_TOKEN_KEY);
+      if(!token||!universityId)throw Error();
+      const response=await fetch(`${API_URL}/api/admin/universities/${universityId}/rosters/active`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok||!data?.success||!Array.isArray(data.activeRosters))throw Error();
+      if(seq===requestId.current)setSources(data.activeRosters.filter((r:Source)=>r.status==="active"));
+    }catch{if(seq===requestId.current)setSourceError(true)}
+  },[universityId]);
+  const registers=sources??[];
+  const students=registers.reduce((n,r)=>n+r.recordCount,0);
+  const current=registers.filter(r=>r.activeRecordCount>0&&(!r.validFrom||Date.parse(r.validFrom)<=Date.now())&&(!r.expiresAt||Date.parse(r.expiresAt)>Date.now()));
+  const trusted=current.filter(r=>r.trustedForAutomatedVerification===true&&["institution","department","faculty"].includes(r.rosterScope));
+  const rosterCertified=trusted.length>0;
+  const explanation=sourceError?"Couldn’t check your roster. Retry to check availability."
+    :!sources?"Checking roster eligibility…"
+    :!registers.length?"Upload an official current-student register, then certify the source."
+    :!registers.some(r=>r.activeRecordCount>0)?"No confirmed current students. Use manual review for waitlists. For automatic checks, upload an official register of current students."
+    :!current.length?"The registers with current students are outside their validity dates."
+    :!rosterCertified?"A Super Admin must certify a current university register in Roster before automatic matching can start."
+    :`${trusted.length} certified ${trusted.length===1?"source is":"sources are"} available. Only students covered by a certified register can match.`;
 
   const loadUniversity =
     useCallback(
@@ -684,6 +689,33 @@ export default function AdminUniversityPage() {
         initialForm,
       ]
     );
+
+  useEffect(()=>{
+    if(!hasChanges)return;
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=""};
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[hasChanges]);
+  const navigateTab=async (tab:typeof activeTab|"back")=>{
+    if(saving||tab===activeTab)return;
+    if(hasChanges&&(tab==="back"||tab==="roster"||activeTab==="verification"||tab==="verification")){
+      if(!await campusMartConfirm({title:"Discard unsaved settings?",description:"Stay here to save first, or discard your edits to continue.",confirmLabel:"Discard changes",danger:true}))return;
+      resetChanges();
+    }
+    if(tab==="back"){router.push("/admin/universities");return}
+    setSuccessMessage("");setError("");setActiveTab(tab);
+    const locationUrl=new URL(window.location.href);
+    locationUrl.searchParams.set("tab",tab);
+    window.history.replaceState(null,"",locationUrl);
+    requestAnimationFrame(()=>document.getElementById("admin-page-scroll")?.scrollTo(0,0));
+  };
+  useEffect(()=>{if(activeTab==="verification")void refreshRosterCertification()},[activeTab,refreshRosterCertification]);
+  const method=(v:UniversityForm|null)=>!v?.studentVerificationEnabled?"off":v.primaryVerificationSource==="roster_import"?"roster":v.manualReviewEnabled?"manual":"unsupported";
+  const mode=method(form);
+  const selectMethod=(next:"off"|"manual"|"roster")=>{
+    setError("");setSuccessMessage("");
+    setForm(v=>v?{...v,studentVerificationEnabled:next!=="off",manualReviewEnabled:next==="manual"||(next==="roster"&&v.manualReviewEnabled),primaryVerificationSource:next==="roster"?"roster_import":"none",fallbackVerificationSource:"none"}:v);
+  };
 
   const automatedSourceSelected =
     Boolean(
@@ -1078,11 +1110,7 @@ matricPattern: matricPattern||null, matricFormatHint:matricFormatHint||null,
       <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
         <button
           type="button"
-          onClick={() =>
-            router.push(
-              "/admin/universities"
-            )
-          }
+          onClick={()=>void navigateTab("back")}
           className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-slate-600 transition hover:text-slate-950"
         >
           <span aria-hidden="true">
@@ -1194,13 +1222,13 @@ matricPattern: matricPattern||null, matricFormatHint:matricFormatHint||null,
 
                 <span
                   className={`rounded-full border px-3 py-1.5 text-xs font-bold ${
-                    form.studentVerificationEnabled
+                    university.studentVerificationEnabled
                       ? "border-blue-200 bg-blue-50 text-blue-700"
                       : "border-slate-200 bg-slate-100 text-slate-600"
                   }`}
                 >
                   Verification{" "}
-                  {form.studentVerificationEnabled
+                  {university.studentVerificationEnabled
                     ? "on"
                     : "off"}
                 </span>
@@ -1235,7 +1263,7 @@ matricPattern: matricPattern||null, matricFormatHint:matricFormatHint||null,
                   key={value}
                   type="button"
                   aria-current={activeTab === value ? "page" : undefined}
-onClick={()=>{setActiveTab(value);requestAnimationFrame(()=>document.getElementById("admin-page-scroll")?.scrollTo(0,0))}}
+disabled={saving} onClick={()=>void navigateTab(value)}
                   className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold transition-colors sm:text-sm ${
                     activeTab === value
                       ? "bg-slate-950 text-white"
@@ -1253,7 +1281,7 @@ onClick={()=>{setActiveTab(value);requestAnimationFrame(()=>document.getElementB
               </div>
             ) : null}
 
-            {successMessage ? (
+            {successMessage && activeTab!=="verification" ? (
               <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold leading-6 text-emerald-700">
                 {
                   successMessage
@@ -1266,7 +1294,7 @@ onClick={()=>{setActiveTab(value);requestAnimationFrame(()=>document.getElementB
                 saveUniversity
               }
             >
-              <div className={activeTab==="roster"?"min-w-0":"grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"}>
+              <div className={(activeTab==="roster"||activeTab==="verification")?"min-w-0":"grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"}>
                 <div className="space-y-4">
                   {activeTab === "overview" && (
                     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -1479,322 +1507,42 @@ onClick={()=>{setActiveTab(value);requestAnimationFrame(()=>document.getElementB
                   </section>
                   )}
 
-                  {activeTab === "verification" && (
-                  <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
-                          Identity
-                          verification
-                        </p>
-
-                        <h2 className="mt-2 text-xl font-bold text-slate-950">
-                          Student
-                          verification
-                          architecture
-                        </h2>
-
-                        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-Turn this on to let students submit documents for review. You can also set up checks against an approved student list.
-                        </p>
+                  {activeTab==="verification"&&(
+                    <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white text-[#341c28] shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 px-4 py-4 sm:px-5">
+                        <h2 className="text-lg font-extrabold">Student verification</h2>
+                        <span className="rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold">Saved · {method(initialForm)==="off"?"Off":method(initialForm)==="manual"?"Manual review":method(initialForm)==="roster"?"Roster matching":"Check settings"}</span>
                       </div>
-
-                      <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <div>
-                          <p className="text-sm font-bold text-slate-900">
-                            Student
-                            verification
-                          </p>
-
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Allow students
-                            from this
-                            university to
-                            verify
-                          </p>
-                        </div>
-
-                        <Toggle
-                          checked={
-                            form.studentVerificationEnabled
-                          }
-                          onChange={(
-                            checked
-                          ) =>
-                            setForm(
-                              (
-                                current
-                              ) => {
-                                if (
-                                  !current
-                                ) {
-                                  return current;
-                                }
-
-                                if (
-                                  !checked
-                                ) {
-                                  return {
-                                    ...current,
-
-                                    studentVerificationEnabled:
-                                      false,
-
-                                    primaryVerificationSource:
-                                      "none",
-
-                                    fallbackVerificationSource:
-                                      "none",
-
-                                    manualReviewEnabled:
-                                      false,
-                                  };
-                                }
-
-                                return {
-                                  ...current,
-manualReviewEnabled: current.primaryVerificationSource==="none" || current.manualReviewEnabled,
-                                  studentVerificationEnabled:
-                                    true,
-                                };
-                              }
-                            )
-                          }
-                          label="Student verification enabled"
-                        />
-                      </div>
-                    </div>
-
-                    {form.studentVerificationEnabled ? (
-                      <div className="mt-6 space-y-5">
-<details open={form.primaryVerificationSource!=="none"}><summary className="cursor-pointer font-bold mb-3">Automatic checks · {sourceLabel(form.primaryVerificationSource)}</summary>                        <div className="grid gap-5 lg:grid-cols-2">
-
-                          <label className="block text-sm font-semibold text-slate-700">
-                            Primary
-                            automated
-                            source
-
-                            <select
-                              value={
-                                form.primaryVerificationSource
-                              }
-                              onChange={(
-                                event
-                              ) => {
-                                const value =
-                                  event
-                                    .target
-                                    .value as
-                                    VerificationSource;
-
-                                setForm(
-                                  (
-                                    current
-                                  ) =>
-                                    current
-                                      ? {
-                                          ...current,
-
-                                          primaryVerificationSource:
-                                            value,
-
-                                          fallbackVerificationSource:
-                                            value ===
-                                            "none"
-                                              ? "none"
-                                              : current.fallbackVerificationSource,
-                                        }
-                                      : current
-                                );
-                              }}
-                              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-950"
-                            >
-                              {SOURCE_OPTIONS.map(
-                                (
-                                  option
-                                ) => (
-                                  <option
-                                    key={
-                                      option.value
-                                    }
-                                    value={
-                                      option.value
-                                    }
-                                    disabled={
-                                      !option.available &&
-                                      !(option.value === "roster_import" && rosterCertified) &&
-                                      form.primaryVerificationSource !==
-                                        option.value
-                                    }
-                                  >
-                                    {
-                                      option.label
-                                    }
-
-                                    {!option.available
-                                      ? option.value === "roster_import"
-                                        ? rosterCertified ? " — certified" : " — certification required"
-                                        : " — not connected"
-                                      : ""}
-                                  </option>
-                                )
-                              )}
-                            </select>
-
-                            <span className="mt-2 block text-xs leading-5 text-slate-500">
-                              Preferred
-                              source for
-                              automatic
-                              student
-                              identity
-                              checks.
-                            </span>
+                      <fieldset disabled={saving} className="min-w-0 p-4 sm:p-5">
+                        <legend className="sr-only">Choose a verification method</legend>
+                        <div className="grid gap-3 md:grid-cols-3">
+                        {([["off","Off","Pause new verification requests."],["manual","Manual review","Staff review each student’s documents."],["roster","Automatic checks","Match names and matric numbers against certified registers."]] as const).map(([key,title,help])=>{
+                          const blocked=key==="roster"&&!rosterCertified;
+                          return <label key={key} className={`rounded-xl border p-4 ${mode===key?"border-[#601e38] bg-[#fbf5f8] ring-1 ring-[#601e38]":"border-stone-200"} ${blocked?"cursor-not-allowed bg-stone-50":"cursor-pointer hover:border-[#96516b]"}`}>
+                            <span className="flex items-center gap-2 text-sm font-bold"><input type="radio" name="verificationMethod" value={key} disabled={blocked} checked={mode===key} onChange={()=>selectMethod(key)} className="accent-[#601e38]"/>{title}</span>
+                            <span className="mt-2 block text-xs leading-5 text-stone-600">{help}</span>
+                            {blocked&&<span className="mt-2 block text-xs font-semibold text-amber-800">Unavailable</span>}
                           </label>
-
-                          <label className="block text-sm font-semibold text-slate-700">
-                            Fallback
-                            automated
-                            source
-
-                            <select
-                              value={
-                                form.fallbackVerificationSource
-                              }
-                              disabled={
-                                form.primaryVerificationSource ===
-                                "none"
-                              }
-                              onChange={(
-                                event
-                              ) =>
-                                setForm(
-                                  (
-                                    current
-                                  ) =>
-                                    current
-                                      ? {
-                                          ...current,
-
-                                          fallbackVerificationSource:
-                                            event
-                                              .target
-                                              .value as
-                                              VerificationSource,
-                                        }
-                                      : current
-                                )
-                              }
-                              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-950 outline-none transition focus:border-slate-950 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
-                            >
-                              {SOURCE_OPTIONS.map(
-                                (
-                                  option
-                                ) => (
-                                  <option
-                                    key={
-                                      option.value
-                                    }
-                                    value={
-                                      option.value
-                                    }
-                                    disabled={
-                                      (
-                                        !option.available &&
-                                        !(option.value === "roster_import" && rosterCertified) &&
-                                        form.fallbackVerificationSource !==
-                                          option.value
-                                      ) ||
-                                      (
-                                        option.value !==
-                                          "none" &&
-                                        option.value ===
-                                          form.primaryVerificationSource
-                                      )
-                                    }
-                                  >
-                                    {
-                                      option.label
-                                    }
-
-                                    {!option.available
-                                      ? option.value === "roster_import"
-                                        ? rosterCertified ? " — certified" : " — certification required"
-                                        : " — not connected"
-                                      : ""}
-                                  </option>
-                                )
-                              )}
-                            </select>
-
-                            <span className="mt-2 block text-xs leading-5 text-slate-500">
-                              Used only
-                              when the
-                              primary
-                              source cannot
-                              provide a
-                              permitted
-                              result.
-                            </span>
-                          </label>
+                        })}
                         </div>
-</details>
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                            <div>
-                              <p className="text-sm font-bold text-amber-950">
-                                Manual
-                                review
-                              </p>
-
-                              <p className="mt-1 text-sm leading-6 text-amber-800">
-Staff can check evidence for new admissions, transfers and other cases.
-                              </p>
-                            </div>
-
-                            <Toggle
-                              checked={
-                                form.manualReviewEnabled
-                              }
-                              onChange={(
-                                checked
-                              ) =>
-                                setForm(
-                                  (
-                                    current
-                                  ) =>
-                                    current
-                                      ? {
-                                          ...current,
-
-                                          manualReviewEnabled:
-                                            checked,
-                                        }
-                                      : current
-                                )
-                              }
-                              label="Manual review enabled"
-                            />
+                        {mode==="roster"&&<label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={form.manualReviewEnabled} className="accent-[#601e38]" onChange={e=>{setSuccessMessage("");setError("");setForm({...form,manualReviewEnabled:e.target.checked})}}/>Allow manual review for eligible exceptions</label>}
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-stone-50 p-4">
+                          <div className="min-w-0 flex-1 basis-64">
+                            <h3 className="text-sm font-bold">{sources?`${students} imported ${students===1?"record":"records"} · ${trusted.length} eligible ${trusted.length===1?"source":"sources"}`:"Roster availability"}</h3>
+                            <p className="mt-1 text-xs leading-5 text-stone-600">{explanation}</p>
                           </div>
+                          {sourceError&&<button type="button" className="text-sm font-bold underline" onClick={()=>void refreshRosterCertification()}>Retry</button>}
+                          <button type="button" onClick={()=>void navigateTab("roster")} className="rounded-lg border bg-white px-3 py-2 text-xs font-bold text-[#601e38]">Manage rosters →</button>
                         </div>
-
-                        <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
-Manual review lets staff check student documents. For automatic checks, first certify a current student list under Roster.
+                      </fieldset>
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-4 py-3 sm:px-5">
+                        <span role="status" className={`text-sm font-semibold ${hasChanges?"text-amber-900":"text-stone-600"}`}>{saving?"Saving…":hasChanges?"Unsaved changes":successMessage?"Changes saved":"No pending changes"}</span>
+                        <div className="flex gap-2">
+                          {hasChanges&&<button type="button" disabled={saving} onClick={resetChanges} className="rounded-lg border px-3 py-2 text-sm">Discard</button>}
+                          <button type="submit" disabled={saving||!hasChanges||(mode==="roster"&&!rosterCertified)} className="rounded-lg bg-[#601e38] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving?"Saving…":"Save changes"}</button>
                         </div>
                       </div>
-                    ) : (
-                      <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-                        Student
-                        verification is
-                        disabled for
-                        this
-                        university. No
-                        verification
-                        source or
-                        Manual review
-                        path is active.
-                      </div>
-                    )}
-                  </section>
+                    </section>
                   )}
 
                   {/*
@@ -1921,7 +1669,7 @@ Use a made-up example. Students may see this hint.
                   )}
                 </div>
 
-                <div className={activeTab==="roster"?"hidden":"space-y-4"}>
+                <div className={(activeTab==="roster"||activeTab==="verification")?"hidden":"space-y-4"}>
                   {activeTab === "overview" && (
                   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                     <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-400">
@@ -2082,7 +1830,7 @@ Use a made-up example. Students may see this hint.
 
                     {automatedSourceSelected ? (
                       <p className="mt-3 text-xs font-semibold leading-5 text-violet-700">
-                        Only certified institution-wide roster sources can
+                        Only current, certified roster sources can
                         be used for automatic matching. University API and
                         database integrations are not connected.
                       </p>
