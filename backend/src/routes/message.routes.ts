@@ -1,7 +1,7 @@
 import { Router } from "express";
 
 import {
-  getMessagingConversation,
+  showTyping, getMessagingConversation,
   getMessagingInbox,
   getMessagingUnreadCount,
   markMessagingConversationDelivered,
@@ -16,6 +16,7 @@ import {
 
 const router =
   Router();
+router.post("/conversations/:conversationId/typing",requireAuth,showTyping);
 
 /*
  * =======================================================

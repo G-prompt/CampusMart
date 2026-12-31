@@ -1,4 +1,5 @@
 "use client";
+import {mix} from "@/lib/discovery";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "./AuthContext";
@@ -18,10 +19,8 @@ export function ProductGrid({ products }: { products: Product[] }) {
               p.sellerCampus?.trim().toLowerCase(),
     );
   return (
-    <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5">
-      {[...products]
-        .sort((a, b) => local(b) - local(a))
-        .slice(0, 8)
+    <div className="mt-7 grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 lg:gap-5">
+      {mix([...products].sort((a,b)=>local(b)-local(a))).slice(0,15)
         .map((product) => (
           <ProductCard key={product.id} product={product} compact={false} />
         ))}

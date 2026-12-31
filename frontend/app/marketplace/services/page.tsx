@@ -8,6 +8,9 @@ import {
 
 import Link from "next/link";
 
+import {useRef} from "react";
+import {useAuth} from "@/components/common/AuthContext";
+import {signal,catalogue,mix,guestOrder,observeCards} from "@/lib/discovery";
 import PageShell from "@/components/common/PageShell";
 import ProductCard from "@/components/common/ProductCard";
 
@@ -22,6 +25,8 @@ const API_URL =
   "http://localhost:5000";
 
 export default function Page() {
+ const {user}=useAuth()
+ const cards=useRef<HTMLElement>(null)
   const [products, setProducts] =
     useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] =
@@ -43,13 +48,7 @@ export default function Page() {
         setLoading(true);
         setError("");
 
-        const response = await fetch(
-          `${API_URL}/api/products`,
-          {
-            signal: controller.signal,
-            cache: "no-store",
-          }
-        );
+const response=await catalogue(API_URL+"/api/products",controller.signal,!!user?.id);
         const data = await response.json();
 
         if (!response.ok || !data.success) {
@@ -89,12 +88,14 @@ export default function Page() {
     void loadServices();
 
     return () => controller.abort();
-  }, [retry]);
+  }, [retry,user?.id]);
+useEffect(()=>{if(!search.trim())return;const t=setTimeout(()=>void signal("search",search.trim()),900);return ()=>clearTimeout(t)},[search])
+useEffect(()=>{if(selectedCategory!=="All services")void signal("category",selectedCategory)},[selectedCategory])
 
   const visibleServices = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return products.filter((product) => {
+    const filtered=products.filter((product) => {
       const matchesCategory =
         selectedCategory === "All services" ||
         product.category === selectedCategory;
@@ -106,7 +107,9 @@ export default function Page() {
 
       return matchesCategory && matchesSearch;
     });
-  }, [products, search, selectedCategory]);
+    return user?.id?mix(filtered):typeof window==="undefined"?filtered:guestOrder(filtered)
+  }, [products, search, selectedCategory,user?.id]);
+useEffect(()=>{if(cards.current&&!loading)return observeCards(cards.current)},[visibleServices,loading])
 
   return (
     <PageShell
@@ -172,8 +175,7 @@ export default function Page() {
         </section>
       ) : loading ? (
         <div
-          aria-label="Loading services"
-          className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+          aria-label="Loading services" className="mt-5 cm-three"
         >
           {Array.from({ length: 8 }, (_, index) => (
             <div
@@ -184,11 +186,10 @@ export default function Page() {
         </div>
       ) : visibleServices.length > 0 ? (
         <section
-          aria-label="Available services"
-          className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+          ref={cards} aria-label="Available services" className="mt-5 cm-three"
         >
           {visibleServices.map((service) => (
-            <ProductCard key={service.id} product={service} />
+            <div key={service.id} data-cm-id={service.id}><ProductCard product={service}/></div>
           ))}
         </section>
       ) : (

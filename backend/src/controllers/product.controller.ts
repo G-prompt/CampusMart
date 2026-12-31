@@ -280,6 +280,7 @@ export const getVendorProducts = async (
 /*
  * PUBLIC MARKETPLACE
  */
+import {discover} from "../services/discovery";
 export const getProducts = async (
   req: Request,
   res: Response
@@ -343,7 +344,9 @@ export const getProducts = async (
       success: true,
       universityId: universityId || null,
       campus: campus || null,
-      products: availableProducts.map(productResponse),
+      ...(req.method==="POST" && (req as AuthenticatedRequest).user
+ ? await discover((req as AuthenticatedRequest).user!.id,availableProducts.map(productResponse))
+ : {products:availableProducts.map(productResponse)}),
     });
   } catch (error) {
     console.error("Get products error:", error);

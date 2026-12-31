@@ -1,5 +1,6 @@
 "use client";
 
+import {signal} from "@/lib/discovery";
 import { Icon, Place } from "./ShopTools";
 import Image from "next/image";
 import Link from "next/link";
@@ -47,7 +48,7 @@ export default function ProductCard({
   function handleSave(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     event.stopPropagation();
-    const nowSaved = toggleSaved(product.id);
+    const nowSaved = toggleSaved(product.id);if(nowSaved)void signal("save",product.id);
     window.dispatchEvent(
       new CustomEvent("campusmart-toast", {
         detail: {
@@ -63,7 +64,7 @@ export default function ProductCard({
     event.preventDefault();
     event.stopPropagation();
     if (ownListing || isService || needsOptions) return;
-    addToCart(product, 1, {
+    void signal("cart",product.id);addToCart(product, 1, {
       selectedSize: sizes.length === 1 ? sizes[0] : undefined,
       selectedColor: colors.length === 1 ? colors[0] : undefined,
     });

@@ -31,6 +31,9 @@ import {
 const router =
   Router();
 
+import {activity} from "../services/discovery";
+router.post("/feed",requireAuth,getProducts);
+router.post("/activity",requireAuth,activity);
 router.get(
   "/",
   getProducts

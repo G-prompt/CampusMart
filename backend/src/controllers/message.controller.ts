@@ -1138,6 +1138,17 @@ export async function getMessagingUnreadCount(
  * =======================================================
  */
 
+const typingUntil=new Map<string,number>();
+export async function showTyping(req:AuthenticatedRequest,res:Response){
+ if(!req.user)return res.sendStatus(401)
+ try{
+ const {conversation,side}=await getConversationAccess(String(req.params.conversationId),req.user.id)
+ const now=Date.now()
+ for(const [key,expiry] of typingUntil)if(expiry<now)typingUntil.delete(key)
+ if(typingUntil.size<10000)typingUntil.set(conversation.id+":"+side,now+6500)
+ return res.json({success:true})
+ }catch{return res.sendStatus(403)}
+}
 export async function getMessagingConversation(
   req: AuthenticatedRequest,
   res: Response
@@ -1570,6 +1581,7 @@ export async function getMessagingConversation(
         true,
 
       conversation: {
+        typing:(typingUntil.get(conversation.id+":"+(side==="buyer"?"vendor":"buyer"))||0)>Date.now(),
         id:
           conversation.id,
 

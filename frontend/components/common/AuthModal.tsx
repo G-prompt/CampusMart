@@ -1277,6 +1277,7 @@ export default function AuthModal() {
               }
               className="!mt-6 inline-flex w-full items-center justify-center rounded-[10px] bg-accent-400 px-5 py-3 text-base font-bold text-black transition hover:bg-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {loading && <span aria-hidden="true" className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-current border-r-transparent"/>}
               {loading
                 ? mode ===
                   "login"

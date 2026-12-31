@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
 
+import {catalogue,mix,signal,guestOrder,observeCards} from "@/lib/discovery";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
@@ -200,10 +201,8 @@ function MarketplaceContent() {
 
   const userCampus = user?.campus?.trim() || "";
 
-  const universityLabel =
-    user?.university?.shortName || user?.university?.name || userCampus || "";
 
-  const [sortBy, setSortBy] = useState("newest");
+  const [sortBy, setSortBy] = useState("recommended");
 
   const [maxPrice, setMaxPrice] = useState("all");
 
@@ -219,7 +218,14 @@ function MarketplaceContent() {
 
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [personal,setPersonal]=useState<boolean|null>(null);
+const [notice,setNotice]=useState("");
+async function preference(clear:boolean){
+ const result=await signal(clear?"clear":"settings",clear?undefined:!personal)
+ if(!result){setNotice("Could not save. Please retry.");return}
+ localStorage.removeItem("campusmart-search-history")
+ setPersonal(result.enabled);setNotice(clear?"Recommendation history cleared.":"Preference saved.");setReloadKey(k=>k+1)
+}
 
   const filterCloseRef = useRef<HTMLButtonElement>(null);
 
@@ -228,47 +234,15 @@ function MarketplaceContent() {
   const searchQuery = (searchParams.get("q") ?? "").trim();
 
   useEffect(() => {
-    setSortBy(searchParams.get("sort") ?? "newest");
+    setSortBy(searchParams.get("sort") ?? "recommended");
 
     setMaxPrice(searchParams.get("maxPrice") ?? "all");
   }, [searchParams]);
 
-  useEffect(() => {
-    try {
-      const stored = JSON.parse(
-        localStorage.getItem("campusmart-search-history") ?? "[]",
-      );
-
-      setRecentSearches(
-        Array.isArray(stored)
-          ? stored.filter((value) => typeof value === "string").slice(0, 8)
-          : [],
-      );
-    } catch {
-      setRecentSearches([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!searchQuery) {
-      return;
-    }
-
-    setRecentSearches((previous) => {
-      const next = [
-        searchQuery,
-
-        ...previous.filter(
-          (item) => normalise(item) !== normalise(searchQuery),
-        ),
-      ].slice(0, 8);
-
-      localStorage.setItem("campusmart-search-history", JSON.stringify(next));
-
-      return next;
-    });
-  }, [searchQuery]);
-
+useEffect(()=>{let live=true;void signal("status").then(p=>{if(live)setPersonal(p?.enabled??null)});return ()=>{live=false}},[user?.id])
+useEffect(()=>{if(searchQuery)void signal("search",searchQuery)},[searchQuery,user?.id])
+const categoryTerm=searchParams.get("category")
+useEffect(()=>{if(categoryTerm)void signal("category",categoryTerm)},[categoryTerm,user?.id])
   useEffect(() => {
     const controller = new AbortController();
     let cancelled = false;
@@ -288,17 +262,7 @@ function MarketplaceContent() {
           params.set("campus", userCampus);
         }
 
-        const response = await fetch(
-          `${API_URL}/api/products${
-            params.toString() ? `?${params.toString()}` : ""
-          }`,
-          {
-            signal: controller.signal,
-
-            cache: "no-store",
-          },
-        );
-
+const response=await catalogue(API_URL+"/api/products?"+params.toString(),controller.signal,!!user?.id);
         const data = await response.json();
 
         if (!response.ok || !data.success) {
@@ -307,7 +271,8 @@ function MarketplaceContent() {
           );
         }
 
-        setProducts(Array.isArray(data.products) ? data.products : []);
+        const rows:MarketplaceProduct[]=Array.isArray(data.products)?data.products:[];
+setProducts(user?.id?rows:guestOrder(rows));
       } catch (loadError) {
         if (cancelled) return;
 
@@ -329,7 +294,7 @@ function MarketplaceContent() {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [userUniversityId, userCampus, reloadKey]);
+  }, [userUniversityId, userCampus, reloadKey,user?.id]);
 
   useEffect(() => {
     if (!filtersOpen) {
@@ -375,7 +340,7 @@ function MarketplaceContent() {
   };
 
   const resetFilters = () => {
-    setSortBy("newest");
+    setSortBy("recommended");
 
     setMaxPrice("all");
 
@@ -430,7 +395,7 @@ function MarketplaceContent() {
   const selected = (searchParams.get("category") || "")
     .split("|")
     .filter((s) => options.includes(s) && s !== "All");
-  const rankedProducts = eligibleProducts
+  const candidates = eligibleProducts
     .filter(
       (p) =>
         !selected.length ||
@@ -444,13 +409,13 @@ function MarketplaceContent() {
     .filter((x) => x.score > 0)
     .sort(
       (a, b) =>
-        Number(isLocalProduct(b.p)) - Number(isLocalProduct(a.p)) ||
-        b.score - a.score ||
-        normalSort(a.p, b.p),
+        b.score-a.score || (sortBy==="recommended"?0:Number(isLocalProduct(b.p))-Number(isLocalProduct(a.p))||normalSort(a.p,b.p)),
     )
     .map((x) => x.p);
   useEffect(() => setCurrentPage(1), [searchParams]);
-  const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
+  const rankedProducts=sortBy==="recommended"?mix(candidates):candidates;
+useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice])
+const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
 
   useEffect(() => {
     if (currentPage > totalPages) {
@@ -493,12 +458,6 @@ function MarketplaceContent() {
                   ? "Your picks"
                   : "Shop"}
             </h1>
-            <small>
-              {loading
-                ? "Finding listings…"
-                : rankedProducts.length + " listings"}
-              {universityLabel && " · " + universityLabel + " first"}
-            </small>
           </div>
           <button
             className="cm-round"
@@ -515,9 +474,9 @@ function MarketplaceContent() {
         ) : loading ? (
           <div className="animate-pulse h-48 rounded-xl bg-slate-200" />
         ) : pageProducts.length ? (
-          <div className={searchQuery ? "cm-list" : "cm-three"}>
+          <div className="cm-three">
             {pageProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <div key={product.id} data-cm-id={product.id} className="min-w-0"><ProductCard product={product} /></div>
             ))}
           </div>
         ) : (
@@ -609,14 +568,14 @@ function MarketplaceContent() {
 
                     replaceParams({
                       sort:
-                        event.target.value === "newest"
+                        event.target.value === "recommended"
                           ? null
                           : event.target.value,
                     });
                   }}
                   className="bg-transparent font-black outline-none"
                 >
-                  <option value="newest">Newest</option>
+                  <option value="recommended">Recommended</option><option value="newest">Newest</option>
 
                   <option value="rating">Top rated</option>
 
@@ -625,6 +584,10 @@ function MarketplaceContent() {
                   <option value="price-high">Price high</option>
                 </select>
               </label>
+<div className="space-y-3 rounded-xl border p-3 text-sm"><strong>Recommendations</strong>
+<p>Use searches and shopping activity to suggest listings. Turning this off clears your recommendation history.</p>
+<button type="button" className="font-bold underline" disabled={personal===null} onClick={()=>void preference(false)}>{personal===null?"Checking preference…":personal?"Turn off personalisation":"Turn on personalisation"}</button>
+<button type="button" className="block underline" onClick={()=>void preference(true)}>Clear recommendation history</button><p role="status">{notice}</p></div>
             </div>
 
             <button

@@ -402,7 +402,7 @@ export default function ProductPage() {
         if (!response.ok || !data.success || !data.product) throw new Error(data.message || `Product ${productId} could not be loaded.`);
         if (signal.aborted) return;
         const loadedProduct = data.product as ProductWithVendor;
-        setProduct(loadedProduct);
+        setProduct(loadedProduct);void import("@/lib/discovery").then(m=>m.signal("view",Number(productId)));
         setActiveImage(0);
         setSizeGuideOpen(false);
         setSelectedSize(loadedProduct.sizes?.length === 1 ? loadedProduct.sizes[0] : "");
@@ -743,6 +743,7 @@ export default function ProductPage() {
         ""
       );
 
+      void import("@/lib/discovery").then(m=>m.signal("cart",Number(productId)));
       addToCart(
         product,
         1,
@@ -777,7 +778,7 @@ export default function ProductPage() {
       }
 
       const nowSaved =
-        toggleSaved(product.id);
+        toggleSaved(product.id);if(nowSaved)void import("@/lib/discovery").then(m=>m.signal("save",Number(productId)));
 
       window.dispatchEvent(
         new CustomEvent(
@@ -1032,7 +1033,7 @@ export default function ProductPage() {
         }
 
         const conversationId =
-          data.conversation?.id;
+          data.conversation?.id;if(conversationId)void import("@/lib/discovery").then(m=>m.signal("enquiry",Number(productId)));
 
         if (
           !conversationId
