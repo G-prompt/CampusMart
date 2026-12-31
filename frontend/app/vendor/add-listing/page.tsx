@@ -91,7 +91,7 @@ function getSetupAction(
         label:
           "Complete verification",
         href:
-          "/profile",
+          "/vendor/dashboard#verify",
       };
 
     case "complete_seller_profile":

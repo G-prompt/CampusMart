@@ -1000,7 +1000,7 @@ export default function UniversityRosterPanel({
         }
       }
 
-      const confirmation = `Import ${review.ready} of ${review.total} rows? ${review.issues.length} held for review will be excluded. Existing sources stay in place. Automatic verification requires separate certification.`;
+      const confirmation = `Import ${review.ready} of ${review.total} rows? ${review.issues.length} held for review will be excluded. Existing sources stay in place. Choose Automatic checks under Verification and save to approve this CSV.`;
 
       if (
         !await campusMartConfirm({ title: "Confirm action", description: confirmation, danger: false })
@@ -1255,7 +1255,7 @@ export default function UniversityRosterPanel({
                 </p>
 
                 <p className="mt-1 text-sm leading-6 text-slate-500">
-                  Session and issuer are required. Automatic verification requires separate certification.
+                  Session and issuer are required. Choose Automatic checks under Verification and save to approve this CSV.
                 </p>
 
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
@@ -1539,17 +1539,17 @@ export default function UniversityRosterPanel({
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div className="flex flex-wrap items-center gap-2">
                           {item.trustedForAutomatedVerification ? (
-                            <span className="rounded-full bg-emerald-100 px-3 py-1 font-bold text-emerald-800">Certified · {item.rosterScope || "institution"}{item.sourceUnit ? ` · ${item.sourceUnit}` : ""}</span>
-                          ) : <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">Not certified</span>}
+                            <span className="rounded-full bg-emerald-100 px-3 py-1 font-bold text-emerald-800">Approved · {item.rosterScope==="unspecified"?"CSV":item.rosterScope || "institution"}{item.sourceUnit ? ` · ${item.sourceUnit}` : ""}</span>
+                          ) : <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">Awaiting approval</span>}
                         </div>
                         {item.status === "active" && <div className="flex gap-2">
                           {item.activeRecordCount > 0 && (!item.validFrom||Date.parse(item.validFrom)<=Date.now()) && (!item.expiresAt||Date.parse(item.expiresAt)>Date.now()) && !item.trustedForAutomatedVerification && <button type="button" onClick={() => {setSourceAction({id:item.id,action:"certify"});setSourceReason("");setSourceConfirmed(false);}}
-                            className="rounded-lg border border-slate-300 px-3 py-2 font-semibold">Certify source</button>}
+                            className="rounded-lg border border-slate-300 px-3 py-2 font-semibold">Certify official register</button>}
                           <button type="button" onClick={() => {setSourceAction({id:item.id,action:"archive"});setSourceReason("");setSourceConfirmed(false);}}
                             className="rounded-lg border border-red-200 px-3 py-2 font-semibold text-red-800">Archive</button>
                         </div>}
                       </div>
-                      {item.status==="active"&&item.activeRecordCount===0&&<p className="mt-3 rounded-lg bg-stone-50 p-3 text-xs leading-5 text-stone-700">This list has no confirmed current students. Use manual review for waitlists. Automatic checks require an official current-student register.</p>}
+                      {item.status==="active"&&item.activeRecordCount===0&&<p className="mt-3 rounded-lg bg-stone-50 p-3 text-xs leading-5 text-stone-700">Entries without a status can match by full name and matric number after approval under Verification. Explicitly inactive entries stay blocked.</p>}
                       {item.status==="active"&&item.activeRecordCount>0&&((item.validFrom&&Date.parse(item.validFrom)>Date.now())||(item.expiresAt&&Date.parse(item.expiresAt)<=Date.now()))&&<p className="mt-3 text-xs text-amber-900">Outside the valid dates for automatic checks.</p>}
                       {sourceAction?.id === item.id && <div className="mt-3 space-y-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">
                         <div className="font-bold">{sourceAction.action === "archive" ? "Archive this source" : "Approve trusted student register"}</div>

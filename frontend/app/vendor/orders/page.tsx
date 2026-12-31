@@ -510,7 +510,7 @@ function getAccountAction(
           "Complete verification",
 
         href:
-          "/profile",
+          "/vendor/dashboard#verify",
       };
 
     case "complete_seller_profile":

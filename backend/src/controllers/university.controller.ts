@@ -1378,13 +1378,15 @@ export const updateUniversity = async (
     }
 
     const checkedAt = new Date();
+    const csvIds: string[] = Array.isArray(req.body.approvedCsvIds) ? [...new Set<string>(req.body.approvedCsvIds.filter((v:unknown)=>typeof v==="string"))] : [];
+    if(csvIds.length && (req.admin.role!=="super_admin" || verificationConfiguration.primaryVerificationSource!=="roster_import"))
+      return res.status(403).json({success:false,message:"Only a Super Admin may authorise lists for automatic checks."});
     const trustedRosterReady = (await prisma.universityRosterImport.count({
       where: {
         universityId: existing.id,
         status: "active",
-        rosterScope: {in: ["institution","faculty","department"]},
-        trustedForAutomatedVerification: true,
-        activeRecordCount: {gt: 0},
+        OR:[{trustedForAutomatedVerification:true},{id:{in:csvIds}}],
+        recordCount: {gt: 0},
         AND: [
           {OR: [{validFrom: null}, {validFrom: {lte: checkedAt}}]},
           {OR: [{expiresAt: null}, {expiresAt: {gt: checkedAt}}]},
@@ -1470,6 +1472,14 @@ export const updateUniversity = async (
      */
 
     const university = await prisma.$transaction(async (tx) => {
+    if(csvIds.length){
+      const approved=await tx.universityRosterImport.updateMany({
+        where:{id:{in:csvIds},universityId:existing.id,status:"active",recordCount:{gt:0},
+          AND:[{OR:[{validFrom:null},{validFrom:{lte:checkedAt}}]},{OR:[{expiresAt:null},{expiresAt:{gt:checkedAt}}]}]},
+        data:{trustedForAutomatedVerification:true}
+      });
+      if(approved.count!==csvIds.length)throw Error("Roster changed. Refresh and try again.");
+    }
     const changed = await tx.university.update({
       where: {
         id: existing.id,
@@ -1567,7 +1577,7 @@ export const updateUniversity = async (
       actorAdminId: req.admin!.id, action: "university.updated", targetType: "university", targetId: changed.id,
       reason: typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0,1000) || null : null,
       beforeState: JSON.stringify({ name: existing.name, shortName: existing.shortName, active: existing.active, studentVerificationEnabled: existing.studentVerificationEnabled, primaryVerificationSource: existing.primaryVerificationSource, manualReviewEnabled: existing.manualReviewEnabled, matricValidationEnabled: existing.matricValidationEnabled }),
-      afterState: JSON.stringify({ name: changed.name, shortName: changed.shortName, active: changed.active, studentVerificationEnabled: changed.studentVerificationEnabled, primaryVerificationSource: changed.primaryVerificationSource, manualReviewEnabled: changed.manualReviewEnabled, matricValidationEnabled: changed.matricValidationEnabled }),
+      afterState: JSON.stringify({ approvedCsvIds:csvIds, name: changed.name, shortName: changed.shortName, active: changed.active, studentVerificationEnabled: changed.studentVerificationEnabled, primaryVerificationSource: changed.primaryVerificationSource, manualReviewEnabled: changed.manualReviewEnabled, matricValidationEnabled: changed.matricValidationEnabled }),
     } });
     return changed;
     });

@@ -67,7 +67,7 @@ function getSetupAction(action: SellerNextAction) {
     case "verify_student_identity":
       return {
         label: "Complete verification",
-        href: "/profile",
+        href: "/vendor/dashboard#verify",
       };
 
     case "complete_seller_profile":

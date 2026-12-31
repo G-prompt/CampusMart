@@ -293,6 +293,24 @@ export default function AdminAccountDirectory({
     setSearch(searchDraft.trim());
   }
 
+  const [target,setTarget]=useState<Account|null>(null);
+  const [reason,setReason]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [problem,setProblem]=useState("");
+  const [done,setDone]=useState("");
+  const actionDialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{if(target)actionDialog.current?.showModal()},[target]);
+  async function change(action:string){
+    if(!target||busy||reason.trim().length<10)return;
+    setBusy(true);setProblem("");
+    try{
+      const res=await fetch(API+"/api/admin/accounts/users/"+encodeURIComponent(target.id)+"/action",{method:"POST",headers:{Authorization:"Bearer "+sessionStorage.getItem(TOKEN),"Content-Type":"application/json"},body:JSON.stringify({action,reason:reason.trim()})});
+      const result=await res.json();
+      if(!res.ok||!result.success)throw Error(result.message||"Action failed");
+      setDone(target.name+" · Account updated");setTarget(null);setRefresh(v=>v+1);
+    }catch(e){setProblem(e instanceof Error?e.message:"Check the account and retry.")}
+    finally{setBusy(false)}
+  }
   const overview = data?.overview;
 
   const stats = [
@@ -307,7 +325,18 @@ export default function AdminAccountDirectory({
     <AdminShell title={title}>
       <main className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
         <h2 className="text-xl font-bold">{isVendor?"Seller directory":"User directory"}</h2>
-<div className="cmx-stats">
+{done&&<p role="status" className="text-sm font-bold text-emerald-800">{done}</p>}
+{target&&<dialog ref={actionDialog} aria-label="Account actions" onCancel={e=>{if(busy)e.preventDefault();else setTarget(null)}} className="m-auto w-[94%] max-w-md rounded-2xl p-5 shadow-xl backdrop:bg-black/40">
+  <h3 className="text-lg font-black">{target.name}</h3><p className="mb-3 break-all text-sm">{target.email}</p>
+  <p className="text-sm">{target.accountSuspendedAt?"Restore account access subject to existing seller restrictions.":"Suspending blocks this account across CampusMart."} A flag marks the account for review. Each action is logged.</p>
+  <label className="my-4 block text-sm font-bold">Reason (10–500 characters)<textarea maxLength={500} value={reason} onChange={e=>setReason(e.target.value)} className="mt-2 w-full rounded-lg border p-2 font-normal"/></label>
+  {problem&&<p role="alert">{problem}</p>}
+  <div className="flex flex-wrap justify-end gap-2 text-sm font-bold">
+    <button disabled={busy} className="p-2" onClick={()=>setTarget(null)}>Cancel</button>
+    <button className="rounded-lg border p-2 disabled:opacity-50" disabled={busy||reason.trim().length<10} onClick={()=>void change(target.accountFlaggedAt?"unflag":"flag")}>{target.accountFlaggedAt?"Remove flag":"Flag"}</button>
+    <button className="rounded-lg bg-[#601e38] p-2 text-white disabled:opacity-50" disabled={busy||reason.trim().length<10} onClick={()=>void change(target.accountSuspendedAt?"restore":"suspend")}>{target.accountSuspendedAt?"Restore access":"Suspend account"}</button>
+  </div></dialog>}
+<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
 {stats.map(item => (
             <div
               key={item.label}
@@ -523,6 +552,7 @@ export default function AdminAccountDirectory({
                           >
                             Inspect
                           </button>
+                          <button type="button" aria-label={"Actions for "+item.name} className="ml-1 rounded-lg border px-2 py-1.5 text-xs font-bold text-[#601e38]" onClick={()=>{setReason("");setProblem("");setDone("");setTarget(item)}}>Actions</button>
                         </td>
                       </tr>
                     ))}

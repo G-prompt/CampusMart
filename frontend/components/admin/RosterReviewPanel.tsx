@@ -82,7 +82,7 @@ export default function RosterReview({
         </p>
         {!official && !r.columns.some((c) => c.field === "student_status") && (
           <p className="mt-2 text-xs font-medium text-[#704515]">
-            No status column. Imported students stay unverified.
+            No status column. Approve this CSV under Verification to enable full-name and matric matching.
           </p>
         )}
         {!!overlap?.conflicts && (

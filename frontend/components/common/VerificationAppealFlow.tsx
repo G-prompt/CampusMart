@@ -235,6 +235,17 @@ export default function VerificationAppealFlow(
    * already-working Manual review flow.
    */
 
+  if(appeal?.status==="draft" && !studentVerified && !studentDetailsMissing && universityListed){
+    return <div className="space-y-4">
+      <section className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-stone-900">
+        <strong>Already on your campus list?</strong>
+        <p className="my-2">Try a name and matric check first. You can still finish your document draft below.</p>
+        <button type="button" className="rounded-xl bg-[#601e38] px-4 py-3 font-bold text-white" disabled={automaticChecking} onClick={()=>void runAutomaticVerification()}>{automaticChecking?"Checking…":"Check my details"}</button>
+        <p role="status">{error||automaticVerification?.message}</p>
+      </section>
+      <ManualVerificationAppealFlow {...props}/>
+    </div>;
+  }
   if (
     appeal ||
     studentVerified ||

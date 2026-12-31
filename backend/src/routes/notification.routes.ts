@@ -1,3 +1,4 @@
+import {settings,presence} from "../services/betaAlerts";
 import {
   Router,
 } from "express";
@@ -40,4 +41,7 @@ router.post(
   markNotificationRead
 );
 
+router.get("/preferences",requireAuth,settings);
+router.post("/preferences",requireAuth,settings);
+router.post("/presence",requireAuth,presence);
 export default router;

@@ -1,3 +1,4 @@
+import {Presence} from "@/components/common/BetaAlerts";
 import "@/styles/globals.css";
 import "@/styles/shop.css";
 
@@ -40,6 +41,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var saved=localStorage.getItem('campusmart-theme-preference');var mode=saved==='dark'||saved==='light'?saved:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.cmTheme=mode;}catch(e){document.documentElement.dataset.cmTheme='light';}})();` }} />
       </head>
       <body>
+        <Presence/>
         <CampusMartConfirmProvider>
         <AuthProvider>
           <CartProvider>

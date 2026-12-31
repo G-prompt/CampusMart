@@ -1,4 +1,6 @@
 "use client";
+import AccountPanel from "@/components/common/AccountPanel";
+import {useRef as useDialogRef} from "react";
 import {Icon} from "@/components/common/ShopTools";
 
 import Link from "next/link";
@@ -250,7 +252,7 @@ function getSetupAction(
           "Complete verification",
 
         href:
-          "/profile",
+          "/vendor/dashboard#verify",
       };
 
     case "complete_seller_profile":
@@ -399,6 +401,7 @@ export default function Page() {
   ] =
     useState("");
 
+  const [checkVersion,setCheckVersion]=useState(0);
   const [
     showReminder,
     setShowReminder,
@@ -625,7 +628,7 @@ export default function Page() {
       controller.abort();
     };
   }, [
-    user,
+    user,checkVersion,
   ]);
 
   useEffect(() => {
@@ -788,6 +791,20 @@ export default function Page() {
     showReminder,
   ]);
 
+  const dialog=useDialogRef<HTMLDialogElement>(null);
+  const [verifyOpen,setVerifyOpen]=useState(false);
+  function openCheck(e:React.MouseEvent){
+    if(eligibility?.nextRequiredAction!=="verify_student_identity")return;
+    e.preventDefault();setShowReminder(false);setVerifyOpen(true);
+  }
+  useEffect(()=>{
+    if(verifyOpen)dialog.current?.showModal();
+  },[verifyOpen]);
+  useEffect(()=>{
+    if(!loading&&eligibility?.nextRequiredAction==="verify_student_identity"&&location.hash==="#verify"){
+      history.replaceState(null,"",location.pathname+location.search);setShowReminder(false);setVerifyOpen(true);
+    }
+  },[loading,eligibility]);
   const setupAction =
     useMemo(
       () =>
@@ -952,11 +969,7 @@ export default function Page() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowReminder(
-                      false
-                    )
-                  }
+                  onClick={()=>setShowReminder(false)}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 text-lg text-slate-500"
                   aria-label="Close seller setup reminder"
                 >
@@ -1003,11 +1016,7 @@ export default function Page() {
                   href={
                     setupAction.href
                   }
-                  onClick={() =>
-                    setShowReminder(
-                      false
-                    )
-                  }
+                  onClick={e=>{setShowReminder(false);openCheck(e)}}
                   className="rounded-[10px] bg-accent-400 px-4 py-3 text-center text-sm font-bold text-black"
                 >
                   {
@@ -1017,11 +1026,7 @@ export default function Page() {
 
                 <button
                   type="button"
-                  onClick={() =>
-                    setShowReminder(
-                      false
-                    )
-                  }
+                  onClick={()=>setShowReminder(false)}
                   className="rounded-[10px] border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700"
                 >
                   Not now
@@ -1039,6 +1044,9 @@ export default function Page() {
         reminderPortal
       }
 
+      {verifyOpen&&<dialog ref={dialog} aria-labelledby="student-check-heading" className="m-auto w-[94vw] max-w-xl rounded-2xl border-0 bg-white p-0 text-stone-900 shadow-xl backdrop:bg-black/50" style={{maxHeight:"88dvh",overscrollBehavior:"contain"}} onClose={()=>{setVerifyOpen(false);setCheckVersion(v=>v+1)}}>
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-5 py-4"><div><p className="text-xs font-bold uppercase tracking-wider text-[#7c3851]">Seller setup</p><h2 id="student-check-heading" className="text-lg font-extrabold">Verify your student identity</h2></div><button type="button" className="rounded-lg border px-3 py-2 text-sm font-bold" onClick={()=>dialog.current?.close()}>Close</button></header>
+        <div className="p-4"><AccountPanel verificationOnly/></div></dialog>}
       <PageShell
         title={user.businessName || user.name}
         description="Seller dashboard"
@@ -1051,7 +1059,7 @@ export default function Page() {
           <p>{loading||error?"Checking orders…":stats.orderCount+" orders · "+stats.itemCount+" items ordered"}</p>
         </section>
         <div className="cm-actions">
-          <Link href={canSell?"/vendor/add-listing":setupAction.href}><Icon name="plus"/>{canSell?"Add product":setupAction.buttonLabel}</Link>
+          <Link onClick={openCheck} href={canSell?"/vendor/add-listing":setupAction.href}><Icon name="plus"/>{canSell?"Add product":setupAction.buttonLabel}</Link>
           <Link href={"/seller/"+user.id}><Icon name="bag"/>View shop</Link>
         </div>
         {!loading &&
@@ -1105,7 +1113,7 @@ export default function Page() {
                 </p>
               </div>
 
-              <Link
+              <Link onClick={openCheck}
                 href={
                   setupAction.href
                 }

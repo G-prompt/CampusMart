@@ -125,3 +125,59 @@ export async function listAdminAccounts(req: AuthenticatedAdminRequest, res: Res
     return res.status(500).json({ success: false, message: "Unable to load account directory." });
   }
 }
+
+function statusAfterAccountRestoration(user: {
+  studentVerificationStatus: string;
+  moderationSellerAccessBeforeSuspension: VendorAccessStatus | null;
+  vendorProfile: {
+    accessStatus: VendorAccessStatus;
+    verified: boolean;
+  } | null;
+}): VendorAccessStatus | null {
+  const profile = user.vendorProfile;
+  if (!profile) return null;
+
+  // Preserve a restriction applied independently during suspension.
+  if (profile.accessStatus !== VendorAccessStatus.suspended) {
+    return profile.accessStatus;
+  }
+
+  const previous = user.moderationSellerAccessBeforeSuspension;
+
+  if (previous === VendorAccessStatus.active) {
+    if (
+      !profile.verified ||
+      user.studentVerificationStatus !== "verified"
+    ) {
+      return VendorAccessStatus.pending_review;
+    }
+  }
+
+  return previous ?? VendorAccessStatus.pending_review;
+}
+
+
+export async function changeAccount(req:AuthenticatedAdminRequest,res:Response){
+ const admin=req.admin;
+ if(!admin||admin.role!=="super_admin")return res.status(403).json({message:"Super Admin required."});
+ const id=String(req.params.id||""), action=String(req.body?.action||""),reason=typeof req.body?.reason==="string"?req.body.reason.trim():"";
+ if(!["suspend","restore","flag","unflag"].includes(action)||reason.length<10||reason.length>500)return res.status(400).json({message:"Choose an action and provide a reason of 10–500 characters."});
+ try{
+ const result=await prisma.$transaction(async tx=>{
+  const user=await tx.user.findUnique({where:{id},select:{accountSuspendedAt:true,accountFlaggedAt:true,studentVerificationStatus:true,moderationSellerAccessBeforeSuspension:true,vendorProfile:{select:{id:true,accessStatus:true,verified:true}}}});
+  if(!user)return false;
+  const access=action==="suspend"||action==="restore",seller=user.vendorProfile;
+  if(access?Boolean(user.accountSuspendedAt)===(action==="suspend"):Boolean(user.accountFlaggedAt)===(action==="flag"))return false;
+  const before={suspended:!!user.accountSuspendedAt,flagged:!!user.accountFlaggedAt,seller:seller?.accessStatus};
+  const afterSeller=access&&seller?(action==="suspend"?VendorAccessStatus.suspended:statusAfterAccountRestoration(user)):null;
+  const changed=await tx.user.update({where:{id},data:access?{
+    accountSuspendedAt:action==="suspend"?new Date():null,accountSuspensionReason:action==="suspend"?reason:null,
+    moderationSellerAccessBeforeSuspension:action==="suspend"?seller?.accessStatus??null:null
+  }:{accountFlaggedAt:action==="flag"?new Date():null,accountFlagReason:action==="flag"?reason:null},select:{accountSuspendedAt:true,accountFlaggedAt:true}});
+  if(seller&&afterSeller)await tx.vendorProfile.update({where:{id:seller.id},data:{accessStatus:afterSeller}});
+  await tx.adminAuditLog.create({data:{actorAdminId:admin.id,action:"directory_"+action,targetType:"user",targetId:id,reason,beforeState:JSON.stringify(before),afterState:JSON.stringify({suspended:!!changed.accountSuspendedAt,flagged:!!changed.accountFlaggedAt,seller:afterSeller??seller?.accessStatus})}});
+  return true;
+ },{isolationLevel:Prisma.TransactionIsolationLevel.Serializable});
+ return res.status(result?200:409).json({success:result,message:result?"Account updated.":"Account changed. Refresh the directory."});
+ }catch{return res.status(409).json({message:"Update could not be confirmed. Refresh the directory before retrying."})}
+}

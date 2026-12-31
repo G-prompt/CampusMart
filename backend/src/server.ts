@@ -1,3 +1,4 @@
+import {dispatch} from "./services/betaAlerts";
 import { prisma } from "./lib/prisma";
 import { startArchiveCleanup } from "./services/listingRetention";
 import {sendBuyerMail} from "./services/buyerOrderMail";
@@ -13,6 +14,7 @@ checkMode()
   .then(() =>
     app.listen(PORT, () => {
       startArchiveCleanup(prisma);
+      setInterval(dispatch,30000).unref();
       setInterval(sendQueued,60000).unref();
       setInterval(sendBuyerMail,60000).unref();
       console.log(`CampusMart backend running on http://localhost:${PORT}`);

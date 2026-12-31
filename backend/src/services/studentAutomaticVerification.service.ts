@@ -328,10 +328,11 @@ export async function runAutomaticStudentVerification(
       new Date();
 
     const updatedUser =
-      await prisma.user.update({
+      await prisma.$transaction(async tx=>{
+      const updated=await tx.user.update({
         where: {
-          id:
-            user.id,
+          id: user.id, name:user.name, universityId:user.universityId, matricNumber:user.matricNumber,
+          accountSuspendedAt:null, studentVerificationStatus:user.studentVerificationStatus,
         },
 
         data: {
@@ -362,6 +363,10 @@ export async function runAutomaticStudentVerification(
             true,
         },
       });
+
+      await tx.vendorProfile.updateMany({where:{userId:user.id,accessStatus:"pending_review"},data:{accessStatus:"active"}});
+      return updated;
+    },{isolationLevel:"Serializable"});
 
     return {
       decision:

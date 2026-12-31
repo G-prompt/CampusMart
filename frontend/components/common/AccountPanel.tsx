@@ -1,5 +1,6 @@
 "use client";
 
+import {WhatsAppChoice} from "./BetaAlerts";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -197,9 +198,11 @@ function formatDate(value: string | null | undefined) {
 }
 
 export default function AccountPanel({
+  verificationOnly = false,
   title = "Profile",
   description = "Manage your CampusMart account details and preferences.",
 }: {
+  verificationOnly?: boolean;
   title?: string;
   description?: string;
 }) {
@@ -718,6 +721,20 @@ export default function AccountPanel({
     studentVerified ||
     !!currentAppeal ||
     studentVerificationStatus !== "not_started";
+  if(verificationOnly) return <div className="cm-prefs">
+    {accountLoading?<p role="status">Checking your account…</p>:accountError?<p role="alert">{accountError}</p>:studentVerified?<p className="rounded-xl bg-emerald-50 p-4 text-emerald-900">Student identity verified. Close to refresh your seller dashboard.</p>:<>
+    <p className="mb-3 text-sm text-stone-600">{universityName} · {statusLabel(studentVerificationStatus)}</p>
+                <VerificationAppealFlow
+                  appeal={currentAppeal}
+                  universityName={universityName}
+                  universityListed={universityListed}
+                  studentDetailsMissing={studentDetailsMissing}
+                  studentVerified={studentVerified}
+                  onAppealChanged={setCurrentAppeal}
+                  onSubmitted={() => setRefreshVersion((value) => value + 1)}
+                />
+    </>}
+  </div>;
   return (
     <div className="cm-prefs">
       <div className="cm-person">
@@ -934,6 +951,7 @@ export default function AccountPanel({
         )}
         <details>
           <summary>Notifications</summary>
+          <WhatsAppChoice/>
           <div className="cm-pref-body">
             <p className="mt-1 text-xs text-slate-500">
               These preferences are stored in this browser.

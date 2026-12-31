@@ -496,7 +496,7 @@ export default function AdminUniversityPage() {
     const tab=new URLSearchParams(location.search).get("tab");
     if(tab==="verification"||tab==="roster"||tab==="details"||tab==="matric")setActiveTab(tab);
   },[]);
-  type Source={status:string;trustedForAutomatedVerification:boolean;rosterScope:string;activeRecordCount:number;recordCount:number;validFrom?:string|null;expiresAt?:string|null};
+  type Source={id:string;status:string;trustedForAutomatedVerification:boolean;rosterScope:string;activeRecordCount:number;recordCount:number;validFrom?:string|null;expiresAt?:string|null};
   const [sources,setSources]=useState<Source[]|null>(null);
   const requestId=useRef(0);
   const [sourceError,setSourceError]=useState(false);
@@ -514,16 +514,15 @@ export default function AdminUniversityPage() {
   },[universityId]);
   const registers=sources??[];
   const students=registers.reduce((n,r)=>n+r.recordCount,0);
-  const current=registers.filter(r=>r.activeRecordCount>0&&(!r.validFrom||Date.parse(r.validFrom)<=Date.now())&&(!r.expiresAt||Date.parse(r.expiresAt)>Date.now()));
-  const trusted=current.filter(r=>r.trustedForAutomatedVerification===true&&["institution","department","faculty"].includes(r.rosterScope));
-  const rosterCertified=trusted.length>0;
+  const current=registers.filter(r=>r.recordCount>0&&(!r.validFrom||Date.parse(r.validFrom)<=Date.now())&&(!r.expiresAt||Date.parse(r.expiresAt)>Date.now()));
+  const trusted=current;
+  const rosterCertified=current.length>0;
+  const extra=current.filter(r=>!r.trustedForAutomatedVerification);
   const explanation=sourceError?"Couldn’t check your roster. Retry to check availability."
-    :!sources?"Checking roster eligibility…"
-    :!registers.length?"Upload an official current-student register, then certify the source."
-    :!registers.some(r=>r.activeRecordCount>0)?"No confirmed current students. Use manual review for waitlists. For automatic checks, upload an official register of current students."
-    :!current.length?"The registers with current students are outside their validity dates."
-    :!rosterCertified?"A Super Admin must certify a current university register in Roster before automatic matching can start."
-    :`${trusted.length} certified ${trusted.length===1?"source is":"sources are"} available. Only students covered by a certified register can match.`;
+    :!sources?"Checking roster availability…"
+    :!registers.length?"Import a CSV in Roster to unlock automatic checks."
+    :!current.length?"No nonempty list is within its validity dates."
+    : "Saving Automatic checks authorises all "+current.length+" current CSVs, including waitlists. A matching name and matric number can grant verification without proof of enrolment. Inactive and conflicting entries cannot pass."+(extra.length?" "+extra.length+" lists await approval.":"");
 
   const loadUniversity =
     useCallback(
@@ -714,7 +713,7 @@ export default function AdminUniversityPage() {
   const mode=method(form);
   const selectMethod=(next:"off"|"manual"|"roster")=>{
     setError("");setSuccessMessage("");
-    setForm(v=>v?{...v,studentVerificationEnabled:next!=="off",manualReviewEnabled:next==="manual"||(next==="roster"&&v.manualReviewEnabled),primaryVerificationSource:next==="roster"?"roster_import":"none",fallbackVerificationSource:"none"}:v);
+    setForm(v=>v?{...v,studentVerificationEnabled:next!=="off",manualReviewEnabled:next!=="off",primaryVerificationSource:next==="roster"?"roster_import":"none",fallbackVerificationSource:"none"}:v);
   };
 
   const automatedSourceSelected =
@@ -873,7 +872,7 @@ export default function AdminUniversityPage() {
         )
       ) {
         setError(
-          "Automatic verification requires an approved source. To use CSV/Roster, first certify an authorised current-student register in the Roster tab. University API and database sources are not connected."
+          "Import a current CSV before enabling automatic checks."
         );
         return;
       }
@@ -973,6 +972,7 @@ export default function AdminUniversityPage() {
 
               body:
                 JSON.stringify({
+                  approvedCsvIds: activeTab==="verification"&&mode==="roster"?current.map(r=>r.id):undefined,
                   name,
 
                   shortName,
@@ -1077,6 +1077,7 @@ matricPattern: matricPattern||null, matricFormatHint:matricFormatHint||null,
           updatedForm
         );
 
+        void refreshRosterCertification();
         setInitialForm(
           updatedForm
         );
@@ -1516,7 +1517,7 @@ disabled={saving} onClick={()=>void navigateTab(value)}
                       <fieldset disabled={saving} className="min-w-0 p-4 sm:p-5">
                         <legend className="sr-only">Choose a verification method</legend>
                         <div className="grid gap-3 md:grid-cols-3">
-                        {([["off","Off","Pause new verification requests."],["manual","Manual review","Staff review each student’s documents."],["roster","Automatic checks","Match names and matric numbers against certified registers."]] as const).map(([key,title,help])=>{
+                        {([["off","Off","Pause new verification requests."],["manual","Manual review","Staff review each student’s documents."],["roster","Automatic checks","Match names and matric numbers across approved CSVs."]] as const).map(([key,title,help])=>{
                           const blocked=key==="roster"&&!rosterCertified;
                           return <label key={key} className={`rounded-xl border p-4 ${mode===key?"border-[#601e38] bg-[#fbf5f8] ring-1 ring-[#601e38]":"border-stone-200"} ${blocked?"cursor-not-allowed bg-stone-50":"cursor-pointer hover:border-[#96516b]"}`}>
                             <span className="flex items-center gap-2 text-sm font-bold"><input type="radio" name="verificationMethod" value={key} disabled={blocked} checked={mode===key} onChange={()=>selectMethod(key)} className="accent-[#601e38]"/>{title}</span>
@@ -1536,10 +1537,10 @@ disabled={saving} onClick={()=>void navigateTab(value)}
                         </div>
                       </fieldset>
                       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 px-4 py-3 sm:px-5">
-                        <span role="status" className={`text-sm font-semibold ${hasChanges?"text-amber-900":"text-stone-600"}`}>{saving?"Saving…":hasChanges?"Unsaved changes":successMessage?"Changes saved":"No pending changes"}</span>
+                        <span role="status" className={`text-sm font-semibold ${hasChanges?"text-amber-900":"text-stone-600"}`}>{saving?"Saving…":hasChanges?"Unsaved changes":mode==="roster"&&extra.length?"Review new lists":successMessage?"Changes saved":"No pending changes"}</span>
                         <div className="flex gap-2">
                           {hasChanges&&<button type="button" disabled={saving} onClick={resetChanges} className="rounded-lg border px-3 py-2 text-sm">Discard</button>}
-                          <button type="submit" disabled={saving||!hasChanges||(mode==="roster"&&!rosterCertified)} className="rounded-lg bg-[#601e38] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving?"Saving…":"Save changes"}</button>
+                          <button type="submit" disabled={saving||(!hasChanges&&!(mode==="roster"&&extra.length))||(mode==="roster"&&!rosterCertified)} className="rounded-lg bg-[#601e38] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">{saving?"Saving…":mode==="roster"&&extra.length?"Approve CSVs & save":"Save changes"}</button>
                         </div>
                       </div>
                     </section>

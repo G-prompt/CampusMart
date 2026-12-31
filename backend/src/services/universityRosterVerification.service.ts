@@ -1,9 +1,9 @@
 import { UniversityRosterImportStatus } from "../generated/prisma/client";
 import { prisma } from "../lib/prisma";
 import { normalizeMatricNumber } from "../lib/studentVerification";
-import { studentNamesMatch } from "../lib/universityRoster";
+import { normalizeStudentFullName, studentNamesMatch } from "../lib/universityRoster";
 
-/** Active, explicitly certified roster sources are evaluated together. */
+/** Active, explicitly approved roster sources are evaluated together. */
 export type RosterVerificationOutcome =
   | "verified"
   | "record_not_found"
@@ -37,6 +37,7 @@ export type RosterCandidate = {
   id: string;
   fullName: string;
   isActiveStudent: boolean;
+  studentStatus?: string;
   rosterImport: {
     id: string;
     academicSession: string;
@@ -61,19 +62,22 @@ export function decideRosterCandidates(
   if (!candidates.length) {
     return { outcome: "record_not_found", definitive: false, candidate: null };
   }
+  const strict=candidates.some(c=>c.studentStatus==="unverified");
+  const equal=(a:string,b:string)=>strict ? !!normalizeStudentFullName(a)&&normalizeStudentFullName(a)===normalizeStudentFullName(b) : studentNamesMatch(a,b);
+  const usable=(c:RosterCandidate)=>c.isActiveStudent||c.studentStatus==="unverified";
   const first = candidates[0];
   const disputed = candidates.some((item) =>
-    item.isActiveStudent !== first.isActiveStudent ||
-    !studentNamesMatch(item.fullName, first.fullName) ||
-    !studentNamesMatch(first.fullName, item.fullName)
+    usable(item) !== usable(first) ||
+    !equal(item.fullName, first.fullName) ||
+    !equal(first.fullName, item.fullName)
   );
   if (disputed) {
     return { outcome: "roster_configuration_conflict", definitive: false, candidate: null };
   }
-  if (!studentNamesMatch(first.fullName, submittedName)) {
+  if (!equal(first.fullName, submittedName)) {
     return { outcome: "name_mismatch", definitive: true, candidate: first };
   }
-  if (!first.isActiveStudent) {
+  if (!usable(first)) {
     return { outcome: "inactive_student", definitive: true, candidate: first };
   }
   return { outcome: "verified", definitive: true, candidate: first };
@@ -117,7 +121,7 @@ export async function verifyStudentAgainstUniversityRoster(
   if (!current.length) {
     const expired = allCertified.every((source) => source.expiresAt && source.expiresAt <= now);
     return result(expired ? "roster_expired" : "roster_not_yet_valid", false,
-      "No certified roster is within its authorised validity period.");
+      "No approved roster is within its authorised validity period.");
   }
 
   const candidates = await prisma.universityRosterRecord.findMany({
@@ -126,21 +130,21 @@ export async function verifyStudentAgainstUniversityRoster(
       rosterImportId: { in: current.map((roster) => roster.id) },
     },
     select: {
-      id: true, fullName: true, isActiveStudent: true,
+      id: true, fullName: true, studentStatus:true, isActiveStudent: true,
       rosterImport: { select: { id: true, academicSession: true } },
     },
     orderBy: { createdAt: "desc" },
   });
   const decision = decideRosterCandidates(candidates, fullName);
   const reasons: Record<RosterVerificationOutcome, string> = {
-    verified: "Matric, name and current-student status agree across all matched certified sources.",
-    record_not_found: "The matric number was not found among eligible certified sources.",
+    verified: "Matric and name agree across all matched approved sources.",
+    record_not_found: "The matric number was not found among eligible approved sources.",
     name_mismatch: "Submitted student name differs from the authoritative roster name.",
-    inactive_student: "All matched certified sources identify this student as inactive.",
+    inactive_student: "All matched approved sources identify this student as inactive.",
     no_active_roster: "No eligible source exists.",
     roster_not_yet_valid: "Authorised roster is not yet valid.",
     roster_expired: "Authorised roster has expired.",
-    roster_configuration_conflict: "Certified roster sources disagree for this matric number; manual investigation required.",
+    roster_configuration_conflict: "Approved roster sources disagree for this matric number; manual investigation required.",
   };
   return result(decision.outcome, decision.definitive, reasons[decision.outcome], decision.candidate);
 }
