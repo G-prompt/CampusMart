@@ -17,13 +17,19 @@
 .controls [aria-pressed=true] span{background:#ffcf42}
 .hero :focus-visible{outline:3px solid white;outline-offset:3px}
 @media(max-width:850px){
-.hero{display:block;min-height:0}
-.photo{position:relative;aspect-ratio:16/9;z-index:0}
-.photo:after{background:linear-gradient(transparent 85%,#290e1d)}
-.copy{padding:12px 20px 67px;margin:0;width:auto;max-width:none}
-.copy h1{font-size:clamp(29px,7.8vw,39px);margin:9px 0;min-height:2.04em}
-.copy strong{font-size:10px}.copy p{font-size:14px;min-height:3em}
-.links{margin-top:16px;gap:8px}.links a{padding:13px 12px;font-size:12px}
-.controls{left:14px;bottom:9px}
+.hero{min-height:0;aspect-ratio:16/9;width:100%;align-items:center}
+.photo{z-index:0;position:absolute;inset:0;touch-action:pan-y pinch-zoom}
+.photo:after{background:linear-gradient(90deg,rgba(26,5,18,.91),rgba(36,8,22,.73) 31%,rgba(36,8,22,.18) 57%,transparent 76%),linear-gradient(0deg,#1c051660,transparent 23%)}
+.copy{position:relative;z-index:1;margin-left:4.5%;width:44%;padding:0 0 5%;pointer-events:none}
+.copy strong{display:block;font-size:clamp(9px,2.35vw,15px);letter-spacing:.1em}
+.copy h1{font-size:clamp(19px,6.2vw,44px);line-height:1.04;letter-spacing:-.045em;margin:1.6vw 0 0;text-wrap:balance}
+.copy p{font-size:clamp(11px,2.9vw,19px);line-height:1.23;max-width:95%;margin:1.4vw 0 0}
+.links{margin-top:2.5vw}
+.links a{pointer-events:auto;font-size:clamp(11px,3vw,18px);padding:0 3.6vw;min-height:clamp(32px,9vw,48px);display:flex;align-items:center;border-radius:100px}
+.links a+a{display:none}
+.controls{z-index:2;left:2.5%;bottom:0;gap:0}
+.controls button{width:clamp(29px,8vw,42px);height:clamp(27px,8vw,42px);padding:0;font-size:12px}
+.controls span{width:70%;height:3px}
+.controls button:last-child{background:#1d0a1970;border-radius:50%;transform:scale(.86)}
 }
-@media(max-width:365px){.links a{padding-inline:8px;font-size:11px}}
+@media(max-width:365px){.copy p{display:none}.copy h1{font-size:6.4vw}.copy{padding-bottom:6%}}
