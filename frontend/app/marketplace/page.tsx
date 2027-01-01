@@ -1,5 +1,6 @@
 "use client";
 
+import {createPortal} from "react-dom";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
 import Link from "next/link";
@@ -217,6 +218,19 @@ function MarketplaceContent() {
 
   const [error, setError] = useState("");
 
+  const [feed,choose]=useState("For You");
+  const [shops,setShops]=useState<string[]|null>(null);
+  const [failed,setFailed]=useState(false);
+  useEffect(()=>{
+    setShops(null);setFailed(false);
+    if(feed!=="Following"||!user?.id)return;
+    const ctrl=new AbortController();
+    fetch(API_URL+"/api/wallet/community",{signal:ctrl.signal,cache:"no-store",headers:{Authorization:"Bearer "+localStorage.getItem("campusmart-token")}})
+    .then(r=>{if(!r.ok)throw Error();return r.json()})
+    .then(d=>{if(!ctrl.signal.aborted)setShops(d.following.map((x:{vendor:string})=>x.vendor))})
+    .catch(()=>{if(!ctrl.signal.aborted)setFailed(true)});
+    return ()=>ctrl.abort()
+  },[feed,user?.id]);
   const [currentPage, setCurrentPage] = useState(1);
 
   const [personal,setPersonal]=useState<boolean|null>(null);
@@ -414,8 +428,8 @@ setProducts(user?.id?rows:guestOrder(rows));
     )
     .map((x) => x.p);
   useEffect(() => setCurrentPage(1), [searchParams,local]);
-  const rankedProducts=sortBy==="recommended"?mix(candidates):candidates;
-useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice])
+  const rankedProducts=feed==="Following"?candidates.filter(x=>user&&shops?.includes(x.vendorId||"")).sort((a,b)=>sortBy==="recommended"?b.id-a.id:normalSort(a,b)):feed==="Trending"&&sortBy==="recommended"?[...candidates].sort((a,b)=>(b.demandScore||0)-(a.demandScore||0)):sortBy==="recommended"?mix(candidates):candidates;
+useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice,feed,shops])
 const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
 
   useEffect(() => {
@@ -467,8 +481,14 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
           >
             <FilterIcon />
           </button>
-        </header>{user&&<Link href="/community" className="inline-block mb-3 text-sm font-bold underline">Following & bookings</Link>}
-        {error ? (
+        </header>
+        <nav aria-label="Shop feeds" className="mb-4 flex items-center gap-1 border-b border-current/10">
+        {["For You","Following","Trending"].map(t=><button key={t} aria-pressed={t===feed} onClick={()=>{choose(t);setCurrentPage(1)}} className={"min-h-11 flex-1 border-b-[3px] text-[13px] font-bold "+(feed===t?"border-[#ffcf42]":"border-transparent opacity-70")}>{t}</button>)}
+        <Link href="/community" className="grid h-11 w-10 place-items-center" title="Service bookings" aria-label="Service bookings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></Link>
+        </nav>
+        {feed==="Following"&&(!user||!shops?.length)?<div className="rounded-3xl border p-7 text-center"><h2 className="font-bold">{!user?"Sign in to see shops you follow":failed?"Couldn’t load shops":shops?"Your favourite shops go here":"Finding your shops…"}</h2><p className="my-3 text-sm">{shops&&"Tap Follow shop on a storefront to see its latest listings here."}</p><button className="rounded-xl bg-[#ffcf42] px-5 py-3 text-sm font-bold text-black" onClick={()=>choose("For You")}>Browse shops</button></div> : null}
+
+        {feed==="Following"&&(!user||!shops?.length)?null:error ? (
           <button onClick={() => setReloadKey((k) => k + 1)}>
             {error} · Retry
           </button>
@@ -510,8 +530,8 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
           </div>
         )}
       </section>
-      {filtersOpen ? (
-        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true">
+      {filtersOpen ? createPortal(
+        <div className="fixed inset-0 z-[2147483646]" role="dialog" aria-modal="true">
           <button
             type="button"
             onClick={() => setFiltersOpen(false)}
@@ -519,7 +539,7 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
             aria-label="Close filters"
           />
 
-          <section className="absolute inset-x-3 mx-auto max-w-lg bottom-3 rounded-[24px] border border-white/80 bg-white/95 p-5 shadow-2xl backdrop-blur-2xl">
+          <section className="absolute inset-x-3 mx-auto max-w-lg max-h-[85vh] overflow-y-auto overscroll-contain bottom-[max(12px,env(safe-area-inset-bottom))] rounded-[24px] border border-white/80 bg-white p-5 text-[#291e25] shadow-2xl backdrop-blur-2xl">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-black">Filters</h2>
 
@@ -599,7 +619,7 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
               Reset
             </button>
           </section>
-        </div>
+        </div>,document.body
       ) : null}
     </main>
   );

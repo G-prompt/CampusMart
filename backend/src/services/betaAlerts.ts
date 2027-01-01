@@ -55,7 +55,7 @@ async function push(token:string,target:string,chat=""){
     bearer=(await auth.json() as any).access_token;
     until=Date.now()+3000000;
   }
-  return fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(service.project_id)+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({message:{token,data:{cm_target:target,cm_chat:chat},notification:{title:"CampusMart",body:chat?"You have a new message.":"Your order has an update."},android:{ttl:"300s",priority:"HIGH",notification:{channel_id:"campus_updates",sound:"default",tag:chat||target}}}})});
+  return fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(service.project_id)+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({message:{token,data:{cm_target:target,cm_chat:chat},notification:{title:"CampusMart",body:target==="wishlist"?"A saved item is on flash sale.":chat?"You have a new message.":"Your order has an update."},android:{ttl:"300s",priority:"HIGH",notification:{channel_id:"campus_chime_1",sound:"campus_pop",tag:chat||target}}}})});
 }
 let running=false;
 export async function dispatch(){
@@ -63,7 +63,7 @@ export async function dispatch(){
   running=true;
   try{
     await db.$executeRaw`DELETE FROM cm_device WHERE seen < now()-interval '7 days'`;
-    if(env.CM_FCM_SERVICE_ACCOUNT)await chatAlerts();
+    if(env.CM_FCM_SERVICE_ACCOUNT){await chatAlerts();await priceAlerts().catch(()=>console.warn("Price alert unavailable"))}
     const rows=await db.$queryRaw<{id:string;uid:string;push:string|null;wa:boolean;target:string}[]>`
       SELECT n.id,CASE WHEN n.type='order_received' THEN 'seller' WHEN n."orderId" IS NOT NULL THEN 'orders' ELSE 'updates' END AS target,n."userId" uid,d.push,n."createdAt"<(now() AT TIME ZONE 'UTC')-interval '10 minutes' wa
       FROM "Notification" n JOIN "User" u ON u.id=n."userId"
@@ -110,5 +110,17 @@ async function chatAlerts(){
  if(!await db.$executeRaw`INSERT INTO cm_chat_alert(mid) VALUES(${row.id}) ON CONFLICT DO NOTHING`)continue;
  try{const result=await push(row.push,"messages",row.chat);if(!result.ok)throw Error()}
  catch{await db.$executeRaw`DELETE FROM cm_chat_alert WHERE mid=${row.id}`}
+ }
+}
+
+async function priceAlerts(){
+ await (await import("./community")).prepare();
+ const rows=await db.$queryRaw<{uid:string,product:number,push:string}[]>`
+ SELECT w.uid,w.product,d.push FROM cm_shops.watch w JOIN cm_shops.sale s ON s.product=w.product
+ JOIN "User" u ON u.id=w.uid JOIN LATERAL (SELECT push FROM cm_device WHERE uid=w.uid AND push IS NOT NULL ORDER BY seen DESC LIMIT 1) d ON true
+ WHERE u."accountSuspendedAt" IS NULL AND w.alert>now()-interval '15 minutes' AND s.expires>now() LIMIT 50`;
+ for(const r of rows){
+ if(!await db.$executeRaw`UPDATE cm_shops.watch SET alert=NULL WHERE product=${r.product} AND uid=${r.uid} AND alert IS NOT NULL`)continue;
+ await push(r.push,"wishlist").catch(()=>console.warn("Price alert failed"))
  }
 }

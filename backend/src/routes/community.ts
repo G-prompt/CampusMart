@@ -12,6 +12,16 @@ router.get("/qr/:vendor",async(req,res)=>{
  const png=await require("qrcode").toBuffer("https://campus-mart.com.ng/seller/"+id,{width:600,margin:4});
  res.set("Cache-Control","public, max-age=86400").type("png").send(png)
 });
+type Plan={days:number[],start:number,end:number,minutes:number,max:number|null,portfolio:string,open:boolean};
+router.get("/schedule/:id",async(req,res)=>{
+ const product=Number(req.params.id);
+ if(!Number.isSafeInteger(product))return res.sendStatus(400);
+ await prepare();
+ const item=await p.product.findUnique({where:{id:product}});
+ if(!item||!services.includes(item.category)||item.isArchived||item.moderationHiddenAt||!(await getSellerEligibilityMap([item.vendorId])).get(item.vendorId)?.canSell)return res.sendStatus(404);
+ const [row]=await p.$queryRaw<{config:Plan}[]>`SELECT config FROM cm_shops.schedule WHERE product=${product} AND vendor=${item.vendorId}`;
+ res.set("Cache-Control","no-store").json({plan:row?.config??null,price:item.price});
+});
 router.use(requireAuth);
 router.get("/",async(req:AuthenticatedRequest,res)=>{
  await prepare();const id=req.user!.id;
@@ -31,25 +41,57 @@ router.post("/",async(req:AuthenticatedRequest,res)=>{
  await p.$executeRaw`INSERT INTO cm_shops.follow VALUES(${id},${vendor}) ON CONFLICT DO NOTHING`;
  }else await p.$executeRaw`DELETE FROM cm_shops.follow WHERE buyer=${id} AND vendor=${vendor}`;
  }else if(["confirmed","declined","cancelled"].includes(action)&&typeof booking==="string"){
- const count=action==="cancelled"?await p.$executeRaw`UPDATE cm_shops.booking SET status='cancelled' WHERE id=${booking} AND (buyer=${id} OR vendor=${id}) AND status IN ('pending','confirmed') AND slot>now()`:
- await p.$executeRaw`UPDATE cm_shops.booking SET status=${action} WHERE id=${booking} AND vendor=${id} AND status='pending' AND slot>now()`;
+ const count=await p.$transaction(async tx=>{
+ if(action==="cancelled")return tx.$executeRaw`UPDATE cm_shops.booking SET status='cancelled' WHERE id=${booking} AND (buyer=${id} OR vendor=${id}) AND status IN ('pending','confirmed') AND slot>now()`;
+ if(action==="confirmed"){
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${id}))`;
+ const [b]=await tx.$queryRaw<{product:number,slot:Date,minutes:number}[]>`SELECT product,slot,minutes FROM cm_shops.booking WHERE id=${booking} AND vendor=${id} AND status='pending'`;
+ if(!b||!(await available(tx,id,b.product,b.slot,b.minutes)))return 0;
+ }
+ return tx.$executeRaw`UPDATE cm_shops.booking SET status=${action} WHERE id=${booking} AND vendor=${id} AND status='pending' AND slot>now()`;
+ });
  if(!count)return fail("This request is no longer available.");
  }else{
  if(!Number.isSafeInteger(product))return fail("Choose a listing.");
  const item=await p.product.findUnique({where:{id:product}});
  if(!item||item.isArchived||item.moderationHiddenAt||!(await getSellerEligibilityMap([item.vendorId])).get(item.vendorId)?.canSell)return fail("Listing unavailable.");
- if(action==="book"){
+ if(action==="watch"||action==="unwatch"){
+ if(action==="watch")await p.$executeRaw`INSERT INTO cm_shops.watch(product,uid) VALUES(${product},${id}) ON CONFLICT DO NOTHING`;
+ else await p.$executeRaw`DELETE FROM cm_shops.watch WHERE product=${product} AND uid=${id}`;
+ }else if(action==="schedule"&&services.includes(item.category)&&item.vendorId===id){
+ const c:Plan=req.body.plan;
+ if(!c||!Array.isArray(c.days)||!c.days.length||c.days.length>7||!c.days.every(x=>Number.isInteger(x)&&x>=0&&x<=6)||![c.start,c.end,c.minutes].every(Number.isSafeInteger)||c.start<0||c.end>24||c.minutes<30||c.minutes%30||c.minutes>60*(c.end-c.start)||typeof c.open!=="boolean"||typeof c.portfolio!=="string"||c.portfolio.length>300||(c.portfolio&&!/^https:\/\/[^\s]+$/i.test(c.portfolio))||(c.max!==null&&(!Number.isSafeInteger(c.max)||c.max<item.price)))return fail("Check the days, price and working hours. Use a secure portfolio link.");
+ const plan=JSON.stringify({days:c.days,start:c.start,end:c.end,minutes:c.minutes,max:c.max,portfolio:c.portfolio,open:c.open});
+ await p.$executeRaw`INSERT INTO cm_shops.schedule VALUES(${product},${id},${plan}::jsonb) ON CONFLICT(product) DO UPDATE SET config=excluded.config,vendor=excluded.vendor`;
+ }else if(action==="book"){
  const when=new Date(slot);
  if(!services.includes(item.category)||item.vendorId===id||typeof slot!=="string"||!(when.getTime()>Date.now()&&when.getTime()<Date.now()+90*86400000)||when.getTime()%1800000!==0)return fail("Choose a future half-hour slot within 90 days.");
+ const minutes=await available(p,item.vendorId,product,when);
+ if(!minutes)return fail("Outside working hours or already booked. Choose another time.");
  const uid=randomUUID();
- if(!await p.$executeRaw`INSERT INTO cm_shops.booking(id,buyer,vendor,product,slot) SELECT ${uid},${id},${item.vendorId},${product},${when} WHERE NOT EXISTS (SELECT 1 FROM cm_shops.booking WHERE vendor=${item.vendorId} AND slot=${when} AND status='confirmed')`)return fail("Slot unavailable.");
+ if(!await p.$executeRaw`INSERT INTO cm_shops.booking(id,buyer,vendor,product,slot,minutes) SELECT ${uid},${id},${item.vendorId},${product},${when},${minutes} WHERE NOT EXISTS (SELECT 1 FROM cm_shops.booking WHERE vendor=${item.vendorId} AND slot=${when} AND status='confirmed')`)return fail("Slot unavailable.");
  }else if(item.vendorId===id&&action==="end")await p.$executeRaw`DELETE FROM cm_shops.sale WHERE product=${product} AND vendor=${id}`;
  else if(item.vendorId===id&&action==="sale"&&!services.includes(item.category)&&Number.isSafeInteger(price)&&price>0&&price<item.price&&[1,6,12,24,48].includes(hours)){
  const expires=new Date(Date.now()+hours*3600000);
- await p.$executeRaw`INSERT INTO cm_shops.sale VALUES(${product},${id},${price},${expires}) ON CONFLICT(product) DO UPDATE SET price=excluded.price,expires=excluded.expires`;
+ await p.$transaction(async tx=>{
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(51,${product}::int)`;
+ const [prior]=await tx.$queryRaw<{price:number}[]>`SELECT price FROM cm_shops.sale WHERE product=${product} AND expires>now()`;
+ await tx.$executeRaw`INSERT INTO cm_shops.sale VALUES(${product},${id},${price},${expires}) ON CONFLICT(product) DO UPDATE SET price=excluded.price,expires=excluded.expires`;
+ if(!prior||price<prior.price)await tx.$executeRaw`UPDATE cm_shops.watch SET alert=now() WHERE product=${product} AND uid<>${id}`;
+ });
  }else return fail("Use a lower whole-naira price on your own product.")
  }
  res.json({success:true})
  }catch(e:any){if(e?.meta?.code==="23505")return fail("This slot is taken or already requested.");throw e}
 });
 export default router;
+
+async function available(tx:import("../generated/prisma/client").Prisma.TransactionClient,vendor:string,product:number,slot:Date,duration?:number){
+ const [row]=await tx.$queryRaw<{config:Plan}[]>`SELECT config FROM cm_shops.schedule WHERE product=${product} AND vendor=${vendor}`;
+ const c=row?.config,minutes=c?.minutes??30;
+ const wat=new Date(slot.getTime()+3600000), t=wat.getUTCHours()*60+wat.getUTCMinutes();
+ if((duration&&duration!==minutes)||(c&&(!c.open||!c.days.includes(wat.getUTCDay())||t<c.start*60||t+minutes>c.end*60)))return 0;
+ const end=new Date(slot.getTime()+minutes*60000);
+ const busy=await tx.$queryRaw<unknown[]>`SELECT 1 FROM cm_shops.booking WHERE vendor=${vendor} AND status='confirmed' AND slot < ${end} AND slot+minutes*interval '1 minute'>${slot} LIMIT 1`;
+ return busy.length?0:minutes
+}

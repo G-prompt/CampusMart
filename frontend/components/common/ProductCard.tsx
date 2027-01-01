@@ -4,7 +4,8 @@ import {signal} from "@/lib/discovery";
 import { Icon, Place } from "./ShopTools";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type MouseEvent } from "react";
+import {useRouter} from "next/navigation";
+import { useRef,useEffect,useState, type MouseEvent } from "react";
 import type { Product } from "@/lib/products";
 import { formatNaira, isServiceCategory } from "@/lib/products";
 import { useSaved } from "./SavedContext";
@@ -23,6 +24,14 @@ export default function ProductCard({
   const { user } = useAuth();
   const [imageFailed, setImageFailed] = useState(false);
 
+  const router=useRouter();
+  const pending=useRef<number|null>(null);
+  const heart=useRef<HTMLButtonElement>(null);
+  useEffect(()=>()=>{if(pending.current!==null)window.clearTimeout(pending.current);pending.current=null},[product.id]);
+  const sale=product as Product & {originalPrice?:number,saleEnds?:string};
+  const [clock,tick]=useState(0);
+  useEffect(()=>{if(!sale.saleEnds)return;tick(Date.now());const t=setInterval(()=>tick(Date.now()),15000);return ()=>clearInterval(t)},[sale.saleEnds]);
+  const mins=clock&&sale.saleEnds?Math.ceil((Date.parse(sale.saleEnds)-clock)/60000):0;
   const saved = isSaved(product.id);
   const image = product.images?.[0];
   const sellerHref = product.vendorId ? `/seller/${product.vendorId}` : null;
@@ -49,6 +58,7 @@ export default function ProductCard({
     event.preventDefault();
     event.stopPropagation();
     const nowSaved = toggleSaved(product.id);if(nowSaved)void signal("save",product.id);
+    if(user&&!isService)void fetch((process.env.NEXT_PUBLIC_API_URL||"http://localhost:5000")+"/api/wallet/community",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+localStorage.getItem("campusmart-token")},body:JSON.stringify({action:nowSaved?"watch":"unwatch",product:product.id})}).catch(()=>{});
     window.dispatchEvent(
       new CustomEvent("campusmart-toast", {
         detail: {
@@ -77,6 +87,13 @@ export default function ProductCard({
       <div className="cm20-card-image campusmart-product-image relative aspect-[4/3] overflow-hidden">
         <Link
           href={`/marketplace/products/${product.id}`}
+          style={{touchAction:"manipulation"}}
+          onClick={(e:MouseEvent<HTMLAnchorElement>)=>{
+            if(!e.detail||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.button!==0)return;
+            e.preventDefault();
+            if(pending.current!==null){window.clearTimeout(pending.current);pending.current=null;if(!saved)heart.current?.click();return}
+            pending.current=window.setTimeout(()=>{pending.current=null;router.push("/marketplace/products/"+product.id)},280)
+          }}
           aria-label={`View ${product.title}`}
           className="relative block h-full w-full"
         >
@@ -100,7 +117,7 @@ export default function ProductCard({
         </Link>
         <button
           type="button"
-          onClick={handleSave}
+          ref={heart} onClick={handleSave}
           aria-pressed={saved}
           className="cm20-card-heart absolute right-3 top-3 transition hover:scale-105"
           aria-label={
@@ -146,7 +163,7 @@ export default function ProductCard({
           )}
         </div>
         <div className="cm-price">
-          <strong>{formatNaira(product.price)}</strong>{("saleEnds" in product && !!product.saleEnds)&&<small className="block font-bold text-amber-700">Flash sale</small>}
+          <div className="min-w-0"><strong>{formatNaira(clock&&sale.saleEnds&&mins<=0&&sale.originalPrice?sale.originalPrice:product.price)}</strong>{mins>0&&sale.originalPrice&&<small className="block text-[10px] font-bold"><s>{formatNaira(sale.originalPrice)}</s><br/>{Math.round(100*(1-product.price/sale.originalPrice))}% off · {Math.floor(mins/60)}h {mins%60}m</small>}</div>
           {!ownListing &&
             (needsOptions || isService ? (
               <Link

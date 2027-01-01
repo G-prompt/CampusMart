@@ -797,7 +797,7 @@ export default function AccountPanel({
                 Full name
                 <input
                   value={name}
-                  readOnly={studentVerified}
+                  readOnly={studentVerified || accountLoading} disabled={studentVerified} title={studentVerified?"Verified student name · Contact support for corrections":undefined}
                   required
                   maxLength={120}
                   onChange={(event) => {
