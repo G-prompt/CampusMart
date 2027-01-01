@@ -139,6 +139,27 @@ export function queueChat(){
    if(pending){pending=false;queueChat()}
  })
 }
+// Keep the alert preview short and pack the newest unread texts into a bounded data payload.
+type ChatText={id:string,body:string,createdAt:string,senderId:string};
+function chatData(row:{id:string,who:string,preview:string,unread:number,texts:ChatText[]}):Record<string,string>{
+ const trim=(s:string,n:number)=>Array.from(s).slice(0,n).join("");
+ const extra={mid:row.id,unread:String(row.unread),title:trim(row.who,70),body:trim(row.preview||"New message",150)};
+ const batch:ChatText[]=[];
+ const fits=(items:ChatText[])=>Buffer.byteLength(JSON.stringify({...extra,batch:JSON.stringify(items)}),"utf8")<=3200;
+ for(const text of row.texts){
+   if(fits([text,...batch])){batch.unshift(text);continue}
+   if(!batch.length){
+     let length=Array.from(text.body).length;
+     while(length>0){
+       length=Math.floor(length*0.8);
+       const short={...text,body:trim(text.body,length)+"…"};
+       if(fits([short])){batch.push(short);break}
+     }
+   }
+   break;
+ }
+ return {...extra,batch:JSON.stringify(batch)};
+}
 async function chatAlerts(){
  if(!prepared){
   const [table]=await db.$queryRaw<{secured:boolean}[]>`SELECT relrowsecurity AS secured FROM pg_catalog.pg_class WHERE oid=to_regclass('public.cm_chat_alert')`;
@@ -148,7 +169,7 @@ async function chatAlerts(){
   });
   prepared=true;
  }
- const rows=await db.$queryRaw<{id:string,chat:string,push:string,session:string,who:string,preview:string,unread:number}[]>`
+ const rows=await db.$queryRaw<{id:string,chat:string,push:string,session:string,who:string,preview:string,unread:number,texts:ChatText[]}[]>`
  WITH recent AS (
  SELECT DISTINCT ON (m."conversationId",m."senderId") m.id,m."conversationId" chat,
  (count(*) OVER (PARTITION BY m."conversationId",m."senderId"))::int unread,
@@ -157,8 +178,16 @@ async function chatAlerts(){
  WHERE c."lastMessageAt"> (now() AT TIME ZONE 'UTC')-interval '10 minutes'
  AND m."createdAt" BETWEEN (now() AT TIME ZONE 'UTC')-interval '10 minutes' AND (now() AT TIME ZONE 'UTC')+interval '2 seconds'
  AND m."deletedAt" IS NULL AND m."createdAt">COALESCE(CASE WHEN m."senderId"=c."buyerId" THEN c."vendorLastReadAt" ELSE c."buyerLastReadAt" END,'-infinity'::timestamp)
- ORDER BY m."conversationId",m."senderId",m."createdAt" DESC)
- SELECT r.id,r.chat,r.unread,d.push,d.session,COALESCE(NULLIF(v."businessName",''),sender.name,'New message') who,left(msg.body,150) preview FROM recent r
+ ORDER BY m."conversationId",m."senderId",m."createdAt" DESC,m.id DESC)
+ SELECT r.id,r.chat,r.unread,d.push,d.session,COALESCE(NULLIF(v."businessName",''),sender.name,'New message') who,left(msg.body,150) preview,
+ (SELECT json_agg(x ORDER BY x."createdAt" DESC,x.id DESC) FROM (
+   SELECT m.id,left(m.body,3201) body,m."senderId",
+      to_char(m."createdAt",'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"
+   FROM "Message" m WHERE m."conversationId"=r.chat AND m."senderId"=msg."senderId"
+   AND m."deletedAt" IS NULL AND (m."createdAt",m.id)<=(msg."createdAt",msg.id)
+   AND m."createdAt">=(now() AT TIME ZONE 'UTC')-interval '10 minutes'
+   ORDER BY m."createdAt" DESC,m.id DESC LIMIT LEAST(r.unread,8)
+ ) x) texts FROM recent r
  JOIN "Message" msg ON msg.id=r.id JOIN "User" sender ON sender.id=msg."senderId"
  LEFT JOIN "VendorProfile" v ON v."userId"=sender.id JOIN "User" u ON r.uid=u.id
  JOIN LATERAL (SELECT push,session FROM cm_device WHERE uid=r.uid AND platform='android' AND push IS NOT NULL ORDER BY seen DESC LIMIT 1) d ON true
@@ -166,7 +195,7 @@ async function chatAlerts(){
  for(let i=0;i<rows.length;i+=6)await Promise.all(rows.slice(i,i+6).map(async row=>{
    if(!await db.$executeRaw`INSERT INTO cm_chat_alert(mid) VALUES(${row.id}) ON CONFLICT DO NOTHING`)return;
    try{
-     const result=await sendChecked(row.push,"messages",row.chat,false,row.session,{mid:row.id,unread:String(row.unread),title:row.who,body:row.preview||"New message"});
+     const result=await sendChecked(row.push,"messages",row.chat,false,row.session,chatData(row));
      if(result.ok){console.info("CM chat push accepted");return}
    }catch(e){report("chat send",e)}
    await db.$executeRaw`DELETE FROM cm_chat_alert WHERE mid=${row.id}`;
