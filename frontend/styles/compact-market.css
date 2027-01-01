@@ -17,3 +17,14 @@ article.campusmart-product-card .cm20-card-heart{width:28px;height:28px;right:4p
 article.campusmart-product-card .cm20-card-heart svg{width:15px;height:15px}
 .cm20-home .cm20-surface,.cm20-home .cm20-merch-section{padding-block:24px}
 }
+
+.campusmart-product-card .cm-sale-stamp{position:absolute;pointer-events:none;left:0;bottom:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:3px;background:#381329eb;color:#fff;padding:4px 6px;font-size:11px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.cm-sale-stamp span{color:#ffdc72}
+.cm-sale-stamp s{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){
+article.campusmart-product-card .cm-info h3{height:2.4em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+article.campusmart-product-card .cm-info :is(.cm-by,.cm-meta,.cm-place,.cm-price strong){display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+article.campusmart-product-card .cm-info .cm-meta{height:13px}
+article.campusmart-product-card .cm-sale-stamp{flex-direction:column;align-items:start;gap:1px;padding:3px 5px;font-size:clamp(9px,2.5vw,11px)}
+.cm-sale-stamp s{max-width:100%}
+}

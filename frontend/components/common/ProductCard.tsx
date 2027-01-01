@@ -115,6 +115,7 @@ export default function ProductCard({
             />
           )}
         </Link>
+        {mins>0&&!!sale.originalPrice&&<small className="cm-sale-stamp"><s>{formatNaira(sale.originalPrice)}</s><span>{Math.round(100*(1-product.price/sale.originalPrice))}% off · {Math.floor(mins/60)}h {mins%60}m</span></small>}
         <button
           type="button"
           ref={heart} onClick={handleSave}
@@ -163,7 +164,7 @@ export default function ProductCard({
           )}
         </div>
         <div className="cm-price">
-          <div className="min-w-0"><strong>{formatNaira(clock&&sale.saleEnds&&mins<=0&&sale.originalPrice?sale.originalPrice:product.price)}</strong>{mins>0&&sale.originalPrice&&<small className="block text-[10px] font-bold"><s>{formatNaira(sale.originalPrice)}</s><br/>{Math.round(100*(1-product.price/sale.originalPrice))}% off · {Math.floor(mins/60)}h {mins%60}m</small>}</div>
+          <div className="min-w-0"><strong>{formatNaira(clock&&sale.saleEnds&&mins<=0&&sale.originalPrice?sale.originalPrice:product.price)}</strong></div>
           {!ownListing &&
             (needsOptions || isService ? (
               <Link

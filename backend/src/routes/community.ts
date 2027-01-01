@@ -23,9 +23,31 @@ router.get("/schedule/:id",async(req,res)=>{
  res.set("Cache-Control","no-store").json({plan:row?.config??null,price:item.price});
 });
 router.use(requireAuth);
+router.get("/inbox",async(req:AuthenticatedRequest,res)=>{
+ await prepare();const id=req.user!.id;
+ const notifications=await p.$queryRaw`SELECT * FROM (
+ SELECT id,type::text kind,title,message,("createdAt" AT TIME ZONE 'UTC') AS stamp,"readAt" IS NOT NULL AS seen,NULL::text vendor,NULL::text image FROM "Notification" WHERE "userId"=${id}
+ UNION ALL SELECT k,kind,title,body,stamp,seen,vendor,image FROM cm_shops.inbox WHERE uid=${id}
+ ) t ORDER BY stamp DESC LIMIT 100`;
+ res.set("Cache-Control","no-store").json({success:true,notifications});
+});
+router.get("/badge",async(req:AuthenticatedRequest,res)=>{
+ await prepare();const id=req.user!.id;
+ const [row]=await p.$queryRaw<{total:number}[]>`SELECT ((SELECT count(*) FROM cm_shops.inbox WHERE uid=${id} AND NOT seen)+(SELECT count(*) FROM "Notification" WHERE "userId"=${id} AND "readAt" IS NULL))::int total`;
+ res.set("Cache-Control","no-store").json({success:true,unreadCount:row.total});
+});
+router.post("/seen",async(req:AuthenticatedRequest,res)=>{
+ await prepare();const id=req.user!.id,key=req.body?.id;
+ if(typeof key!=="string"||!key)return res.sendStatus(400);
+ await p.$transaction(async tx=>{
+ await tx.$executeRaw`UPDATE cm_shops.inbox SET seen=true,pending=false WHERE uid=${id} AND (${key}='*' OR k=${key})`;
+ await tx.$executeRaw`UPDATE "Notification" SET "readAt"=now() AT TIME ZONE 'UTC' WHERE "userId"=${id} AND "readAt" IS NULL AND (${key}='*' OR id=${key})`;
+ });
+ res.json({success:true});
+});
 router.get("/",async(req:AuthenticatedRequest,res)=>{
  await prepare();const id=req.user!.id;
- const following=await p.$queryRaw`SELECT f.vendor,v."businessName" AS name FROM cm_shops.follow f JOIN public."VendorProfile" v ON v."userId"=f.vendor WHERE f.buyer=${id} ORDER BY name`;
+ const following=await p.$queryRaw`SELECT f.vendor,f.mode,v."businessName" AS name FROM cm_shops.follow f JOIN public."VendorProfile" v ON v."userId"=f.vendor WHERE f.buyer=${id} ORDER BY name`;
  const bookings=await p.$queryRaw`SELECT b.id,b.slot,b.status,b.product,b.vendor=${id} AS incoming,p.title,CASE WHEN b.vendor=${id} THEN u.name ELSE v."businessName" END AS party FROM cm_shops.booking b JOIN public."Product" p ON p.id=b.product JOIN public."User" u ON u.id=b.buyer JOIN public."VendorProfile" v ON v."userId"=b.vendor WHERE b.buyer=${id} OR b.vendor=${id} ORDER BY (b.slot>now()) DESC,abs(extract(epoch FROM b.slot-now())) LIMIT 100`;
  res.set("Cache-Control","no-store").json({success:true,following,bookings});
 });
@@ -34,12 +56,18 @@ router.post("/",async(req:AuthenticatedRequest,res)=>{
  const {action,vendor,product,price,hours,slot,booking}=req.body||{};
  const fail=(message:string)=>res.status(400).json({success:false,message});
  try{
- if(action==="follow"||action==="unfollow"){
+ if(action==="shopMode"&&typeof vendor==="string"&&["all","highlights","silent"].includes(req.body.mode)){
+ await p.$executeRaw`UPDATE cm_shops.follow SET mode=${req.body.mode},since=now() WHERE buyer=${id} AND vendor=${vendor}`;
+ await p.$executeRaw`DELETE FROM cm_shops.inbox WHERE uid=${id} AND vendor=${vendor}`;
+ }else if(action==="follow"||action==="unfollow"){
  if(typeof vendor!=="string"||vendor===id)return fail("Choose another shop.");
  if(action==="follow"){
  if(!(await getSellerEligibilityMap([vendor])).get(vendor)?.canSell)return fail("Shop unavailable.");
- await p.$executeRaw`INSERT INTO cm_shops.follow VALUES(${id},${vendor}) ON CONFLICT DO NOTHING`;
- }else await p.$executeRaw`DELETE FROM cm_shops.follow WHERE buyer=${id} AND vendor=${vendor}`;
+ await p.$executeRaw`INSERT INTO cm_shops.follow(buyer,vendor) VALUES(${id},${vendor}) ON CONFLICT DO NOTHING`;
+ }else{
+ await p.$executeRaw`DELETE FROM cm_shops.follow WHERE buyer=${id} AND vendor=${vendor}`;
+ await p.$executeRaw`DELETE FROM cm_shops.inbox WHERE uid=${id} AND vendor=${vendor}`;
+ }
  }else if(["confirmed","declined","cancelled"].includes(action)&&typeof booking==="string"){
  const count=await p.$transaction(async tx=>{
  if(action==="cancelled")return tx.$executeRaw`UPDATE cm_shops.booking SET status='cancelled' WHERE id=${booking} AND (buyer=${id} OR vendor=${id}) AND status IN ('pending','confirmed') AND slot>now()`;
@@ -51,6 +79,10 @@ router.post("/",async(req:AuthenticatedRequest,res)=>{
  return tx.$executeRaw`UPDATE cm_shops.booking SET status=${action} WHERE id=${booking} AND vendor=${id} AND status='pending' AND slot>now()`;
  });
  if(!count)return fail("This request is no longer available.");
+ await p.$executeRaw`INSERT INTO cm_shops.inbox(uid,k,kind,title,body,image)
+ SELECT CASE WHEN b.vendor=${id} THEN b.buyer ELSE b.vendor END,'booking:'||b.id,'booking','Booking '||b.status,p.title,p.images[1]
+ FROM cm_shops.booking b JOIN "Product" p ON p.id=b.product WHERE b.id=${booking}
+ ON CONFLICT(uid,k) DO UPDATE SET title=excluded.title,stamp=now(),pending=true,seen=false`.catch(()=>console.warn("Booking alert unavailable"));
  }else{
  if(!Number.isSafeInteger(product))return fail("Choose a listing.");
  const item=await p.product.findUnique({where:{id:product}});
@@ -70,6 +102,10 @@ router.post("/",async(req:AuthenticatedRequest,res)=>{
  if(!minutes)return fail("Outside working hours or already booked. Choose another time.");
  const uid=randomUUID();
  if(!await p.$executeRaw`INSERT INTO cm_shops.booking(id,buyer,vendor,product,slot,minutes) SELECT ${uid},${id},${item.vendorId},${product},${when},${minutes} WHERE NOT EXISTS (SELECT 1 FROM cm_shops.booking WHERE vendor=${item.vendorId} AND slot=${when} AND status='confirmed')`)return fail("Slot unavailable.");
+ await p.$executeRaw`INSERT INTO cm_shops.inbox(uid,k,kind,title,body,image)
+ SELECT CASE WHEN b.vendor=${id} THEN b.buyer ELSE b.vendor END,'booking:'||b.id,'booking','Booking '||b.status,p.title,p.images[1]
+ FROM cm_shops.booking b JOIN "Product" p ON p.id=b.product WHERE b.id=${uid}
+ ON CONFLICT(uid,k) DO UPDATE SET title=excluded.title,stamp=now(),pending=true,seen=false`.catch(()=>console.warn("Booking alert unavailable"));
  }else if(item.vendorId===id&&action==="end")await p.$executeRaw`DELETE FROM cm_shops.sale WHERE product=${product} AND vendor=${id}`;
  else if(item.vendorId===id&&action==="sale"&&!services.includes(item.category)&&Number.isSafeInteger(price)&&price>0&&price<item.price&&[1,6,12,24,48].includes(hours)){
  const expires=new Date(Date.now()+hours*3600000);
@@ -77,7 +113,9 @@ router.post("/",async(req:AuthenticatedRequest,res)=>{
  await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(51,${product}::int)`;
  const [prior]=await tx.$queryRaw<{price:number}[]>`SELECT price FROM cm_shops.sale WHERE product=${product} AND expires>now()`;
  await tx.$executeRaw`INSERT INTO cm_shops.sale VALUES(${product},${id},${price},${expires}) ON CONFLICT(product) DO UPDATE SET price=excluded.price,expires=excluded.expires`;
- if(!prior||price<prior.price)await tx.$executeRaw`UPDATE cm_shops.watch SET alert=now() WHERE product=${product} AND uid<>${id}`;
+ if(!prior||price<prior.price)await tx.$executeRaw`INSERT INTO cm_shops.inbox(uid,k,kind,title,body,image)
+ SELECT w.uid,'sale:'||w.product,'sale','Price drop',p.title,p.images[1] FROM cm_shops.watch w JOIN "Product" p ON p.id=w.product WHERE w.product=${product} AND w.uid<>${id}
+ ON CONFLICT(uid,k) DO UPDATE SET stamp=now(),pending=true,seen=false,body=excluded.body,image=excluded.image`;
  });
  }else return fail("Use a lower whole-naira price on your own product.")
  }

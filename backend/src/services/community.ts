@@ -5,6 +5,9 @@ export function prepare(){
  return ready??=prisma.$transaction(async tx=>{
  await tx.$executeRawUnsafe("CREATE SCHEMA IF NOT EXISTS cm_shops");
  await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_shops.follow(buyer text,vendor text,PRIMARY KEY(buyer,vendor))");
+ await tx.$executeRawUnsafe("ALTER TABLE cm_shops.follow ADD COLUMN IF NOT EXISTS mode text NOT NULL DEFAULT 'highlights', ADD COLUMN IF NOT EXISTS since timestamptz NOT NULL DEFAULT now()");
+ await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_shops.inbox(uid text,k text,kind text,title text,body text,stamp timestamptz DEFAULT now(),seen boolean DEFAULT false,pending boolean DEFAULT true,lastpush timestamptz,vendor text,image text,PRIMARY KEY(uid,k))");
+ await tx.$executeRawUnsafe("REVOKE ALL ON cm_shops.inbox FROM PUBLIC");
  await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_shops.sale(product int PRIMARY KEY,vendor text NOT NULL,price int NOT NULL CHECK(price>0),expires timestamptz NOT NULL)");
  await tx.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS cm_shops.booking(id text PRIMARY KEY,buyer text NOT NULL,vendor text NOT NULL,product int NOT NULL,slot timestamptz NOT NULL,status text NOT NULL DEFAULT 'pending')`);
  await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_shops.schedule(product int PRIMARY KEY,vendor text NOT NULL,config jsonb NOT NULL)");
