@@ -64,7 +64,7 @@ export async function debitTest(
       buyerId,
       parts.map((p) => p.vendorId),
     ) ||
-    fee !== 100 ||
+    !Number.isSafeInteger(fee) || fee < 0 || fee > 100 ||
     !Number.isSafeInteger(total) ||
     parts.some((p) => !Number.isSafeInteger(p.amount) || p.amount <= 0) ||
     parts.reduce((a, p) => a + p.amount, fee) !== total
@@ -129,7 +129,7 @@ export async function finishTest(
       where: { orderId, status: { not: "refunded" } },
     }))
   ) {
-    await tx.testOrderEntry.create({
+    if(order.fee>0)await tx.testOrderEntry.create({
       data: {
         orderId,
         userId: order.buyerId,

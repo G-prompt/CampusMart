@@ -1,6 +1,7 @@
 import {Presence} from "@/components/common/BetaAlerts";
 import "@/styles/globals.css";
 import "@/styles/shop.css";
+import "@/styles/compact-market.css";
 
 import RouteShell from "@/components/common/RouteShell";
 import { CampusMartConfirmProvider } from "@/components/common/CampusMartConfirm";

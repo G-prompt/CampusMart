@@ -1060,7 +1060,7 @@ export default function Page() {
         </section>
         <div className="cm-actions">
           <Link onClick={openCheck} href={canSell?"/vendor/add-listing":setupAction.href}><Icon name="plus"/>{canSell?"Add product":setupAction.buttonLabel}</Link>
-          <Link href={"/seller/"+user.id}><Icon name="bag"/>View shop</Link>
+          <Link href={"/seller/"+user.id}><Icon name="bag"/>View shop</Link><Link href="/community">Service bookings</Link>
         </div>
         {!loading &&
         eligibility &&

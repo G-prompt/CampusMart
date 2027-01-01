@@ -142,7 +142,7 @@ export async function startPaystackSandbox(
         .json({
           success: true,
           reference,
-          accessCode: payment.accessCode,
+          checkoutUrl:payment.checkoutUrl, accessCode: payment.accessCode,
           amountNaira,
           notice:
             "Paystack TEST payment only. Nothing will be added to CampusMart's spendable wallet.",

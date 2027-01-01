@@ -27,6 +27,7 @@ const API_URL =
 export default function Page() {
  const {user}=useAuth()
  const cards=useRef<HTMLElement>(null)
+  const [priceOrder,setPriceOrder]=useState("default"),[under,setUnder]=useState(0);
   const [products, setProducts] =
     useState<Product[]>([]);
   const [selectedCategory, setSelectedCategory] =
@@ -105,10 +106,11 @@ useEffect(()=>{if(selectedCategory!=="All services")void signal("category",selec
           .toLowerCase()
           .includes(query);
 
-      return matchesCategory && matchesSearch;
+      return matchesCategory && matchesSearch && (!under||product.price<under);
     });
+    if(priceOrder!=="default")return filtered.sort((a,b)=>(a.price-b.price)*(priceOrder==="asc"?1:-1));
     return user?.id?mix(filtered):typeof window==="undefined"?filtered:guestOrder(filtered)
-  }, [products, search, selectedCategory,user?.id]);
+  }, [products, search, selectedCategory,user?.id,under,priceOrder]);
 useEffect(()=>{if(cards.current&&!loading)return observeCards(cards.current)},[visibleServices,loading])
 
   return (
@@ -137,7 +139,7 @@ useEffect(()=>{if(cards.current&&!loading)return observeCards(cards.current)},[v
           </Link>
         </div>
 
-        <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+<div className="my-3 flex flex-wrap gap-2 text-sm font-bold"><select className="rounded-xl border bg-transparent p-2" aria-label="Sort" value={priceOrder} onChange={e=>setPriceOrder(e.target.value)}><option value="default">Recommended</option><option value="asc">Price low to high</option><option value="desc">Price high to low</option></select><select aria-label="Price range" className="rounded-xl border bg-transparent p-2" value={under} onChange={e=>setUnder(Number(e.target.value))}><option value={0}>All prices</option>{[5000,10000,20000,50000].map(n=><option key={n} value={n}>Under ₦{n.toLocaleString()}</option>)}</select></div><div className="mt-4 flex gap-2 overflow-x-auto pb-1">
           {["All services", ...serviceCategories].map((category) => (
             <button
               key={category}

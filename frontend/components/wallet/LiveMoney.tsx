@@ -105,7 +105,7 @@ export function Fund({ refresh }: { refresh: () => void }) {
       </label>
       {quote && (
         <p>
-          Processing fee {fmt(quote / 100 - amount)} · Wallet credit{" "}
+          Paystack processing fee {fmt(quote / 100 - amount)} · Wallet credit{" "}
           {fmt(amount)}
         </p>
       )}

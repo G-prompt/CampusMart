@@ -146,7 +146,7 @@ export default function ProductCard({
           )}
         </div>
         <div className="cm-price">
-          <strong>{formatNaira(product.price)}</strong>
+          <strong>{formatNaira(product.price)}</strong>{("saleEnds" in product && !!product.saleEnds)&&<small className="block font-bold text-amber-700">Flash sale</small>}
           {!ownListing &&
             (needsOptions || isService ? (
               <Link

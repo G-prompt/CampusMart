@@ -18,6 +18,7 @@ import {campusSpots} from "@/lib/campusSpots";
 type PickupMode = "waybill" | "shared_campus" | "seller_points";
 
 type ProductMetadata = {
+  price:number;
   shopName?:string;
   id: number;
   vendorId?: string;
@@ -86,7 +87,6 @@ function sellerProductLabel(group: SellerGroup) {
 export default function Page() {
   const {
     items,
-    subtotal,
     clearCart,
     updateQuantity,
     removeFromCart,
@@ -318,8 +318,8 @@ export default function Page() {
         );
 
         return {
-          ...item,
-          vendorId: item.vendorId || metadata?.vendorId || "",
+          ...item,price:metadata?.price??item.price,
+          vendorId: metadata?.vendorId || "",
           seller:
             metadata?.shopName || item.seller ||
             metadata?.seller ||
@@ -330,6 +330,7 @@ export default function Page() {
     [items, productMetadata]
   );
 
+  const subtotal=resolvedItems.reduce((sum,item)=>sum+item.price*item.quantity,0);
   const unresolvedItems = resolvedItems.filter(
     (item) => !item.vendorId
   );
@@ -535,7 +536,18 @@ export default function Page() {
    * CHECKOUT VALIDATION
    */
 
-  const fee = subtotal > 0 ? 100 : 0;
+  const [code,setCode]=useState(""),[promo,setPromo]=useState<{code:string,fee:number,discount:number}|null>(null),[checking,setChecking]=useState(false),[promoError,setPromoError]=useState("");
+ async function redeem(){
+ if(checking||placingOrder)return;
+ setChecking(true);setPromoError("");
+ try{
+ const response=await fetch(API_URL+"/api/wallet/promo",{method:"POST",headers:{Authorization:"Bearer "+localStorage.getItem("campusmart-token"),"Content-Type":"application/json"},body:JSON.stringify({code})});
+ const d=await response.json();
+ if(!response.ok||!Number.isInteger(d.fee)||d.fee<0||d.fee>99)throw Error(d.message||"Invalid code.");
+ setPromo(d);setCode(d.code)
+ }catch(e){setPromoError(e instanceof Error?e.message:"Please retry.")}finally{setChecking(false)}
+ }
+ const fee=subtotal>0?(promo?.fee??100):0;
   const total = subtotal + fee;
 
   const sellerPickupReady =
@@ -644,7 +656,7 @@ export default function Page() {
             selectedSize: item.selectedSize ?? null,
             selectedColor: item.selectedColor ?? null,
           })),
-          checkoutKey: checkoutKey.current,sandbox,live,expectedTotal:total,
+          checkoutKey: checkoutKey.current,sandbox,live,promoCode:promo?.code,expectedTotal:total,
           secondaryPhone: secondaryPhone.trim() || null,
           pickupMode,
           ...(pickupMode === "waybill"? {waybillAcknowledged:waybillOk}:pickupMode === "shared_campus"
@@ -1251,9 +1263,13 @@ export default function Page() {
               </span>
 
               <span className="font-bold">
-                {formatNaira(fee)}
+                {promo&&<del className="mr-2 opacity-60">₦100</del>}{formatNaira(fee)}
               </span>
             </div>
+ <details className="rounded-xl border p-3"><summary className="cursor-pointer font-bold">{promo?promo.code+" · Saved ₦"+promo.discount:"Have a promo code?"}</summary>
+ <div className="flex gap-2 mt-3"><input aria-label="Promo code" className="min-w-0 flex-1 rounded-lg border bg-transparent p-2 uppercase" placeholder="Enter code" disabled={!!promo||checking||placingOrder} value={code} maxLength={24} onChange={e=>{setCode(e.target.value);setPromoError("")}}/>
+ <button type="button" className="rounded-lg bg-amber-400 px-3 text-black font-bold" disabled={checking||placingOrder||!code.trim()} onClick={()=>promo?(setPromo(null),setCode("")):void redeem()}>{checking?"Checking…":promo?"Remove":"Apply"}</button></div>
+ <p role="status">{promoError}</p></details>
 
             <div className="flex justify-between gap-3 border-t border-slate-200 pt-2.5">
               <span className="font-black">
@@ -1355,7 +1371,7 @@ export default function Page() {
               </div>
             </div>
 
-            {sandbox&&<p className="my-3 rounded-lg bg-amber-100 p-3 text-xs text-amber-950">Test sellers only. No real payment or delivery. The total includes a ₦100 test fee.</p>}
+            {sandbox&&<p className="my-3 rounded-lg bg-amber-100 p-3 text-xs text-amber-950">Test sellers only. No real payment or delivery. Test checkout fee {formatNaira(fee)}.</p>}
             {walletUnavailable ? (
               <p className="mt-2 text-xs text-red-700">
                 Wallet balance could not be verified.
@@ -1396,7 +1412,7 @@ export default function Page() {
             <button
               type="button"
               disabled={
-                placingOrder ||
+                placingOrder || checking ||
                 metadataLoading ||
                 pickupLoading ||
                 !!pickupError ||

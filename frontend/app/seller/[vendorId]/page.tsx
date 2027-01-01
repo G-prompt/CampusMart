@@ -1,4 +1,5 @@
 "use client";
+import {Community} from "@/components/common/Community";
 
 import ProductCard from "@/components/common/ProductCard";
 import { Icon, Place, Share } from "@/components/common/ShopTools";
@@ -145,6 +146,7 @@ export default function Page() {
 
   const [storefront, setStorefront] = useState<Storefront | null>(null);
 
+  const [priceOrder,setPriceOrder]=useState("default"),[under,setUnder]=useState(0);
   const [products, setProducts] = useState<StorefrontProduct[]>([]);
 
   const [loading, setLoading] = useState(true);
@@ -575,6 +577,7 @@ export default function Page() {
 
   const ownStorefront = Boolean(user && user.id === storefront.sellerId);
 
+  const shown=products.filter(p=>!under||p.price<under).sort((a,b)=>priceOrder==="default"?0:(a.price-b.price)*(priceOrder==="asc"?1:-1));
   const cover = products.find((p) => p.images?.length)?.images[0];
   return (
     <main className="cm-sheet cm-store">
@@ -596,7 +599,7 @@ export default function Page() {
           initials
         )}
       </div>
-      <h1>{storefront.businessName}</h1>
+      <h1>{storefront.businessName}</h1><Community vendor={vendorId}/>
       <div className="cm-meta">
         <Place code={university?.shortName} campus={universityLabel} />
         {storefront.badges.vendorVerified
@@ -746,8 +749,8 @@ export default function Page() {
         ))}
       </nav>
       {tab === "Products" ? (
-        <div className="cm-two">
-          {products.map((p) => (
+        <><div className="my-3 flex flex-wrap gap-2 text-sm font-bold"><select className="rounded-xl border bg-transparent p-2" aria-label="Sort" value={priceOrder} onChange={e=>setPriceOrder(e.target.value)}><option value="default">Recommended</option><option value="asc">Price low to high</option><option value="desc">Price high to low</option></select><select aria-label="Price range" className="rounded-xl border bg-transparent p-2" value={under} onChange={e=>setUnder(Number(e.target.value))}><option value={0}>All prices</option>{[5000,10000,20000,50000].map(n=><option key={n} value={n}>Under ₦{n.toLocaleString()}</option>)}</select></div><div className="cm-three">
+          {shown.map((p) => (
             <ProductCard
               key={p.id}
               product={{
@@ -759,8 +762,8 @@ export default function Page() {
               }}
             />
           ))}
-          {!products.length && <p>No active listings.</p>}
-        </div>
+          {!shown.length && <p>No matching listings.</p>}
+        </div></>
       ) : tab === "Reviews" ? (
         <section>
           {storefront.reviews?.length ? (

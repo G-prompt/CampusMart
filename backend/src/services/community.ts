@@ -1,0 +1,19 @@
+import {prisma} from "../lib/prisma";
+import type {Prisma} from "../generated/prisma/client";
+let ready: Promise<void>|undefined;
+export function prepare(){
+ return ready??=prisma.$transaction(async tx=>{
+ await tx.$executeRawUnsafe("CREATE SCHEMA IF NOT EXISTS cm_shops");
+ await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_shops.follow(buyer text,vendor text,PRIMARY KEY(buyer,vendor))");
+ await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_shops.sale(product int PRIMARY KEY,vendor text NOT NULL,price int NOT NULL CHECK(price>0),expires timestamptz NOT NULL)");
+ await tx.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS cm_shops.booking(id text PRIMARY KEY,buyer text NOT NULL,vendor text NOT NULL,product int NOT NULL,slot timestamptz NOT NULL,status text NOT NULL DEFAULT 'pending')`);
+ await tx.$executeRawUnsafe("CREATE UNIQUE INDEX IF NOT EXISTS confirmed_slot ON cm_shops.booking(vendor,slot) WHERE status='confirmed'");
+ await tx.$executeRawUnsafe("CREATE UNIQUE INDEX IF NOT EXISTS pending_request ON cm_shops.booking(buyer,product,slot) WHERE status IN ('pending','confirmed')");
+ }).catch(e=>{ready=undefined;throw e})
+}
+export async function prices<T extends {id:number,price:number}>(items:T[],tx?:Prisma.TransactionClient):Promise<(T&{originalPrice?:number,saleEnds?:Date})[]>{
+ if(!tx)await prepare();
+ const rows=await (tx||prisma).$queryRaw<{product:number,price:number,expires:Date}[]>`SELECT product,price,expires FROM cm_shops.sale WHERE expires>clock_timestamp()`;
+ const map=new Map(rows.map(r=>[r.product,r]));
+ return items.map(p=>{const sale=map.get(p.id);return sale&&sale.price<p.price?{...p,originalPrice:p.price,price:sale.price,saleEnds:sale.expires}:p})
+}

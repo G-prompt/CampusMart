@@ -204,6 +204,7 @@ function MarketplaceContent() {
 
   const [sortBy, setSortBy] = useState("recommended");
 
+  const [local,setLocal]=useState(false);
   const [maxPrice, setMaxPrice] = useState("all");
 
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -342,7 +343,7 @@ setProducts(user?.id?rows:guestOrder(rows));
   const resetFilters = () => {
     setSortBy("recommended");
 
-    setMaxPrice("all");
+    setMaxPrice("all");setLocal(false);
 
     setCurrentPage(1);
 
@@ -356,7 +357,7 @@ setProducts(user?.id?rows:guestOrder(rows));
   const eligibleProducts = useMemo(
     () =>
       products.filter(
-        (product) => maxPrice === "all" || product.price <= Number(maxPrice),
+        (product) => maxPrice === "all" || product.price < Number(maxPrice),
       ),
     [products, maxPrice],
   );
@@ -395,7 +396,7 @@ setProducts(user?.id?rows:guestOrder(rows));
   const selected = (searchParams.get("category") || "")
     .split("|")
     .filter((s) => options.includes(s) && s !== "All");
-  const candidates = eligibleProducts
+  const candidates = eligibleProducts.filter(p=>!local||isLocalProduct(p))
     .filter(
       (p) =>
         !selected.length ||
@@ -409,10 +410,10 @@ setProducts(user?.id?rows:guestOrder(rows));
     .filter((x) => x.score > 0)
     .sort(
       (a, b) =>
-        b.score-a.score || (sortBy==="recommended"?0:Number(isLocalProduct(b.p))-Number(isLocalProduct(a.p))||normalSort(a.p,b.p)),
+        sortBy==="recommended"?b.score-a.score:normalSort(a.p,b.p),
     )
     .map((x) => x.p);
-  useEffect(() => setCurrentPage(1), [searchParams]);
+  useEffect(() => setCurrentPage(1), [searchParams,local]);
   const rankedProducts=sortBy==="recommended"?mix(candidates):candidates;
 useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice])
 const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
@@ -466,7 +467,7 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
           >
             <FilterIcon />
           </button>
-        </header>
+        </header>{user&&<Link href="/community" className="inline-block mb-3 text-sm font-bold underline">Following & bookings</Link>}
         {error ? (
           <button onClick={() => setReloadKey((k) => k + 1)}>
             {error} · Retry
@@ -532,9 +533,9 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
               </button>
             </div>
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-5 space-y-3">{(userUniversityId||userCampus)&&<label className="block text-sm font-semibold"><input type="checkbox" checked={local} onChange={e=>setLocal(e.target.checked)}/> My campus only</label>}
               <label className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">
-                Maximum price
+                Price range
                 <select
                   value={maxPrice}
                   onChange={(event) => {
@@ -551,11 +552,11 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
                 >
                   <option value="all">Any</option>
 
-                  <option value="10000">₦10k</option>
+                  <option value="5000">Under ₦5k</option><option value="10000">Under ₦10k</option>
 
-                  <option value="20000">₦20k</option>
+                  <option value="20000">Under ₦20k</option>
 
-                  <option value="30000">₦30k</option>
+                  <option value="30000">Under ₦30k</option><option value="50000">Under ₦50k</option>
                 </select>
               </label>
 
@@ -579,9 +580,9 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
 
                   <option value="rating">Top rated</option>
 
-                  <option value="price-low">Price low</option>
+                  <option value="price-low">Price low to high</option>
 
-                  <option value="price-high">Price high</option>
+                  <option value="price-high">Price high to low</option>
                 </select>
               </label>
 <div className="space-y-3 rounded-xl border p-3 text-sm"><strong>Recommendations</strong>

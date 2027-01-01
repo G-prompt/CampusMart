@@ -46,7 +46,7 @@ export async function presence(req:AuthenticatedRequest,res:Response){
   }catch{return res.sendStatus(503)}
 }
 let bearer="",until=0;
-async function push(token:string){
+async function push(token:string,target:string,chat=""){
   const service=JSON.parse(env.CM_FCM_SERVICE_ACCOUNT!);
   if(Date.now()>=until){
     const assertion=jwt.sign({scope:"https://www.googleapis.com/auth/firebase.messaging"},service.private_key,{algorithm:"RS256",issuer:service.client_email,audience:"https://oauth2.googleapis.com/token",expiresIn:3600});
@@ -55,7 +55,7 @@ async function push(token:string){
     bearer=(await auth.json() as any).access_token;
     until=Date.now()+3000000;
   }
-  return fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(service.project_id)+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({message:{token,notification:{title:"CampusMart",body:"You have an unread update. Open your inbox."},android:{ttl:"300s"}}})});
+  return fetch("https://fcm.googleapis.com/v1/projects/"+encodeURIComponent(service.project_id)+"/messages:send",{method:"POST",headers:{Authorization:"Bearer "+bearer,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({message:{token,data:{cm_target:target,cm_chat:chat},notification:{title:"CampusMart",body:chat?"You have a new message.":"Your order has an update."},android:{ttl:"300s",priority:"HIGH",notification:{channel_id:"campus_updates",sound:"default",tag:chat||target}}}})});
 }
 let running=false;
 export async function dispatch(){
@@ -63,8 +63,9 @@ export async function dispatch(){
   running=true;
   try{
     await db.$executeRaw`DELETE FROM cm_device WHERE seen < now()-interval '7 days'`;
-    const rows=await db.$queryRaw<{id:string;uid:string;push:string|null;wa:boolean}[]>`
-      SELECT n.id,n."userId" uid,d.push,n."createdAt"<(now() AT TIME ZONE 'UTC')-interval '10 minutes' wa
+    if(env.CM_FCM_SERVICE_ACCOUNT)await chatAlerts();
+    const rows=await db.$queryRaw<{id:string;uid:string;push:string|null;wa:boolean;target:string}[]>`
+      SELECT n.id,CASE WHEN n.type='order_received' THEN 'seller' WHEN n."orderId" IS NOT NULL THEN 'orders' ELSE 'updates' END AS target,n."userId" uid,d.push,n."createdAt"<(now() AT TIME ZONE 'UTC')-interval '10 minutes' wa
       FROM "Notification" n JOIN "User" u ON u.id=n."userId"
       LEFT JOIN LATERAL (SELECT push FROM cm_device WHERE uid=u.id AND push IS NOT NULL AND seen <= now()-interval '70 seconds' ORDER BY seen DESC LIMIT 1) d ON true
       WHERE u."accountSuspendedAt" IS NULL AND n."readAt" IS NULL
@@ -82,9 +83,32 @@ export async function dispatch(){
         AND (NOT ${r.wa} OR EXISTS(SELECT 1 FROM cm_optin WHERE uid=${r.uid} AND binding=${binding} AND allowed AND changed<("Notification"."createdAt" AT TIME ZONE 'UTC'))) ON CONFLICT DO NOTHING`;
       if(!claimed)continue;
       try{
-        const result=r.wa?await fetch("https://graph.facebook.com/"+env.CM_GRAPH_VERSION+"/"+encodeURIComponent(env.CM_WA_SENDER!)+"/messages",{method:"POST",headers:{Authorization:"Bearer "+env.CM_WA_TOKEN,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({messaging_product:"whatsapp",to:number(r.uid),type:"template",template:{name:env.CM_WA_TEMPLATE,language:{code:env.CM_WA_LANGUAGE||"en_US"}}})}):await push(r.push!);
+        const result=r.wa?await fetch("https://graph.facebook.com/"+env.CM_GRAPH_VERSION+"/"+encodeURIComponent(env.CM_WA_SENDER!)+"/messages",{method:"POST",headers:{Authorization:"Bearer "+env.CM_WA_TOKEN,"Content-Type":"application/json"},signal:AbortSignal.timeout(8000),body:JSON.stringify({messaging_product:"whatsapp",to:number(r.uid),type:"template",template:{name:env.CM_WA_TEMPLATE,language:{code:env.CM_WA_LANGUAGE||"en_US"}}})}):await push(r.push!,r.target);
         if(!result.ok)console.warn("Alert provider declined request",result.status);
       }catch{console.warn("Alert attempt failed")}
     }
   }catch{console.warn("Check CampusMart alert tables and settings")}finally{running=false}
+}
+
+async function chatAlerts(){
+ await db.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS cm_chat_alert(mid text PRIMARY KEY REFERENCES public.\"Message\"(id) ON DELETE CASCADE, sent timestamptz DEFAULT now())");
+ await db.$executeRawUnsafe("ALTER TABLE cm_chat_alert ENABLE ROW LEVEL SECURITY");
+ await db.$executeRaw`DELETE FROM cm_chat_alert WHERE sent < now()-interval '1 day'`;
+ const rows=await db.$queryRaw<{id:string,chat:string,push:string}[]>`
+ WITH recent AS (
+ SELECT DISTINCT ON (m."conversationId",m."senderId") m.id,m."conversationId" chat,
+ CASE WHEN m."senderId"=c."buyerId" THEN c."vendorId" ELSE c."buyerId" END uid
+ FROM "Conversation" c JOIN "Message" m ON c.id=m."conversationId"
+ WHERE c."lastMessageAt"> (now() AT TIME ZONE 'UTC')-interval '10 minutes'
+ AND m."createdAt" BETWEEN (now() AT TIME ZONE 'UTC')-interval '10 minutes' AND (now() AT TIME ZONE 'UTC')-interval '3 seconds'
+ AND m."deletedAt" IS NULL AND m."createdAt">COALESCE(CASE WHEN m."senderId"=c."buyerId" THEN c."vendorLastReadAt" ELSE c."buyerLastReadAt" END,'-infinity'::timestamp)
+ ORDER BY m."conversationId",m."senderId",m."createdAt" DESC)
+ SELECT r.id,r.chat,d.push FROM recent r JOIN "User" u ON r.uid=u.id
+ JOIN LATERAL (SELECT push FROM cm_device WHERE uid=r.uid AND push IS NOT NULL ORDER BY seen DESC LIMIT 1) d ON true
+ WHERE u."accountSuspendedAt" IS NULL AND NOT EXISTS(SELECT 1 FROM cm_chat_alert a WHERE a.mid=r.id) LIMIT 50`;
+ for(const row of rows){
+ if(!await db.$executeRaw`INSERT INTO cm_chat_alert(mid) VALUES(${row.id}) ON CONFLICT DO NOTHING`)continue;
+ try{const result=await push(row.push,"messages",row.chat);if(!result.ok)throw Error()}
+ catch{await db.$executeRaw`DELETE FROM cm_chat_alert WHERE mid=${row.id}`}
+ }
 }

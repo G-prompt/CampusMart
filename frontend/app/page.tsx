@@ -3,7 +3,7 @@ import Link from "next/link";
 import {ShopAds} from "@/components/common/ShopTools";
 import AdUnit from "@/components/common/AdUnit";
 import {SponsoredShops,ProductGrid} from "@/components/common/HomeShelves";
-import PersonalisedShelf from "@/components/common/PersonalisedShelf";
+import CampusPicks,{ExploreMore} from "@/components/common/CampusPicks";
 import type { Product } from "@/lib/products";
 
 // The homepage reflects active, eligible listings from the backend. Do not use
@@ -74,19 +74,13 @@ function SectionHeading({ eyebrow, title, description, href, linkText }: {
         <h2 className="cm20-section-title mt-3">{title}</h2>
         <p className="cm20-muted mt-2 max-w-xl text-sm sm:text-base">{description}</p>
       </div>
-      <Link href={href} className="cm20-section-link inline-flex items-center gap-2 text-sm font-extrabold">{linkText} <Arrow /></Link>
+      {linkText && <Link href={href} className="cm20-section-link inline-flex items-center gap-2 text-sm font-extrabold">{linkText} <Arrow /></Link>}
     </div>
   );
 }
 
 export default async function HomePage() {
   const listings = await getAvailableListings();
-  const trending = [...listings]
-    .filter(product => Number(product.demandScore ?? 0) > 0)
-    .sort((a, b) => Number(b.demandScore ?? 0) - Number(a.demandScore ?? 0) || b.id - a.id);
-  const prelaunchPicks = listings.slice(8, 16).length ? listings.slice(8, 16) : listings.slice(0, 8);
-  const hasDemandData = trending.length > 0;
-
   return (
     <main className="cm20-home">
       {/* Original student hero photo, branding, navbar and floating dock are preserved. */}
@@ -139,8 +133,8 @@ export default async function HomePage() {
       <SponsoredShops/>
       <section className="cm20-surface py-12 sm:py-16 lg:py-20">
         <div className="main-container">
-          <SectionHeading eyebrow="Fresh on campus" title="Just landed" description="New finds from students and campus sellers." href="/marketplace" linkText="View marketplace" />
-          {listings.length ? <ProductGrid products={listings} /> : (
+          <SectionHeading eyebrow="Fresh on campus" title="Just landed" description="New finds from students and campus sellers." href="/marketplace" linkText="" />
+          {listings.length ? <><ProductGrid products={listings} /><ExploreMore/></> : (
             <div className="cm20-empty mt-7 rounded-2xl border border-dashed p-10 text-center">
               <h3 className="text-lg font-extrabold">The good stuff is coming.</h3>
               <p className="cm20-muted mt-2 text-sm">There aren't any available listings yet.</p>
@@ -150,29 +144,7 @@ export default async function HomePage() {
       </section>
       <AdUnit/>
 
-      {/* The same confirmed/completed-order demand signal used by the marketplace. */}
-      <section className="cm20-merch-section py-12 sm:py-16 lg:py-20">
-        <div className="main-container">
-          <SectionHeading
-            eyebrow={hasDemandData ? "Based on campus demand" : "Pre-launch discovery"}
-            title={hasDemandData ? "Trending on Campus" : "Campus picks"}
-            description={hasDemandData
-              ? "Popular finds ranked by confirmed and completed paid orders, with your campus first."
-              : "Explore more real CampusMart listings while organic trending data builds up."}
-            href="/marketplace" linkText="Explore more"
-          />
-          {(hasDemandData ? trending : prelaunchPicks).length ? (
-            <ProductGrid products={hasDemandData ? trending : prelaunchPicks} />
-          ) : (
-            <div className="cm20-empty mt-7 rounded-2xl border border-dashed p-8 text-sm">
-              <p className="font-extrabold">Campus trends are taking shape.</p>
-              <p className="cm20-muted mt-1">Real listings will appear when CampusMart has eligible active sellers.</p>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <PersonalisedShelf products={listings} />
+      <CampusPicks products={listings} />
 
       <section className="main-container py-12 sm:py-16 lg:py-20">
         <div className="cm20-feature-card p-8 sm:p-12 lg:p-14">

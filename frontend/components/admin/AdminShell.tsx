@@ -76,7 +76,7 @@ export const pages: {
     roles: ["super_admin"],
   },
   {
-    label: "Wallets & Paystack",
+    label:"Promotions",hint:"Checkout fee codes",href:"/admin/promotions",roles:["super_admin"],},{label: "Wallets & Paystack",
     hint: "Balances, transfers & webhooks",
     href: "/admin/paystack-tests",
     roles: ["super_admin"],
@@ -303,7 +303,7 @@ export default function AdminShell({
             "sponsored",
             "seller-recognition",
           ],
-          Finance: ["finance", "paystack-tests"],
+          Finance: ["finance", "paystack-tests","promotions"],
           Campus: ["verification", "universities", "campus-rollout"],
           Administration: ["staff", "audit"],
         }).map(([title, keys]) => {

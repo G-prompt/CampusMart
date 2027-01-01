@@ -139,7 +139,7 @@ router.post("/fund", async (req: AuthenticatedRequest, res) => {
       !/^[-_a-zA-Z0-9]{8,128}$/.test(d.access_code || "")
     )
       throw Error();
-    return res.json({ success: true, reference, accessCode: d.access_code });
+    return res.json({ success: true, reference, checkoutUrl:d.authorization_url, accessCode: d.access_code });
   } catch {
     return res
       .status(502)

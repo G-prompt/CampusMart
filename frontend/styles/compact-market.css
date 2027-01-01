@@ -1,0 +1,19 @@
+.cm-explore-row{display:flex;justify-content:center;margin:18px 0 0}
+.cm-explore-row a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:999px;padding:0 24px;background:#ffcf42;color:#321e23;font-size:14px;font-weight:800;text-decoration:none}
+.cm-explore-row a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+@media(max-width:640px){
+:is(.cm20-home,.cm-three,.cm-shop,.cm-store) article.campusmart-product-card{min-height:0!important;height:100%;border-radius:13px;overflow:hidden}
+:is(.cm20-home,.cm-three,.cm-shop,.cm-store) article.campusmart-product-card .cm20-card-image{aspect-ratio:1.38!important;height:auto!important;min-height:0!important;flex:none}
+:is(.cm20-home,.cm-three,.cm-shop,.cm-store) article.campusmart-product-card .cm-info{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto 1fr;align-items:center;column-gap:3px;row-gap:3px;padding:6px;min-height:0}
+article.campusmart-product-card .cm-info>a:first-child{grid-column:1/-1;align-self:start}
+article.campusmart-product-card .cm-info h3{font-size:12px;line-height:1.2;margin:0;min-height:0;-webkit-line-clamp:2}
+article.campusmart-product-card .cm-info .cm-by{min-width:0;font-size:10px;line-height:1.25}
+article.campusmart-product-card .cm-info .cm-meta{max-width:47px;margin:0;gap:0;line-height:1.25}
+article.campusmart-product-card .cm-info .cm-meta span{font-size:10px;max-width:100%}
+article.campusmart-product-card .cm-info .cm-meta span:not(.cm-place),article.campusmart-product-card .cm-meta svg{display:none}
+article.campusmart-product-card .cm-info .cm-price{grid-column:1/-1;padding:0;gap:2px;font-size:12px;min-height:0;line-height:1.25;align-self:end}
+article.campusmart-product-card .cm-info .cm-price :is(a,button){min-width:26px;width:26px;height:26px;padding:0}
+article.campusmart-product-card .cm20-card-heart{width:28px;height:28px;right:4px;top:4px}
+article.campusmart-product-card .cm20-card-heart svg{width:15px;height:15px}
+.cm20-home .cm20-surface,.cm20-home .cm20-merch-section{padding-block:24px}
+}

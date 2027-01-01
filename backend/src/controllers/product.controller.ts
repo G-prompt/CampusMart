@@ -1,3 +1,4 @@
+import {prices} from "../services/community";
 import { archiveCutoff, visibleToSeller, canRestore } from "../services/listingRetention";
 import {mode} from "../services/mode";
 
@@ -345,8 +346,8 @@ export const getProducts = async (
       universityId: universityId || null,
       campus: campus || null,
       ...(req.method==="POST" && (req as AuthenticatedRequest).user
- ? await discover((req as AuthenticatedRequest).user!.id,availableProducts.map(productResponse))
- : {products:availableProducts.map(productResponse)}),
+ ? await discover((req as AuthenticatedRequest).user!.id,await prices(availableProducts.map(productResponse)))
+ : {products:await prices(availableProducts.map(productResponse))}),
     });
   } catch (error) {
     console.error("Get products error:", error);
@@ -403,7 +404,7 @@ export const getProductById = async (
 
     return res.status(200).json({
       success: true,
-      product: productResponse(product),
+      product: (await prices([productResponse(product)]))[0],
     });
   } catch (error) {
     console.error("Get product error:", error);

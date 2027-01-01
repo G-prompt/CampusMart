@@ -1,4 +1,5 @@
 "use client";
+import {Community} from "@/components/common/Community";
 
 import {
   FormEvent,
@@ -1731,7 +1732,7 @@ export default function ProductPage() {
            */}
 
           <div className="mt-4">
-            {isService ? (
+            {"saleEnds" in product && typeof product.saleEnds==="string" && <p className="font-bold text-amber-700">Flash sale · Ends {new Date(product.saleEnds).toLocaleString()}</p>}<Community vendor={product.vendorId||undefined} id={product.id} service={isService} own={!!ownListing}/>{isService ? (
               <button
                 type="button"
                 disabled={ownListing || openingMessages}

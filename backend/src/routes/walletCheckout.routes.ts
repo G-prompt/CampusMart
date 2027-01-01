@@ -1,8 +1,12 @@
+import community from "./community";
+import promos from "./promotions";
 import { Router } from "express";
 import { requireAuth } from "../middleware/auth.middleware";
 import { checkoutWallet } from "../controllers/walletCheckout.controller";
 import { walletSummary, walletHistory, walletPinStatus, createWalletPin, changeWalletPin } from "../controllers/walletAccounts.controller";
 const router=Router();
+router.use(promos);
+router.use("/community",community);
 router.get("/summary", requireAuth, walletSummary);
 router.get("/transactions", requireAuth, walletHistory);
 router.get("/security/status", requireAuth, walletPinStatus);

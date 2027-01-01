@@ -224,7 +224,7 @@ export default function PaystackSandboxPanel({refresh}:{refresh:()=>void}) {
         <label htmlFor="cmw-paystack-amount">Amount (NGN)</label>
         <div className="cmw-inline-amount"><span aria-hidden="true">₦</span><input id="cmw-paystack-amount" type="text" inputMode="numeric" autoComplete="off" pattern="[0-9,]*" aria-describedby="cmw-paystack-amount-hint" value={formattedAmount(amount)} onChange={event => setAmount(onlyAmountDigits(event.target.value))} disabled={busy || step === "checkout" || step === "verifying"}/></div>
         <p id="cmw-paystack-amount-hint" className="cmw-inline-amount-hint">Choose between ₦1,000 and ₦50,000. This is a simulated payment, not a live wallet deposit.</p>
-        {quote?.amountNaira===number&&<p>Local fee estimate ₦{((quote.totalKobo-number*100)/100).toFixed(2)} · Pay ₦{(quote.totalKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2})} · Test credit {ngn(number)}</p>}
+        {quote?.amountNaira===number&&<p>Paystack test processing fee ₦{((quote.totalKobo-number*100)/100).toFixed(2)} · Pay ₦{(quote.totalKobo/100).toLocaleString("en-NG",{minimumFractionDigits:2})} · Test credit {ngn(number)}</p>}
         <label className="cmw-inline-consent"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)} disabled={busy||quote?.amountNaira!==number}/><span>I confirm the total. Only my test balance will increase.</span></label>
         <button type="submit" className="cmw-primary cmw-inline-pay" disabled={!canStart || step === "verifying" || step === "checkout"}>{step === "opening" ? "Opening secure checkout…" : "Continue with Paystack"}</button>
       </form>

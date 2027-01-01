@@ -1,3 +1,5 @@
+import {prices,prepare} from "../services/community";
+import {ensurePromos,quotePromo,PromoError} from "../services/promotions";
 import {mailEnabled,sendQueued} from "../services/sellerMail";
 import {allowedCart,debitTest,tester} from "../services/testOrders";
 import {
@@ -470,6 +472,8 @@ export const createOrder =
           req.user.name
         );
 
+      await prepare();
+      const promo=req.body?.promoCode; if(promo)await ensurePromos();
       const prior = await prisma.order.findUnique({ where: { checkoutKey }, select: { id: true, buyerId: true } });
       if (prior) {
         if (prior.buyerId !== buyerId) return res.status(409).json({ success:false, message:"Checkout reference is already used." });
@@ -493,7 +497,7 @@ export const createOrder =
                 )
               );
 
-            const products =
+            const rawProducts =
               await tx.product.findMany({
                 where: {
                   id: {
@@ -531,6 +535,7 @@ export const createOrder =
                 },
               });
 
+            const products=await prices(rawProducts,tx);
             if (
               products.length !==
               productIds.length
@@ -938,7 +943,7 @@ export const createOrder =
               );
             }
 
-            const fee =
+            const fee = promo ? (await quotePromo(tx,promo,buyerId,sandbox,checkoutKey)).fee :
               calculateFee(
                 subtotal
               );
@@ -1172,6 +1177,7 @@ export const createOrder =
     } catch (
       error
     ) {
+      if(error instanceof PromoError)return res.status(409).json({success:false,message:error.message});
       // Concurrent retry with an already committed checkout key.
       if (error && typeof error === "object" && "code" in error && error.code === "P2002" && typeof req.body?.checkoutKey === "string") {
         const existing = await prisma.order.findUnique({ where: { checkoutKey: req.body.checkoutKey }, include: { items: { include: orderItemInclude }, vendorPickupSelections: true } });

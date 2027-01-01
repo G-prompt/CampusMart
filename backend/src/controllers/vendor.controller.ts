@@ -1,3 +1,4 @@
+import {prices} from "../services/community";
 import {
   Request,
   Response,
@@ -365,7 +366,7 @@ export const getPublicVendorStorefront =
             : null;
 
       const products =
-        vendor.products.map(
+        (await prices(vendor.products)).map(
           (
             product
           ) => ({
@@ -383,6 +384,7 @@ export const getPublicVendorStorefront =
 
             price:
               product.price,
+            ...("saleEnds" in product?{saleEnds:product.saleEnds,originalPrice:product.originalPrice}:{}),
 
             rating:
               product.rating,
