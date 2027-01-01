@@ -30,9 +30,14 @@ router.post("/promotions",async(req,res)=>{
  if(!await prisma.$executeRaw`UPDATE cm_promos.campaign SET active=${active} WHERE code=${code}`)throw new PromoError("Unknown code.");
  }else{
  const end=new Date(expires);
- if(![discount,capacity,per_user].every(n=>Number.isSafeInteger(n)&&n>0)||discount>100||capacity>1000000||per_user>capacity||!(end.getTime()>Date.now())||typeof campus!=="string"||typeof first_only!=="boolean")throw new PromoError("Check the discount, expiry and usage limits.");
- if(campus&&!await prisma.university.findUnique({where:{id:campus}}))throw new PromoError("Select a valid campus.");
- if(!await prisma.$executeRaw`INSERT INTO cm_promos.campaign(code,discount,capacity,per_user,expires,campus,first_only) VALUES(${code},${discount},${capacity},${per_user},${end},${campus},${first_only}) ON CONFLICT DO NOTHING`)throw new PromoError("Code already exists.");
+ const raw:unknown=req.body.campuses??(campus?[campus]:[]);
+ if(!Array.isArray(raw)||raw.some(x=>typeof x!=="string"||!x.trim()||x.length>128))throw new PromoError("Select valid campuses.");
+ const targets=[...new Set<string>(raw)];
+ if(req.body.scope==="selected"&&!targets.length)throw new PromoError("Choose at least one campus.");
+ if(targets.length&&await prisma.university.count({where:{id:{in:targets}}})!==targets.length)throw new PromoError("Select valid campuses.");
+ if(![discount,capacity,per_user].every(n=>Number.isSafeInteger(n)&&n>0)||discount>100||capacity>1000000||per_user>capacity||!(end.getTime()>Date.now())||(typeof campus!=="string"&&!Array.isArray(req.body.campuses))||typeof first_only!=="boolean")throw new PromoError("Check the discount, expiry and usage limits.");
+
+ if(!await prisma.$executeRaw`INSERT INTO cm_promos.campaign(code,discount,capacity,per_user,expires,campus,campuses,first_only) VALUES(${code},${discount},${capacity},${per_user},${end},${targets[0]||""},ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(targets)}::jsonb)),${first_only}) ON CONFLICT DO NOTHING`)throw new PromoError("Code already exists.");
  }
  res.json({success:true})
  }catch(e){res.status(e instanceof PromoError?400:503).json({message:e instanceof PromoError?e.message:"Could not save campaign."})}

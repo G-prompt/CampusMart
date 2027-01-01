@@ -18,6 +18,7 @@ export function ensurePromos(){
  await tx.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS cm_promos.claim(
  checkout text PRIMARY KEY, code text NOT NULL REFERENCES cm_promos.campaign,
  buyer text NOT NULL,sandbox boolean NOT NULL,discount integer NOT NULL,claimed timestamptz DEFAULT now())`);
+ await tx.$executeRawUnsafe("ALTER TABLE cm_promos.campaign ADD COLUMN IF NOT EXISTS campuses text[] NOT NULL DEFAULT '{}'::text[]");
  await tx.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS promo_usage ON cm_promos.claim(code,sandbox,buyer)");
  }).catch(e=>{ready=undefined;throw e})
 }
@@ -25,11 +26,12 @@ type Tx=Prisma.TransactionClient;
 export async function quotePromo(tx:Tx,value:unknown,buyer:string,sandbox:boolean,key?:string){
  const code=normalize(value);
  // All redemptions for one campaign serialize. Preview never consumes capacity.
- const [c]=await tx.$queryRaw<{discount:number,capacity:number,per_user:number,campus:string,first_only:boolean}[]>`
- SELECT discount,capacity,per_user,campus,first_only FROM cm_promos.campaign
+ const [c]=await tx.$queryRaw<{discount:number,capacity:number,per_user:number,campus:string,campuses:string[],first_only:boolean}[]>`
+ SELECT discount,capacity,per_user,campus,campuses,first_only FROM cm_promos.campaign
  WHERE code=${code} AND active AND expires>clock_timestamp() FOR UPDATE`;
  if(!c)throw new PromoError("That code is invalid, paused or expired.");
- if(c.campus && (await tx.user.findUnique({where:{id:buyer},select:{universityId:true}}))?.universityId!==c.campus)throw new PromoError("This offer is for another campus.");
+ const targets=c.campuses?.length?c.campuses:c.campus?[c.campus]:[];
+ if(targets.length&&!targets.includes((await tx.user.findUnique({where:{id:buyer},select:{universityId:true}}))?.universityId||""))throw new PromoError("This offer is for another campus.");
  if(c.first_only){
  await tx.$queryRaw`SELECT id FROM public."User" WHERE id=${buyer} FOR UPDATE`;
  if(await tx.order.count({where:{buyerId:buyer,sandbox}}))throw new PromoError("This offer is for first orders only.");

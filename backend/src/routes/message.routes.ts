@@ -16,6 +16,13 @@ import {
 
 const router =
   Router();
+import {queueChat} from "../services/betaAlerts";
+router.use((req,res,next)=>{
+  if(req.method==="POST" && /^\/conversations(?:\/[^/]+\/messages)?\/?$/.test(req.path)){
+    res.once("finish",()=>{if(res.statusCode>=200&&res.statusCode<300)queueChat()});
+  }
+  next();
+});
 router.post("/conversations/:conversationId/typing",requireAuth,showTyping);
 
 /*

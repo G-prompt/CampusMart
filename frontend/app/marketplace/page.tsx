@@ -209,6 +209,19 @@ function MarketplaceContent() {
   const [maxPrice, setMaxPrice] = useState("all");
 
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [campusIds,selectCampuses]=useState<string[]>([]);
+  const [campusOptions,setCampusOptions]=useState<{id:string,name:string,shortName?:string}[]>([]);
+  const [campusSearch,searchCampuses]=useState("");
+  const [campusError,campusFailed]=useState(false);
+  useEffect(()=>{
+    if(!filtersOpen||campusOptions.length)return;
+    const ctrl=new AbortController();
+    campusFailed(false);
+    fetch(API_URL+"/api/universities",{signal:ctrl.signal}).then(r=>{if(!r.ok)throw Error();return r.json()})
+      .then(d=>{if(!Array.isArray(d.universities)||!d.universities.length)throw Error();setCampusOptions(d.universities)})
+      .catch(()=>{if(!ctrl.signal.aborted)campusFailed(true)});
+    return ()=>ctrl.abort()
+  },[filtersOpen,campusOptions.length]);
 
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
 
@@ -357,7 +370,7 @@ setProducts(user?.id?rows:guestOrder(rows));
   const resetFilters = () => {
     setSortBy("recommended");
 
-    setMaxPrice("all");setLocal(false);
+    setMaxPrice("all");setLocal(false);selectCampuses([]);searchCampuses("");
 
     setCurrentPage(1);
 
@@ -410,7 +423,7 @@ setProducts(user?.id?rows:guestOrder(rows));
   const selected = (searchParams.get("category") || "")
     .split("|")
     .filter((s) => options.includes(s) && s !== "All");
-  const candidates = eligibleProducts.filter(p=>!local||isLocalProduct(p))
+  const candidates = eligibleProducts.filter(p=>campusIds.length?campusIds.includes(p.sellerUniversityId||""):!local||isLocalProduct(p))
     .filter(
       (p) =>
         !selected.length ||
@@ -427,7 +440,7 @@ setProducts(user?.id?rows:guestOrder(rows));
         sortBy==="recommended"?b.score-a.score:normalSort(a.p,b.p),
     )
     .map((x) => x.p);
-  useEffect(() => setCurrentPage(1), [searchParams,local]);
+  useEffect(() => setCurrentPage(1), [searchParams,local,campusIds]);
   const rankedProducts=feed==="Following"?candidates.filter(x=>user&&shops?.includes(x.vendorId||"")).sort((a,b)=>sortBy==="recommended"?b.id-a.id:normalSort(a,b)):feed==="Trending"&&sortBy==="recommended"?[...candidates].sort((a,b)=>(b.demandScore||0)-(a.demandScore||0)):sortBy==="recommended"?mix(candidates):candidates;
 useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice,feed,shops])
 const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
@@ -553,7 +566,16 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
               </button>
             </div>
 
-            <div className="mt-5 space-y-3">{(userUniversityId||userCampus)&&<label className="block text-sm font-semibold"><input type="checkbox" checked={local} onChange={e=>setLocal(e.target.checked)}/> My campus only</label>}
+            <div className="mt-5 space-y-3">{(userUniversityId||userCampus)&&<label className="block text-sm font-semibold"><input type="checkbox" checked={local} onChange={e=>{setLocal(e.target.checked);selectCampuses([])}}/> My campus only</label>}
+              <details className="rounded-xl border p-3 text-sm">
+                <summary className="cursor-pointer font-bold">{local?"My campus":campusIds.length?campusIds.length+" campuses selected":"All campuses"} · Choose campuses</summary>
+                <input className="mt-3 w-full rounded-lg border bg-transparent p-2" type="search" aria-label="Search campuses" placeholder="Search campuses" value={campusSearch} onChange={e=>searchCampuses(e.target.value)}/>
+                <button type="button" className="my-2 font-bold" onClick={()=>{selectCampuses([]);setLocal(false);searchCampuses("")}}>All campuses</button>
+                <div className="max-h-48 overflow-y-auto">
+                  {!campusOptions.length&&(campusError?"Couldn’t load campuses. Reopen filters to retry.":"Loading campuses…")}
+                  {campusOptions.filter(u=>(u.name+" "+(u.shortName||"")).toLowerCase().includes(campusSearch.trim().toLowerCase())).map(u=><label key={u.id} className="flex items-center gap-2 py-2"><input type="checkbox" checked={campusIds.includes(u.id)} onChange={()=>{setLocal(false);selectCampuses(ids=>ids.includes(u.id)?ids.filter(id=>id!==u.id):[...ids,u.id])}}/>{u.name}</label>)}
+                </div>
+              </details>
               <label className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">
                 Price range
                 <select
