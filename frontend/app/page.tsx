@@ -1,3 +1,4 @@
+import CampusStories from "@/components/common/CampusStories";
 import Image from "next/image";
 import Link from "next/link";
 import {ShopAds} from "@/components/common/ShopTools";
@@ -83,23 +84,8 @@ export default async function HomePage() {
   const listings = await getAvailableListings();
   return (
     <main className="cm20-home">
-      {/* Original student hero photo, branding, navbar and floating dock are preserved. */}
-      <section className="cm20-hero cm20-hero-photo" aria-label="Students together on campus">
-        <div className="main-container flex min-h-[510px] items-center py-16 sm:min-h-[580px] lg:min-h-[650px]">
-          <div className="relative z-10 max-w-[730px]">
-            <span className="cm20-eyebrow cm20-eyebrow-on-photo">Your campus, your community</span>
-            <h1 className="cm20-title mt-6">Campus life,<br/><em>sorted.</em></h1>
-            <p className="mt-7 max-w-[540px] text-base leading-[1.8] text-white/85 sm:text-lg">Find the things you love, discover student-owned businesses and make everyday campus life a little easier.</p>
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/marketplace" className="cm20-primary">Explore the marketplace</Link>
-              <Link href="/sell" className="cm20-secondary cm20-hero-secondary">Start selling</Link>
-            </div>
-          </div>
-        </div>
-        <p className="absolute bottom-3 right-4 rounded bg-black/45 px-2 py-1 text-[10px] text-white backdrop-blur-sm">
-          Photo by <a href="https://unsplash.com/@leiadakrozjhen" target="_blank" rel="noreferrer" className="underline">Leiada Krözjhen</a> on Unsplash
-        </p>
-      </section>
+      
+      <CampusStories />
 
       {/* Circular photo-led categories inspired by marketplace category discovery. */}
       <section className="main-container py-12 sm:py-16 lg:py-20">

@@ -122,7 +122,7 @@ export const requireAdmin =
 
       if (
         !admin ||
-        !admin.active
+        !admin.active || decoded.role !== admin.role
       ) {
         return res.status(403).json({
           success: false,

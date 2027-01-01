@@ -29,7 +29,7 @@ const titles: Record<string, string> = {
   audit: "Audit records",
 };
 export default function Page() {
-  const [data, set] = useState<{ admins: Staff[]; modules: string[] }>(),
+  const [data, set] = useState<{ admins: Staff[]; modules: string[]; ownerId?:string|null;canManageRoles?:boolean }>(),
     [current, edit] = useState<Staff>(),
     [busy, lock] = useState(false),
     [msg, say] = useState(""),
@@ -50,8 +50,7 @@ export default function Page() {
       <main className="max-w-6xl mx-auto p-5">
         <h1 className="text-2xl font-black">Admin access</h1>
         <p className="my-2 text-sm">
-          Only super admins manage staff. Choose the sections each person can
-          open.
+          Invite staff with a work or marketplace email. Admin passwords are separate. Select an ordinary admin to manage or delete access.
         </p>
         <p role="status" className="mb-3 text-sm font-semibold text-amber-900">
           {msg}
@@ -73,7 +72,7 @@ export default function Page() {
               {data.admins.map((a) => (
                 <button
                   key={a.id}
-                  disabled={busy || removing || a.role === "super_admin"}
+                  disabled={busy || removing || a.id===data.ownerId || (a.role === "super_admin" && !data.canManageRoles)}
                   className={
                     "block w-full text-left border-b p-3 rounded-lg break-all " +
                     (current?.id === a.id ? "bg-amber-50" : "")
@@ -86,7 +85,7 @@ export default function Page() {
                   <strong>{a.name}</strong>
                   <p className="text-xs">{a.email}</p>
                   <p className="text-xs text-slate-500">
-                    {a.inviteExpiresAt
+                    {a.id===data.ownerId?"Permanent owner · protected":a.inviteExpiresAt
                       ? Date.parse(a.inviteExpiresAt) === 0
                         ? "Invite inactive"
                         : Date.parse(a.inviteExpiresAt) < Date.now()
@@ -102,8 +101,31 @@ export default function Page() {
               ))}
             </section>
             <div className="min-w-0 space-y-4">
+              {data.canManageRoles && current?.active && !current.inviteExpiresAt && current.id!==data.ownerId && !removing && (
+                <form key={"role-"+current.id} className="rounded-xl border border-amber-300 bg-white p-5 space-y-3"
+                  onSubmit={async e=>{
+                    e.preventDefault();
+                    if(busy)return;
+                    const fields=new FormData(e.currentTarget);
+                    const grant=current.role!=="super_admin";
+                    if(!window.confirm((grant?"Grant full Super Admin access to ":"Revoke Super Admin and disable the login for ")+current.email+"?"))return;
+                    lock(true);
+                    try{
+                      await adminApi("staff/role",JSON.stringify({id:current.id,email:fields.get("confirmEmail"),reason:fields.get("reason"),updatedAt:current.updatedAt,confirm:grant?"PROMOTE":"REVOKE"}));
+                      say("Role changed. The account must sign in again.");edit(undefined);reset(v=>v+1);
+                    }catch(err){say(String(err))}finally{await load();lock(false)}
+                  }}>
+                  <h2 className="font-bold">Owner controls · {current.name}</h2>
+                  <p className="text-sm break-all">{current.email}</p>
+                  <p className="text-sm">{current.role==="super_admin"?"Revoking access disables this login and clears its permissions.":"Super Admins can manage all ordinary staff and access every section."}</p>
+                  <input className={field+" w-full"} type="email" required name="confirmEmail" placeholder="Retype admin email"/>
+                  <input className={field+" w-full"} required minLength={5} maxLength={500} name="reason" placeholder="Reason for audit history"/>
+                  <button className={primary} disabled={busy}>{current.role==="super_admin"?"Revoke Super Admin":"Grant Super Admin"}</button>
+                </form>
+              )}
+
               <form
-                hidden={removing}
+                hidden={removing || current?.role==="super_admin"}
                 key={current?.id || revision}
                 className="bg-white border rounded-xl p-5 space-y-4 self-start"
                 onSubmit={async (e) => {

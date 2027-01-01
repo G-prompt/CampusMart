@@ -1,0 +1,29 @@
+.hero{position:relative;isolation:isolate;background:#290e1d;color:white;display:flex;align-items:center;min-height:clamp(490px,48vw,730px);overflow:hidden}
+.photo,.photo:after{position:absolute;inset:0}
+.photo{z-index:-1;touch-action:pan-y}
+.photo img{object-fit:cover;object-position:56% 50%}
+.photo:after{content:"";background:linear-gradient(90deg,rgba(27,5,17,.93),rgba(35,6,19,.75) 28%,transparent 65%)}
+.copy{padding:56px 0 96px;margin-left:max(5%,(100vw - 1330px)/2);width:39%;max-width:600px}
+.copy strong{font-size:12px;font-weight:850;letter-spacing:.14em;color:#ffda68;text-transform:uppercase}
+.copy h1{font-size:clamp(42px,4.8vw,80px);line-height:1.02;letter-spacing:-.055em;font-weight:900;margin:18px 0;color:#fff;text-wrap:balance}
+.copy p{font-size:clamp(16px,1.36vw,21px);max-width:410px;color:#fff8f1;line-height:1.5;margin:0}
+.links,.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.links{margin-top:26px}
+.links a{font-size:14px;line-height:1.25;padding:14px 20px;border-radius:15px;border:1px solid #ffffff87;font-weight:800;color:white;text-decoration:none}
+.links a:first-child{background:#ffd044;color:#321521;border-color:#ffd044}
+.controls{position:absolute;left:max(5%,(100vw - 1330px)/2);bottom:22px;gap:2px}
+.controls button{height:44px;width:44px;display:grid;place-items:center;color:white;background:transparent;border:0;cursor:pointer}
+.controls span{display:block;width:32px;height:4px;border-radius:4px;background:#ffffff73}
+.controls [aria-pressed=true] span{background:#ffcf42}
+.hero :focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:850px){
+.hero{display:block;min-height:0}
+.photo{position:relative;aspect-ratio:16/9;z-index:0}
+.photo:after{background:linear-gradient(transparent 85%,#290e1d)}
+.copy{padding:12px 20px 67px;margin:0;width:auto;max-width:none}
+.copy h1{font-size:clamp(29px,7.8vw,39px);margin:9px 0;min-height:2.04em}
+.copy strong{font-size:10px}.copy p{font-size:14px;min-height:3em}
+.links{margin-top:16px;gap:8px}.links a{padding:13px 12px;font-size:12px}
+.controls{left:14px;bottom:9px}
+}
+@media(max-width:365px){.links a{padding-inline:8px;font-size:11px}}
