@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import AdminShell from "@/components/admin/AdminShell";
-import { useCampusMartConfirm } from "@/components/common/CampusMartConfirm";
+
 import { matchesInstitutionSearch, institutionDisplayCode } from "@/lib/institutionSearch";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
@@ -41,7 +41,10 @@ function verificationLabel(institution: Institution): string {
 }
 
 export default function CampusSettingsPage() {
-  const confirm = useCampusMartConfirm();
+  const [senior,identify]=useState(false)
+  useEffect(()=>{const token=sessionStorage.getItem("campusmart-admin-token")
+    if(token)fetch(API+"/api/admin/auth/me",{cache:"no-store",headers:{Authorization:"Bearer "+token}}).then(r=>r.json()).then(d=>identify(d.admin?.role==="super_admin")).catch(()=>{})
+  },[])
   const [items, setItems] = useState<Institution[]>([]);
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
@@ -104,18 +107,7 @@ export default function CampusSettingsPage() {
   }
 
   async function save() {
-    if (!change || !editing || reason.trim().length < 15) return;
-    const isSeller = change.key === "sellerApplicationsOpen";
-    const action = change.value ? "Enable" : "Disable";
-    const approved = await confirm({
-      title: `${action} ${isSeller ? "seller applications" : "featured placement"}?`,
-      description: `${editing.name}\n\n${isSeller
-        ? "Opening seller applications also enables manual student verification for this institution. Applicants must still submit approved evidence and pass review before they can sell. Closing applications does not cancel pending reviews."
-        : "Featured placement changes signup search priority. It does not grant seller access or student verification."}\n\nReason: ${reason.trim()}`,
-      confirmLabel: "Save change",
-      danger: !change.value,
-    });
-    if (!approved) return;
+    if (!change || !editing || (!senior && reason.trim().length < 15)) return;
     setSaving(true);
     setError("");
     setNotice("");
@@ -179,30 +171,31 @@ export default function CampusSettingsPage() {
         {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
 
         {change && editing && (
-          <section className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <dialog aria-label="Confirm campus setting" onCancel={event=>{event.preventDefault();if(!saving)setChange(null)}} ref={node=>{if(node&&!node.open)node.showModal()}} className="m-auto w-[92vw] max-w-lg rounded-2xl bg-white p-6 text-slate-900 backdrop:bg-black/60">
             <h2 className="text-sm font-black text-slate-950">
               {change.value ? "Enable" : "Disable"} {change.key === "featuredInSignup" ? "featured placement" : "seller applications"} — {editing.name}
             </h2>
-            <p className="mt-1 text-xs text-slate-700">A Super Admin reason is required and will appear in Audit & Records.</p>
+            <p className="mt-1 text-xs text-slate-700">{senior?"Confirm this change. It will appear in Audit & Records.":"Enter a reason for the audit log."}</p>
             {change.key === "sellerApplicationsOpen" && !editing.studentVerificationEnabled && (
               <p className="mt-2 rounded-lg border border-amber-200 bg-white p-2 text-xs text-amber-900">
                 Opening applications will enable manual student verification for this campus. Students must still submit evidence and pass review before selling.
               </p>
             )}
-            <textarea
+            {!senior&&<textarea
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               rows={2}
               placeholder="Reason for this change (at least 15 characters)"
               className="mt-3 w-full rounded-lg border border-slate-200 bg-white p-3 text-sm"
-            />
+            />}
+            {error&&<p role="alert">{error}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => { setChange(null); setReason(""); }} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold">Cancel</button>
-              <button type="button" disabled={saving || reason.trim().length < 15} onClick={() => void save()} className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">
-                {saving ? "Saving…" : "Review & save"}
+              <button type="button" disabled={saving} onClick={() => { setChange(null); setReason(""); }} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold">Cancel</button>
+              <button type="button" disabled={saving || (!senior && reason.trim().length < 15)} onClick={() => void save()} className="rounded-lg bg-slate-950 px-4 py-2 text-xs font-bold text-white disabled:opacity-40">
+                {saving ? "Saving…" : "Confirm change"}
               </button>
             </div>
-          </section>
+          </dialog>
         )}
 
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -231,11 +224,11 @@ export default function CampusSettingsPage() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => beginChange(institution, "featuredInSignup")}
+                    <button type="button" hidden={!senior} onClick={() => beginChange(institution, "featuredInSignup")}
                       className={`rounded-lg border px-3 py-2 text-xs font-semibold ${institution.featuredInSignup ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-200"}`}>
                       {institution.featuredInSignup ? "★ Featured" : "Feature"}
                     </button>
-                    <button type="button" onClick={() => beginChange(institution, "sellerApplicationsOpen")}
+                    <button type="button" hidden={!senior&&institution.sellerApplicationsOpen} onClick={() => beginChange(institution, "sellerApplicationsOpen")}
                       className={`rounded-lg border px-3 py-2 text-xs font-semibold ${institution.sellerApplicationsOpen ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200"}`}>
                       {institution.sellerApplicationsOpen ? "Close applications" : "Allow applications"}
                     </button>
@@ -261,3 +254,5 @@ export default function CampusSettingsPage() {
     </AdminShell>
   );
 }
+
+/* CampusMart 084 */

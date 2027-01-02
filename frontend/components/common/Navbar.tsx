@@ -1555,6 +1555,21 @@ export default function Navbar() {
       }
     };
 
+  useEffect(()=>{
+    const sync=()=>setQuery(new URLSearchParams(window.location.search).get("q")||"")
+    if(pathname?.startsWith("/marketplace"))sync()
+    window.addEventListener("cm:search-term",sync)
+    window.addEventListener("popstate",sync)
+    return ()=>{window.removeEventListener("cm:search-term",sync);window.removeEventListener("popstate",sync)}
+  },[pathname])
+  function editTerm(value:string){
+    setQuery(value)
+    if(value.trim()||!pathname?.startsWith("/marketplace"))return
+    const args=new URLSearchParams(window.location.search)
+    if(!args.has("q"))return
+    args.delete("q");args.delete("page")
+    router.replace("/marketplace"+(args.size?"?"+args.toString():""),{scroll:false})
+  }
   const handleSearch =
     (
       event:
@@ -1686,7 +1701,7 @@ export default function Navbar() {
               setSearchOpen(false); setNotificationsOpen(false); setMenuOpen(true);
             }} className="cm20-icon lg:hidden" aria-label="Open navigation menu"><MenuIcon/></button>
             {showCatalogueSearch && <form onSubmit={handleSearch} className="relative hidden w-full max-w-[19rem] lg:block xl:max-w-[23rem]" role="search">
-              <input value={query} onChange={event => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)}
+              <input value={query} onChange={event => editTerm(event.target.value)} onFocus={() => setSearchFocused(true)}
                 onBlur={() => window.setTimeout(() => setSearchFocused(false), 120)}
                 placeholder="Search CampusMart" aria-label="Search CampusMart" className="cm20-search h-11 w-full rounded-xl py-2 pl-4 pr-11 text-sm outline-none" />
               <button type="submit" aria-label="Search" className="absolute inset-y-0 right-0 flex w-11 items-center justify-center" style={{color:"var(--cm-primary)"}}><SearchIcon/></button>
@@ -1727,7 +1742,7 @@ export default function Navbar() {
           </div>
         </div>
         {showCatalogueSearch && <form onSubmit={handleSearch} className="relative px-4 pb-3 lg:hidden" role="search">
-          <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search products, services..." aria-label="Search CampusMart" className="cm20-search h-10 w-full rounded-xl py-2 pl-4 pr-11 text-xs outline-none sm:text-sm" />
+          <input value={query} onChange={event => editTerm(event.target.value)} placeholder="Search products, services..." aria-label="Search CampusMart" className="cm20-search h-10 w-full rounded-xl py-2 pl-4 pr-11 text-xs outline-none sm:text-sm" />
           <button type="submit" aria-label="Search" className="absolute inset-y-0 right-4 flex w-11 items-center justify-center" style={{color:"var(--cm-primary)"}}><SearchIcon className="h-4 w-4"/></button>
         </form>}
       </header>
@@ -2088,3 +2103,4 @@ export default function Navbar() {
     </>
   );
 }
+/* CampusMart 084 */

@@ -5,11 +5,12 @@ import { prisma } from "../lib/prisma";
 
 export async function updateInstitutionRollout(req: AuthenticatedAdminRequest, res: Response) {
   const admin = req.admin;
-  if (!admin || admin.role !== AdminRole.super_admin) return res.status(403).json({ success: false, message: "Super Admin required." });
+  if (!admin || (admin.role !== AdminRole.super_admin && admin.role !== AdminRole.university_manager)) return res.status(403).json({ success: false, message: "Campus management permission required." });
   const universityId = String(req.params.universityId || "");
-  const reason = typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+  const reason = admin.role===AdminRole.super_admin ? "Campus setting confirmed by Super Admin" : typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
   const featured = req.body?.featuredInSignup;
   const sellers = req.body?.sellerApplicationsOpen;
+  if (admin.role !== AdminRole.super_admin && (sellers!==true || featured!==undefined || (admin as {scoped?:boolean}).scoped)) return res.status(403).json({success:false,message:"Only an unrestricted University Manager can open applications with a reason."});
   if (reason.length < 15 || reason.length > 2000 ||
     (featured === undefined && sellers === undefined) ||
     (featured !== undefined && typeof featured !== "boolean") ||
@@ -41,3 +42,5 @@ export async function updateInstitutionRollout(req: AuthenticatedAdminRequest, r
     return res.status(500).json({ success: false, message: "Unable to update institution rollout." });
   }
 }
+
+/* CampusMart 084 */

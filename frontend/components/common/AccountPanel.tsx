@@ -916,11 +916,12 @@ export default function AccountPanel({
                   key={currentBusinessName}
                   defaultValue={currentBusinessName}
                   name="businessName"
-                  disabled={shopLocked}
+                  disabled={shopLocked||studentVerified} readOnly={shopLocked||studentVerified}
                   required
                   className="mt-2 w-full disabled:cursor-not-allowed rounded-[10px] border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"
                 />
               </label>
+{(shopLocked||studentVerified)&&<a className="block py-2 text-sm font-semibold underline" href="/support">Request a shop name change</a>}
 
               <label className="block text-sm font-semibold text-slate-700">
                 What do you sell?
@@ -1318,3 +1319,5 @@ export default function AccountPanel({
     </div>
   );
 }
+
+/* CampusMart 084 */

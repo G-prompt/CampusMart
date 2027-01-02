@@ -51,6 +51,7 @@ export const pages: {
   roles?: AdminRole[];
 }[] = [
   { label: "Dashboard", hint: "Overview", href: "/admin" },
+  {label:"Support",hint:"Requests and name corrections",href:"/admin/support",roles:["super_admin"]},
   {
     label: "Users",
     hint: "Account records",
@@ -292,13 +293,16 @@ export default function AdminShell({
           <small>Admin workspace</small>
         </div>
       </div>
-      <nav aria-label="Admin navigation" tabIndex={0}>
+      <nav aria-label="Admin navigation" tabIndex={0}
+        ref={node=>{if(node)try{node.scrollTop=Number(sessionStorage.getItem("cm:admin:scroll")||0)}catch{}}}
+        onScroll={event=>{try{sessionStorage.setItem("cm:admin:scroll",String(event.currentTarget.scrollTop))}catch{}}}>
         {Object.entries({
           Workspace: ["home", "operations", "analytics"],
           Marketplace: [
             "orders",
             "users",
             "vendors",
+            "support",
             "marketplace",
             "sponsored",
             "seller-recognition",
@@ -451,3 +455,5 @@ export default function AdminShell({
     </div>
   );
 }
+
+/* CampusMart 084 */

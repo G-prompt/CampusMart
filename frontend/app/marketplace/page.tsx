@@ -25,7 +25,7 @@ import { categories, type Product } from "@/lib/products";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 150;
 
 import {rankFor} from "@/lib/marketSearch";
 type MarketplaceProduct = Product & {
@@ -284,11 +284,12 @@ setProducts(user?.id?rows:guestOrder(rows));
   const selected = (searchParams.get("category") || "")
     .split("|")
     .filter((s) => options.includes(s) && s !== "All");
-  const pool=eligibleProducts.filter(p=>!isServiceCategory(p.category))
+  const pool=eligibleProducts.filter(p=>!!searchQuery||!isServiceCategory(p.category))
     .filter(p=>campusIds.length?campusIds.includes(p.sellerUniversityId||""):!local||isLocalProduct(p))
     .filter(p=>!selected.length||selected.includes(p.category))
     .filter(p=>feed==="Following"?user&&shops?.includes(p.vendorId||""):feed!=="Trending"||Number(p.demandScore)>0)
-  const rank=rankFor(searchQuery)
+  const baseRank=rankFor(searchQuery)
+  const rank=(item:MarketplaceProduct)=>/^services?$/i.test(searchQuery)&&isServiceCategory(item.category)?Math.max(1,baseRank(item)):baseRank(item)
   const hits=pool.map(p=>({p,score:rank(p)})).filter(x=>x.score>0)
   const best=hits.reduce((n,x)=>Math.max(n,x.score),0)
   const suggestions=!!searchQuery&&!hits.length
@@ -297,9 +298,28 @@ setProducts(user?.id?rows:guestOrder(rows));
   const sorted=sortBy!=="recommended"?[...matching].sort(normalSort):
     feed==="Following"?[...matching].sort((a,b)=>b.id-a.id):
     feed==="Trending"?[...matching].sort(compareTrending):mix(matching)
+  const [round,rotate]=useState(0)
+  const [shown,extend]=useState(30)
+  const marker=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{window.dispatchEvent(new Event("cm:search-term"))},[searchQuery])
+  useEffect(()=>{extend(30)},[searchQuery,currentPage,feed,sortBy,local,campusIds,maxPrice,searchParams])
+  useEffect(()=>{
+    if(filtersOpen)return
+    let start=-1
+    const down=(e:TouchEvent)=>{start=window.scrollY<=0&&e.touches.length===1?e.touches[0].clientY:-1}
+    const up=(e:TouchEvent)=>{if(start>=0&&window.scrollY<=0&&e.changedTouches[0]?.clientY-start>85){rotate(n=>n+1);setReloadKey(n=>n+1)}start=-1}
+    window.addEventListener("touchstart",down,{passive:true});window.addEventListener("touchend",up)
+    return ()=>{window.removeEventListener("touchstart",down);window.removeEventListener("touchend",up)}
+  },[filtersOpen])
+  if(round&&feed==="For You"&&!searchQuery&&sortBy==="recommended"){
+    for(let i=0;i<sorted.length;i+=9){
+      const group=sorted.slice(i,i+9),n=round%5
+      sorted.splice(i,group.length,...group.slice(n),...group.slice(0,n))
+    }
+  }
   const rankedProducts=searchQuery&&best&&sortBy==="recommended"?[...sorted].sort((a,b)=>rank(b)-rank(a)):sorted
   useEffect(()=>setCurrentPage(1),[searchParams,local,campusIds])
-useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice,feed,shops])
+useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice,feed,shops,shown,round])
 const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
 
   useEffect(() => {
@@ -314,6 +334,12 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
     currentPage * PAGE_SIZE,
   );
 
+  useEffect(()=>{
+    const button=marker.current
+    if(!button||!("IntersectionObserver" in window))return
+    const ob=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){ob.disconnect();extend(n=>Math.min(n+30,PAGE_SIZE))}},{rootMargin:"650px"})
+    ob.observe(button);return ()=>ob.disconnect()
+  },[shown,pageProducts.length,loading,currentPage])
   const changePage = (nextPage: number) => {
     setCurrentPage(nextPage);
 
@@ -378,9 +404,10 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
           <div className="animate-pulse h-48 rounded-xl bg-slate-200" />
         ) : pageProducts.length ? (
           <div className="cm-three">
-            {pageProducts.map((product) => (
+            {pageProducts.slice(0,shown).map((product) => (
               <div key={product.id} data-cm-id={product.id} className="min-w-0"><ProductCard product={product} /></div>
             ))}
+            {shown<pageProducts.length&&<button className="col-span-full rounded-xl py-3 font-semibold" ref={marker} onClick={()=>extend(n=>n+30)}>Load more</button>}
           </div>
         ) : (
           <p className="py-8">
@@ -390,7 +417,7 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
             </Link>
           </p>
         )}
-        {totalPages > 1 && (
+        {shown>=pageProducts.length&&totalPages > 1 && (
           <div className="cm-pages">
             <button
               className="cm-round"
@@ -529,3 +556,5 @@ export default function Page() {
     </Suspense>
   );
 }
+
+/* CampusMart 084 */

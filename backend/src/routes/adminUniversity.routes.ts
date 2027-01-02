@@ -220,7 +220,7 @@ router.get(
 
 router.post("/:universityId/rosters/:rosterImportId/enable-verification", requireAdmin, requireAdminRole(AdminRole.super_admin), enableOfficialRoster);
 router.post("/:universityId/rosters/:rosterImportId/archive", requireAdmin, requireAdminRole(AdminRole.super_admin), archiveUniversityRoster);
-router.patch("/:universityId/rollout", requireAdmin, requireAdminRole(AdminRole.super_admin), updateInstitutionRollout);
+router.patch("/:universityId/rollout", requireAdmin, requireAdminRole(AdminRole.super_admin,AdminRole.university_manager), updateInstitutionRollout);
 router.post("/:universityId/rosters/disable-verification", requireAdmin, requireAdminRole(AdminRole.super_admin), disableOfficialRoster);
 
 /*
@@ -295,3 +295,4 @@ router.patch(
 );
 
 export default router;
+/* CampusMart 084 */

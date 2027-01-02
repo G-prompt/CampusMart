@@ -22,6 +22,8 @@ router.get("/schedule/:id",async(req,res)=>{
  const [row]=await p.$queryRaw<{config:Plan}[]>`SELECT config FROM cm_shops.schedule WHERE product=${product} AND vendor=${item.vendorId}`;
  res.set("Cache-Control","no-store").json({plan:row?.config??null,price:item.price});
 });
+import care from "./care";
+router.use("/desk",care);
 router.use(requireAuth);
 router.get("/inbox",async(req:AuthenticatedRequest,res)=>{
  await prepare();const id=req.user!.id;
@@ -133,3 +135,5 @@ async function available(tx:import("../generated/prisma/client").Prisma.Transact
  const busy=await tx.$queryRaw<unknown[]>`SELECT 1 FROM cm_shops.booking WHERE vendor=${vendor} AND status='confirmed' AND slot < ${end} AND slot+minutes*interval '1 minute'>${slot} LIMIT 1`;
  return busy.length?0:minutes
 }
+
+/* CampusMart 084 */

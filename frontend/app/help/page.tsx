@@ -41,6 +41,7 @@ export default function Page() {
       description="Clear guidance for buying, selling, messaging and completing campus orders."
     >
       <div className="grid gap-4 md:grid-cols-2">
+        <a className="rounded-xl bg-[#ffcf42] p-4 font-bold text-black" href="/support">Contact support or track a request</a>
         {helpTopics.map(
           (
             topic
@@ -69,3 +70,4 @@ export default function Page() {
     </PageShell>
   );
 }
+/* CampusMart 084 */

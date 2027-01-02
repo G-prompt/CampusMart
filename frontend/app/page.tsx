@@ -131,11 +131,11 @@ export default async function HomePage() {
           )}
         </div>
       </section>
-      <section className="main-container py-8 sm:py-12">
+      {trending.length>0&&<section className="main-container py-8 sm:py-12">
         <SectionHeading eyebrow="Student favourites" title="Trending on CampusMart" description="Ranked by paid orders across campuses." href="/marketplace?feed=trending" linkText={trending.length?"View all":""} />
         {trending.length?<div className="cm-three mt-5">{trending.map(p=><div key={p.id} className="min-w-0"><ProductCard product={p}/></div>)}</div>:
           <p className="cm20-muted mt-4 text-sm">Popular products will appear here as orders come in.</p>}
-      </section>
+      </section>}
       <AdUnit/>
 
       <CampusPicks products={listings} />
@@ -154,3 +154,5 @@ export default async function HomePage() {
     </main>
   );
 }
+
+/* CampusMart 084 */

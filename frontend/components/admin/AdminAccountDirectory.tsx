@@ -1,5 +1,6 @@
 
 "use client";
+import {ContactSeller} from "@/components/common/Care";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -551,7 +552,7 @@ export default function AdminAccountDirectory({
                             className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
                           >
                             Inspect
-                          </button>
+                          </button>{isVendor&&<ContactSeller id={item.id}/>}
                           <button type="button" aria-label={"Actions for "+item.name} className="ml-1 rounded-lg border px-2 py-1.5 text-xs font-bold text-[#601e38]" onClick={()=>{setReason("");setProblem("");setDone("");setTarget(item)}}>Actions</button>
                         </td>
                       </tr>
@@ -833,3 +834,5 @@ export default function AdminAccountDirectory({
     </AdminShell>
   );
 }
+
+/* CampusMart 084 */

@@ -63,8 +63,10 @@ export default function VerificationNotice(){
    </div>
    <h2 id="review-heading" className="mt-4 text-2xl font-black leading-tight">{ok?"Verification successful":more?"More information needed":"Verification declined"}</h2>
    <p className="mt-2 text-sm">{ok?(notice.sell?"You can now sell on CampusMart.":"Your student identity has been verified.") :more?"Please update your evidence so we can finish your review.":"Review the feedback before trying again."}</p>
-   {notice.note&&<blockquote className="mt-4 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#faf1f4] p-4 text-sm">{notice.note}</blockquote>}
+   {!ok&&notice.note&&<blockquote className="mt-4 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#faf1f4] p-4 text-sm">{notice.note}</blockquote>}
    <Link className="mt-5 block rounded-xl bg-[#ffcf42] p-3 text-center text-sm font-bold text-black" onClick={close} href={ok?notice.sell?"/vendor/dashboard":"/sell":"/vendor/verification"}>{ok?notice.sell?"Open dashboard":"Seller setup":"Review verification"}</Link>
    <button type="button" className="mt-2 w-full p-3 text-sm font-bold" onClick={close}>Close</button>
  </dialog>
 }
+
+/* CampusMart 084 */
