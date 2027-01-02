@@ -3,7 +3,7 @@ import {useState,useEffect} from "react";
 import Link from "next/link";
 import ProductCard from "./ProductCard";
 import {choosePicks} from "@/lib/sponsoredPicks";
-import type {Product} from "@/lib/products";
+import {isServiceCategory,type Product} from "@/lib/products";
 
 const api=(process.env.NEXT_PUBLIC_API_URL||"http://localhost:5000")+"/api";
 export function ExploreMore(){
@@ -29,7 +29,7 @@ export default function CampusPicks({products}:{products:Product[]}){
  };
  try{
  const [s,p]=await Promise.all([get("/sponsored"),first?{products}:get("/products")]);
- if(!request.signal.aborted)setPicks(choosePicks(p.products||[],s.shops||[],hour));
+ if(!request.signal.aborted)setPicks(choosePicks((p.products||[]).filter((product:Product)=>!isServiceCategory(product.category)),s.shops||[],hour));
  }catch{if(!request.signal.aborted){setPicks([]);current=-2;clearTimeout(timer);timer=window.setTimeout(refresh,60000);}}
  };
  void refresh();

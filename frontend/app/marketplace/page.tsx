@@ -27,57 +27,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
 const PAGE_SIZE = 15;
 
-const RELATED_TERMS: Record<string, string[]> = {
-  iphone: [
-    "phone",
-    "smartphone",
-    "apple",
-    "charger",
-    "cable",
-    "case",
-    "pouch",
-    "powerbank",
-    "earphones",
-    "headphones",
-  ],
-
-  phone: [
-    "iphone",
-    "android",
-    "smartphone",
-    "charger",
-    "cable",
-    "case",
-    "pouch",
-    "powerbank",
-    "earphones",
-  ],
-
-  laptop: [
-    "computer",
-    "charger",
-    "mouse",
-    "keyboard",
-    "stand",
-    "bag",
-    "ssd",
-    "storage",
-    "adapter",
-  ],
-
-  computer: ["laptop", "keyboard", "mouse", "monitor", "charger", "ssd"],
-
-  shoe: ["shoes", "sneaker", "trainers", "bag", "clothes", "fashion"],
-
-  shoes: ["shoe", "sneaker", "trainers", "bag", "clothes", "fashion"],
-
-  book: ["books", "notes", "revision", "textbook", "academic", "stationery"],
-
-  books: ["book", "notes", "revision", "textbook", "academic", "stationery"],
-
-  food: ["drink", "snack", "meal", "breakfast", "lunch", "dinner"],
-};
-
+import {rankFor} from "@/lib/marketSearch";
 type MarketplaceProduct = Product & {
   shopName?: string;
   vendorId?: string;
@@ -95,100 +45,6 @@ function normalise(value: string) {
     .replace(/&/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
-}
-
-function tokens(value: string) {
-  return normalise(value)
-    .split(/\s+/)
-    .filter((token) => token.length > 1);
-}
-
-function expandedTerms(query: string) {
-  const base = tokens(query);
-
-  const expanded = new Set<string>(base);
-
-  for (const token of base) {
-    for (const related of RELATED_TERMS[token] ?? []) {
-      expanded.add(related);
-    }
-  }
-
-  return Array.from(expanded);
-}
-
-function searchScore(product: MarketplaceProduct, query: string) {
-  const cleanedQuery = normalise(query);
-
-  if (!cleanedQuery) {
-    return 0;
-  }
-
-  const title = normalise(product.title);
-
-  const category = normalise(product.category);
-
-  const description = normalise(product.description);
-
-  const seller = normalise(
-    [product.seller, product.shopName].filter(Boolean).join(" "),
-  );
-
-  let score = 0;
-
-  if (title.includes(cleanedQuery)) {
-    score += 100;
-  }
-
-  if (category.includes(cleanedQuery)) {
-    score += 55;
-  }
-
-  if (description.includes(cleanedQuery)) {
-    score += 30;
-  }
-
-  const directTerms = tokens(query);
-
-  const allTerms = expandedTerms(query);
-
-  for (const term of directTerms) {
-    if (title.includes(term)) {
-      score += 22;
-    }
-
-    if (category.includes(term)) {
-      score += 14;
-    }
-
-    if (description.includes(term)) {
-      score += 8;
-    }
-
-    if (seller.includes(term)) {
-      score += 3;
-    }
-  }
-
-  for (const term of allTerms) {
-    if (directTerms.includes(term)) {
-      continue;
-    }
-
-    if (title.includes(term)) {
-      score += 7;
-    }
-
-    if (category.includes(term)) {
-      score += 5;
-    }
-
-    if (description.includes(term)) {
-      score += 2;
-    }
-  }
-
-  return score;
 }
 
 function MarketplaceContent() {
@@ -231,7 +87,12 @@ function MarketplaceContent() {
 
   const [error, setError] = useState("");
 
-  const [feed,choose]=useState("For You");
+  const [feed,choose]=useState(searchParams.get("feed")==="trending"?"Trending":"For You");
+  useEffect(()=>{
+    choose(searchParams.get("feed")==="trending"?"Trending":searchParams.get("feed")==="following"?"Following":"For You")
+    const cat=(searchParams.get("category")||"").split("|").find(c=>c==="Services"||isServiceCategory(c))
+    if(cat)router.replace("/marketplace/services?"+new URLSearchParams({q:searchParams.get("q")||"",category:cat}))
+  },[searchParams,router]);
   const [shops,setShops]=useState<string[]|null>(null);
   const [failed,setFailed]=useState(false);
   useEffect(()=>{
@@ -423,25 +284,21 @@ setProducts(user?.id?rows:guestOrder(rows));
   const selected = (searchParams.get("category") || "")
     .split("|")
     .filter((s) => options.includes(s) && s !== "All");
-  const candidates = eligibleProducts.filter(p=>campusIds.length?campusIds.includes(p.sellerUniversityId||""):!local||isLocalProduct(p))
-    .filter(
-      (p) =>
-        !selected.length ||
-        selected.some(
-          (c) =>
-            c === p.category ||
-            (c === "Services" && isServiceCategory(p.category)),
-        ),
-    )
-    .map((p) => ({ p, score: searchQuery ? searchScore(p, searchQuery) : 1 }))
-    .filter((x) => x.score > 0)
-    .sort(
-      (a, b) =>
-        sortBy==="recommended"?b.score-a.score:normalSort(a.p,b.p),
-    )
-    .map((x) => x.p);
-  useEffect(() => setCurrentPage(1), [searchParams,local,campusIds]);
-  const rankedProducts=feed==="Following"?candidates.filter(x=>user&&shops?.includes(x.vendorId||"")).sort((a,b)=>sortBy==="recommended"?b.id-a.id:normalSort(a,b)):feed==="Trending"&&sortBy==="recommended"?[...candidates].sort((a,b)=>(b.demandScore||0)-(a.demandScore||0)):sortBy==="recommended"?mix(candidates):candidates;
+  const pool=eligibleProducts.filter(p=>!isServiceCategory(p.category))
+    .filter(p=>campusIds.length?campusIds.includes(p.sellerUniversityId||""):!local||isLocalProduct(p))
+    .filter(p=>!selected.length||selected.includes(p.category))
+    .filter(p=>feed==="Following"?user&&shops?.includes(p.vendorId||""):feed!=="Trending"||Number(p.demandScore)>0)
+  const rank=rankFor(searchQuery)
+  const hits=pool.map(p=>({p,score:rank(p)})).filter(x=>x.score>0)
+  const best=hits.reduce((n,x)=>Math.max(n,x.score),0)
+  const suggestions=!!searchQuery&&!hits.length
+  const matching=suggestions?pool:hits.map(x=>x.p)
+  const compareTrending=(a:MarketplaceProduct,b:MarketplaceProduct)=>Number(b.demandScore)-Number(a.demandScore)||b.id-a.id
+  const sorted=sortBy!=="recommended"?[...matching].sort(normalSort):
+    feed==="Following"?[...matching].sort((a,b)=>b.id-a.id):
+    feed==="Trending"?[...matching].sort(compareTrending):mix(matching)
+  const rankedProducts=searchQuery&&best&&sortBy==="recommended"?[...sorted].sort((a,b)=>rank(b)-rank(a)):sorted
+  useEffect(()=>setCurrentPage(1),[searchParams,local,campusIds])
 useEffect(()=>{if(!loading&&marketRef.current)return observeCards(marketRef.current)},[loading,products,searchParams,currentPage,sortBy,maxPrice,feed,shops])
 const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
 
@@ -474,7 +331,11 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
       {!searchQuery && <ShopAds />}
       <CategoryBar
         chosen={selected}
-        change={(list) => replaceParams({ category: list.join("|") || null })}
+        change={(list:string[])=>{
+          const cat=list.find(c=>c==="Services"||isServiceCategory(c))
+          if(cat)router.push("/marketplace/services?"+new URLSearchParams({q:searchQuery,category:cat}))
+          else replaceParams({category:list.join("|")||null})
+        }}
       />
       <section ref={marketRef} className="cm-results">
         <header className="cm-head">
@@ -496,9 +357,17 @@ const totalPages = Math.max(1, Math.ceil(rankedProducts.length / PAGE_SIZE));
           </button>
         </header>
         <nav aria-label="Shop feeds" className="mb-4 flex items-center gap-1 border-b border-current/10">
-        {["For You","Following","Trending"].map(t=><button key={t} aria-pressed={t===feed} onClick={()=>{choose(t);setCurrentPage(1)}} className={"min-h-11 flex-1 border-b-[3px] text-[13px] font-bold "+(feed===t?"border-[#ffcf42]":"border-transparent opacity-70")}>{t}</button>)}
+        {["For You","Following","Trending"].map(t=><button key={t} aria-pressed={t===feed} onClick={()=>{choose(t);replaceParams({feed:t==="Trending"?"trending":t==="Following"?"following":null});setCurrentPage(1)}} className={"min-h-11 flex-1 border-b-[3px] text-[13px] font-bold "+(feed===t?"border-[#ffcf42]":"border-transparent opacity-70")}>{t}</button>)}
         <Link href="/community" className="grid h-11 w-10 place-items-center" title="Service bookings" aria-label="Service bookings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg></Link>
         </nav>
+          {!loading&&!error&&pageProducts.length>0&&searchQuery&&best<3&&<div role="status" className="mb-4 rounded-xl border border-current/10 p-4">
+            <p className="break-words text-sm">{suggestions?"No results":"No exact matches"} for “{searchQuery}”</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <strong>{suggestions?"You may like":"Related products"}</strong>
+              <Link className="text-xs font-bold underline" href={"/marketplace/services?q="+encodeURIComponent(searchQuery)}>Search services</Link>
+            </div>
+          </div>}
+
         {feed==="Following"&&(!user||!shops?.length)?<div className="rounded-3xl border p-7 text-center"><h2 className="font-bold">{!user?"Sign in to see shops you follow":failed?"Couldn’t load shops":shops?"Your favourite shops go here":"Finding your shops…"}</h2><p className="my-3 text-sm">{shops&&"Tap Follow shop on a storefront to see its latest listings here."}</p><button className="rounded-xl bg-[#ffcf42] px-5 py-3 text-sm font-bold text-black" onClick={()=>choose("For You")}>Browse shops</button></div> : null}
 
         {feed==="Following"&&(!user||!shops?.length)?null:error ? (

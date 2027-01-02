@@ -3,6 +3,7 @@ import { useCampusMartConfirm } from "@/components/common/CampusMartConfirm";
 
 
 import {
+  useRef,
   useCallback,
   useEffect,
   useMemo,
@@ -823,6 +824,16 @@ export default function VerificationCasePage() {
       }
     };
 
+  const [preview,setPreview]=useState<{url:string;name:string;pdf:boolean}|null>(null)
+  const [zoomed,setZoomed]=useState(false)
+  const previewDialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{
+    if(!preview)return
+    const el=previewDialog.current
+    if(el&&!el.open)el.showModal()
+    const timer=setTimeout(()=>setPreview(null),180000)
+    return ()=>{clearTimeout(timer);el?.close()}
+  },[preview])
   const openEvidence =
     async (
       evidence: Evidence
@@ -901,27 +912,10 @@ export default function VerificationCasePage() {
           return;
         }
 
-        const anchor =
-          document.createElement(
-            "a"
-          );
-
-        anchor.href =
-          data.access.signedUrl;
-
-        anchor.target =
-          "_blank";
-
-        anchor.rel =
-          "noopener noreferrer";
-
-        document.body.appendChild(
-          anchor
-        );
-
-        anchor.click();
-
-        anchor.remove();
+        const url=new URL(data.access.signedUrl)
+        if(url.protocol!=="https:"){setError("Secure preview unavailable.");return}
+        setZoomed(false)
+        setPreview({url:url.href,name:evidence.originalFileName||"Verification evidence",pdf:evidence.mimeType==="application/pdf"||/\.pdf$/i.test(evidence.originalFileName||"")})
       } catch (
         requestError
       ) {
@@ -942,6 +936,22 @@ export default function VerificationCasePage() {
 
   return (
     <AdminShell title="Verification case">
+      {preview&&<dialog ref={previewDialog} onCancel={()=>setPreview(null)} aria-label="Verification evidence"
+        className="m-auto w-[94vw] max-w-4xl overflow-hidden rounded-2xl border-0 bg-[#17151a] p-0 text-white shadow-2xl backdrop:bg-black/75">
+        <header className="flex items-center justify-between gap-3 px-4 py-3">
+          <strong className="truncate text-sm">{preview.name}</strong>
+          <button type="button" onClick={()=>setPreview(null)} className="rounded-xl bg-white/15 px-4 py-2 text-sm font-bold text-white">Close</button>
+        </header>
+        {preview.pdf?<iframe title="Evidence document" src={preview.url} referrerPolicy="no-referrer" className="h-[72dvh] w-full border-0"/>:
+          <div className="max-h-[72dvh] overflow-auto">
+            <img src={preview.url} alt="Student verification evidence" referrerPolicy="no-referrer"
+              onClick={()=>setZoomed(v=>!v)}
+              onError={()=>{setPreview(null);setError("This image could not be displayed. Open it again for a fresh link.")}}
+              className={zoomed?"block w-[175%] max-w-none cursor-zoom-out":"mx-auto block max-h-[72dvh] max-w-full cursor-zoom-in object-contain"}/>
+          </div>}
+        {!preview.pdf&&<div className="flex justify-center py-3"><button type="button" className="rounded-full bg-[#ffcf42] px-5 py-2 text-sm font-bold text-black" onClick={()=>setZoomed(v=>!v)}>{zoomed?"Fit image":"Zoom in"}</button></div>}
+      </dialog>}
+
       <div className="mx-auto max-w-[1450px] p-5 sm:p-8">
         <button
           type="button"

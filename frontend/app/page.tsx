@@ -5,7 +5,8 @@ import {ShopAds} from "@/components/common/ShopTools";
 import AdUnit from "@/components/common/AdUnit";
 import {SponsoredShops,ProductGrid} from "@/components/common/HomeShelves";
 import CampusPicks,{ExploreMore} from "@/components/common/CampusPicks";
-import type { Product } from "@/lib/products";
+import {isServiceCategory,type Product} from "@/lib/products";
+import ProductCard from "@/components/common/ProductCard";
 
 // The homepage reflects active, eligible listings from the backend. Do not use
 // fixture arrays, cached mock products or invented popularity scores.
@@ -81,7 +82,9 @@ function SectionHeading({ eyebrow, title, description, href, linkText }: {
 }
 
 export default async function HomePage() {
-  const listings = await getAvailableListings();
+  const listings = (await getAvailableListings()).filter(p=>!isServiceCategory(p.category));
+  const trending = listings.filter(p=>Number(p.demandScore)>0)
+    .sort((a,b)=>Number(b.demandScore)-Number(a.demandScore)||b.id-a.id).slice(0,9);
   return (
     <main className="cm20-home">
       
@@ -127,6 +130,11 @@ export default async function HomePage() {
             </div>
           )}
         </div>
+      </section>
+      <section className="main-container py-8 sm:py-12">
+        <SectionHeading eyebrow="Student favourites" title="Trending on CampusMart" description="Ranked by paid orders across campuses." href="/marketplace?feed=trending" linkText={trending.length?"View all":""} />
+        {trending.length?<div className="cm-three mt-5">{trending.map(p=><div key={p.id} className="min-w-0"><ProductCard product={p}/></div>)}</div>:
+          <p className="cm20-muted mt-4 text-sm">Popular products will appear here as orders come in.</p>}
       </section>
       <AdUnit/>
 

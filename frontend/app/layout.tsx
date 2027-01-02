@@ -3,6 +3,7 @@ import "@/styles/globals.css";
 import "@/styles/shop.css";
 import "@/styles/compact-market.css";
 
+import VerificationNotice from "@/components/common/VerificationNotice";
 import RouteShell from "@/components/common/RouteShell";
 import { CampusMartConfirmProvider } from "@/components/common/CampusMartConfirm";
 
@@ -45,6 +46,7 @@ export default function RootLayout({
         <Presence/>
         <CampusMartConfirmProvider>
         <AuthProvider>
+          <VerificationNotice />
           <CartProvider>
             <SavedProvider>
               <RouteShell>

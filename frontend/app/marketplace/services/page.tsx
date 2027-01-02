@@ -11,6 +11,7 @@ import Link from "next/link";
 import {useRef} from "react";
 import {useAuth} from "@/components/common/AuthContext";
 import {signal,catalogue,mix,guestOrder,observeCards} from "@/lib/discovery";
+import {rankFor} from "@/lib/marketSearch";
 import PageShell from "@/components/common/PageShell";
 import ProductCard from "@/components/common/ProductCard";
 
@@ -38,6 +39,16 @@ export default function Page() {
     useState(true);
   const [error, setError] =
     useState("");
+  useEffect(()=>{
+    const read=()=>{
+      const params=new URLSearchParams(window.location.search)
+      setSearch(params.get("q")||"")
+      const c=params.get("category")||""
+      setSelectedCategory(isServiceCategory(c)?c:"All services")
+    }
+    read();window.addEventListener("popstate",read)
+    return ()=>window.removeEventListener("popstate",read)
+  },[])
   const [retry, setRetry] =
     useState(0);
 
@@ -93,24 +104,16 @@ const response=await catalogue(API_URL+"/api/products",controller.signal,!!user?
 useEffect(()=>{if(!search.trim())return;const t=setTimeout(()=>void signal("search",search.trim()),900);return ()=>clearTimeout(t)},[search])
 useEffect(()=>{if(selectedCategory!=="All services")void signal("category",selectedCategory)},[selectedCategory])
 
-  const visibleServices = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    const filtered=products.filter((product) => {
-      const matchesCategory =
-        selectedCategory === "All services" ||
-        product.category === selectedCategory;
-      const matchesSearch =
-        !query ||
-        `${product.title} ${product.category} ${product.description} ${product.seller}`
-          .toLowerCase()
-          .includes(query);
-
-      return matchesCategory && matchesSearch && (!under||product.price<under);
-    });
-    if(priceOrder!=="default")return filtered.sort((a,b)=>(a.price-b.price)*(priceOrder==="asc"?1:-1));
-    return user?.id?mix(filtered):typeof window==="undefined"?filtered:guestOrder(filtered)
-  }, [products, search, selectedCategory,user?.id,under,priceOrder]);
+  const {visibleServices,score}=useMemo(()=>{
+    const rank=rankFor(search)
+    const pool=products.filter(p=>(selectedCategory==="All services"||p.category===selectedCategory)&&(!under||p.price<under))
+    const hits=pool.filter(p=>rank(p)>0)
+    const score=hits.reduce((n,p)=>Math.max(n,rank(p)),0)
+    const rows=hits.length?hits:pool
+    const visibleServices=priceOrder!=="default"?rows.sort((a,b)=>(a.price-b.price)*(priceOrder==="asc"?1:-1)):
+      search.trim()?rows.sort((a,b)=>rank(b)-rank(a)):user?.id?mix(rows):typeof window==="undefined"?rows:guestOrder(rows)
+    return {visibleServices,score}
+  },[products,search,selectedCategory,user?.id,under,priceOrder])
 useEffect(()=>{if(cards.current&&!loading)return observeCards(cards.current)},[visibleServices,loading])
 
   return (
@@ -186,14 +189,18 @@ useEffect(()=>{if(cards.current&&!loading)return observeCards(cards.current)},[v
             />
           ))}
         </div>
-      ) : visibleServices.length > 0 ? (
+      ) : visibleServices.length > 0 ? (<>
+        {search.trim()&&score<3&&<div role="status" className="mt-5 rounded-xl border border-current/10 p-4 text-sm">
+          <p className="break-words">{score?"No exact matches":"No results"} for “{search.trim()}”</p>
+          <strong className="mt-2 block">{score?"Related services":"You may like"}</strong>
+        </div>}
         <section
           ref={cards} aria-label="Available services" className="mt-5 cm-three"
         >
           {visibleServices.map((service) => (
             <div key={service.id} data-cm-id={service.id}><ProductCard product={service}/></div>
           ))}
-        </section>
+        </section></>
       ) : (
         <section className="site-card mt-5 p-7 text-center">
           <h2 className="text-lg font-black text-slate-950">

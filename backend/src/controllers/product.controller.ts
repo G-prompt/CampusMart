@@ -1,6 +1,6 @@
 import {prices} from "../services/community";
 import { archiveCutoff, visibleToSeller, canRestore } from "../services/listingRetention";
-import {mode} from "../services/mode";
+// The public order count always excludes test purchases.
 
 import { Request, Response } from "express";
 import { OrderStatus } from "../generated/prisma/client";
@@ -319,8 +319,8 @@ export const getProducts = async (
                 },
                 order: {
                   paymentStatus: "paid",
-                  ...(mode()==="sandbox" ? {sandbox:true} : {live:true}),
-                  ...(universityId ? {buyer:{universityId}} : campus ? {buyer:{campus}} : {}),
+                  live: true,
+                  sandbox: false,
                 },
               },
             },
