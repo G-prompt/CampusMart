@@ -307,13 +307,13 @@ setProducts(user?.id?rows:guestOrder(rows));
     if(filtersOpen)return
     let start=-1
     const down=(e:TouchEvent)=>{start=window.scrollY<=0&&e.touches.length===1?e.touches[0].clientY:-1}
-    const up=(e:TouchEvent)=>{if(start>=0&&window.scrollY<=0&&e.changedTouches[0]?.clientY-start>85){rotate(n=>n+1);setReloadKey(n=>n+1)}start=-1}
+    const up=(e:TouchEvent)=>{if(start>=0&&window.scrollY<=0&&e.changedTouches[0]?.clientY-start>85){extend(30);setCurrentPage(1);rotate(n=>n+1);setReloadKey(n=>n+1)}start=-1}
     window.addEventListener("touchstart",down,{passive:true});window.addEventListener("touchend",up)
     return ()=>{window.removeEventListener("touchstart",down);window.removeEventListener("touchend",up)}
   },[filtersOpen])
   if(round&&feed==="For You"&&!searchQuery&&sortBy==="recommended"){
     for(let i=0;i<sorted.length;i+=9){
-      const group=sorted.slice(i,i+9),n=round%5
+      const group=sorted.slice(i,i+9),n=round%group.length
       sorted.splice(i,group.length,...group.slice(n),...group.slice(0,n))
     }
   }
@@ -558,3 +558,5 @@ export default function Page() {
 }
 
 /* CampusMart 084 */
+
+/* CampusMart 086 */

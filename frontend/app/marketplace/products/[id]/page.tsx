@@ -383,8 +383,15 @@ export default function ProductPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const timeout = AbortSignal.timeout(12000);
-    const signal = AbortSignal.any([controller.signal, timeout]);
+    const signal = controller.signal;
+    let waitingForProduct = true;
+    const deadline = window.setTimeout(() => {
+      controller.abort();
+      if (waitingForProduct) {
+        setError("The product took too long to load. Please try again.");
+        setLoading(false);
+      }
+    }, 12000);
     setLoading(true);
     setError("");
     setProduct(null);
@@ -402,6 +409,7 @@ export default function ProductPage() {
         const {response, data} = await getJson(`/api/products/${encodeURIComponent(productId)}`);
         if (!response.ok || !data.success || !data.product) throw new Error(data.message || `Product ${productId} could not be loaded.`);
         if (signal.aborted) return;
+        waitingForProduct = false;
         const loadedProduct = data.product as ProductWithVendor;
         setProduct(loadedProduct);void import("@/lib/discovery").then(m=>m.signal("view",Number(productId)));
         setActiveImage(0);
@@ -428,13 +436,14 @@ export default function ProductPage() {
           }).catch(() => {});
         }
       } catch (reason) {
+        window.clearTimeout(deadline);
         if (!controller.signal.aborted) {
           setError(reason instanceof Error ? reason.message : "Unable to load product details.");
           setLoading(false);
         }
       }
     })();
-    return () => controller.abort();
+    return () => { window.clearTimeout(deadline); controller.abort(); };
   }, [productId, loadRevision]);
 
   /*
@@ -2228,3 +2237,4 @@ export default function ProductPage() {
     </main>
   );
 }
+/* CampusMart 086 */
